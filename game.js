@@ -262,6 +262,17 @@
       ? Math.max(76, Math.round(state.width * 0.21))
       : Math.max(115, Math.min(240, state.width * 0.22));
     state.catFenceY = getFenceYAt(state.cat.x);
+    if (state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch)) {
+      state.intro = {
+        t: 0,
+        splashed: false,
+        readyToRun: false,
+        queuedStart: false,
+        onTitleCouch: true,
+        couchX: state.cat.x,
+        couchAlpha: 1
+      };
+    }
     if (state.cat.onGround || state.mode === 'title') {
       state.cat.y = state.catFenceY;
     }
@@ -650,6 +661,17 @@
     sound.unlock();
     shopReturnTarget = fromMode;
     state.mode = 'shop';
+    if (fromMode === 'title') {
+      state.intro = {
+        t: 0,
+        splashed: false,
+        readyToRun: false,
+        queuedStart: false,
+        onTitleCouch: true,
+        couchX: state.cat.x,
+        couchAlpha: 1
+      };
+    }
     titleScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
     shopScreen.classList.remove('hidden');
@@ -1106,7 +1128,20 @@
       return;
     }
 
-    // Background idle run on title / gameover / shop
+    // Title screen / shop-from-title: cat sleeps peacefully on the couch until you start!
+    if (state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch)) {
+      state.catFenceY = getFenceYAt(state.cat.x);
+      if (state.intro) {
+        state.intro.couchX = state.cat.x;
+        state.intro.couchAlpha = 1;
+      }
+      state.phaseFloat += dt * 0.02;
+      updateParticles(dt);
+      updatePopups(dt);
+      return;
+    }
+
+    // Background idle run on gameover / shop-from-gameover
     if (state.mode !== 'playing') {
       const idleSpeed = 165;
       const idx = idleSpeed * dt;
