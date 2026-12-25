@@ -1103,16 +1103,18 @@ class GameRenderer {
     ctx.arc(-9.3, -3.3, 0.9, 0, Math.PI * 2);
     ctx.fill();
 
-    // Heart sparkle icon above golden hummingbird
+    // Golden star icon above golden hummingbird
     if (bird.isGolden) {
       const bob = Math.sin(time * 8) * 3;
-      ctx.fillStyle = '#ff5c8a';
+      ctx.fillStyle = '#ffe066';
       ctx.beginPath();
-      ctx.arc(-2, -24 + bob, 3.2, 0, Math.PI * 2);
-      ctx.arc(3, -24 + bob, 3.2, 0, Math.PI * 2);
-      ctx.moveTo(-5, -22.5 + bob);
-      ctx.lineTo(0.5, -17 + bob);
-      ctx.lineTo(6, -22.5 + bob);
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+        const b = a + Math.PI / 5;
+        ctx.lineTo(Math.cos(a) * 6, -22 + bob + Math.sin(a) * 6);
+        ctx.lineTo(Math.cos(b) * 2.8, -22 + bob + Math.sin(b) * 2.8);
+      }
+      ctx.closePath();
       ctx.fill();
     }
 
