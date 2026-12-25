@@ -137,7 +137,8 @@
       jumpsLeft: 2,
       fartsLeft: 0,
       maxFarts: 0,
-      fartCooldown: 0,
+      fartFuel: 0,
+      lastFartAt: 0,
       coyoteTimer: 0,
       jumpBufferTimer: 0,
       runPhase: 0,
@@ -326,24 +327,24 @@
     chonkBarEl.style.width = `${pct}%`;
     if (treatsHudEl) treatsHudEl.textContent = shop.treats.toLocaleString();
 
-    // Render fart charges pill
-    const maxFarts = state.cat.maxFarts;
-    if (maxFarts === 0) {
+    // Render fart charges pill (exact 1-to-1 with cat.fartsLeft, up to 3 max)
+    const farts = state.cat.fartsLeft;
+    if (farts === 0 && state.cat.foodEaten < 3) {
       if (!fartPipsEl.dataset.skinny) {
         fartPipsEl.innerHTML = '<span class="fart-skinny">TOO SKINNY</span>';
         fartPipsEl.dataset.skinny = '1';
+        delete fartPipsEl.dataset.key;
       }
     } else {
       delete fartPipsEl.dataset.skinny;
-      const readyCount = state.cat.fartsLeft;
-      const displayTotal = Math.max(maxFarts, readyCount);
-      const key = `${displayTotal}:${readyCount}`;
+      const totalSlots = Math.max(farts, Math.min(3, Math.max(1, state.cat.maxFarts)));
+      const key = `${totalSlots}:${farts}`;
       if (fartPipsEl.dataset.key !== key) {
         fartPipsEl.dataset.key = key;
         fartPipsEl.innerHTML = '';
-        for (let i = 0; i < displayTotal; i++) {
+        for (let i = 0; i < totalSlots; i++) {
           const pip = document.createElement('span');
-          pip.className = `fart-pip${i >= readyCount ? ' spent' : ''}`;
+          pip.className = `fart-pip${i >= farts ? ' spent' : ''}`;
           fartPipsEl.appendChild(pip);
         }
       }
@@ -440,6 +441,11 @@
         lifeMax: 0.5
       });
     } else if (cat.fartsLeft > 0) {
+      // Anti-bounce guard so one tap/keypress can NEVER fire 2 farts at once
+      const nowMs = performance.now();
+      if (nowMs - cat.lastFartAt < 120) return;
+      cat.lastFartAt = nowMs;
+
       // FART BOOST EXTRA JUMP! Uses strictly 1 fart charge, usable immediately anytime!
       cat.vy = FART_BOOST_VEL;
       cat.fartsLeft = Math.max(0, cat.fartsLeft - 1);
@@ -452,7 +458,6 @@
       const prevFatness = cat.fatness;
       cat.foodEaten = Math.max(0, cat.foodEaten - 2.0);
       cat.fatness = Math.min(1, cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
-      cat.maxFarts = getMaxFarts(cat.foodEaten);
       const lostLbs = Math.max(1, prevWeight - getCatWeightLbs());
 
       sound.fart(prevFatness);
@@ -547,7 +552,8 @@
     cat.jumpsLeft = 1;
     cat.fartsLeft = 0;
     cat.maxFarts = 0;
-    cat.fartCooldown = 0;
+    cat.fartFuel = 0;
+    cat.lastFartAt = 0;
     cat.coyoteTimer = 0;
     cat.jumpBufferTimer = 0;
     cat.scaleX = 1;
@@ -928,19 +934,23 @@
 
     // Grow fatter with every lizard and bird eaten — capped at MAX_FOOD_FOR_FULL_CHONK!
     const foodValue = isGolden ? 2.0 : (isBird ? 1.4 : 1.0);
-    const prevMaxFarts = state.cat.maxFarts;
     state.cat.foodEaten = Math.min(MAX_FOOD_FOR_FULL_CHONK, state.cat.foodEaten + foodValue);
     state.cat.fatness = Math.min(1, state.cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
-    state.cat.maxFarts = getMaxFarts(state.cat.foodEaten);
-    if (state.cat.maxFarts > prevMaxFarts) {
-      state.cat.fartsLeft = Math.min(3, state.cat.fartsLeft + (state.cat.maxFarts - prevMaxFarts));
-      const unlockMsg = state.cat.maxFarts === 1
-        ? 'FART JUMP UNLOCKED!'
-        : `FART CHARGES: ${state.cat.maxFarts}!`;
-      addPopup(state.cat.x, state.cat.y - 88, unlockMsg, '#c4ff70', 22);
-    } else if (isBird && state.cat.maxFarts > 0 && state.cat.fartsLeft < state.cat.maxFarts) {
-      // Eating a bird mid-air immediately tops up +1 fart charge so you can chain it right away!
+    state.cat.maxFarts = Math.max(state.cat.maxFarts, getMaxFarts(state.cat.foodEaten));
+
+    // Earn +1 fart charge every 3.0 food eaten (up to 3 stored charges, immediately usable even mid-air!)
+    state.cat.fartFuel += foodValue;
+    while (state.cat.fartFuel >= 3.0 && state.cat.fartsLeft < 3) {
+      state.cat.fartFuel -= 3.0;
       state.cat.fartsLeft += 1;
+      state.cat.maxFarts = Math.max(state.cat.maxFarts, state.cat.fartsLeft);
+      const msg = state.cat.fartsLeft === 1
+        ? '+1 FART CHARGE!'
+        : `FART CHARGES: ${state.cat.fartsLeft}!`;
+      addPopup(state.cat.x, state.cat.y - 88, msg, '#c4ff70', 22);
+    }
+    if (state.cat.fartsLeft >= 3) {
+      state.cat.fartFuel = 0;
     }
 
     state.cat.chompTimer = 0.28;
@@ -1291,7 +1301,6 @@
     if (cat.hurtTimer > 0) cat.hurtTimer = Math.max(0, cat.hurtTimer - dt);
     if (cat.invulnTimer > 0) cat.invulnTimer = Math.max(0, cat.invulnTimer - dt);
     if (cat.slowTimer > 0) cat.slowTimer = Math.max(0, cat.slowTimer - dt);
-    if (cat.fartCooldown > 0) cat.fartCooldown = Math.max(0, cat.fartCooldown - dt);
     if (cat.coyoteTimer > 0) cat.coyoteTimer = Math.max(0, cat.coyoteTimer - dt);
     if (cat.jumpBufferTimer > 0) cat.jumpBufferTimer = Math.max(0, cat.jumpBufferTimer - dt);
 
@@ -1379,7 +1388,6 @@
         cat.vy = 0;
         cat.onGround = true;
         cat.jumpsLeft = 1;
-        cat.fartsLeft = cat.maxFarts;
         cat.scaleX = 1.24 + cat.fatness * 0.14;
         cat.scaleY = 0.78 - cat.fatness * 0.1;
         sound.land(cat.fatness);
