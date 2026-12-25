@@ -237,7 +237,8 @@
   }
 
   function getMaxFarts(foodEaten) {
-    if (foodEaten >= 14) return 2;
+    if (foodEaten >= 18) return 3;
+    if (foodEaten >= 12) return 2;
     if (foodEaten >= 6) return 1;
     return 0;
   }
@@ -780,10 +781,10 @@
     const gained = basePoints * mult;
     state.score += gained;
 
-    // Grow fatter with every lizard and bird eaten — unlocking Fart Boosts!
+    // Grow fatter with every lizard and bird eaten — capped at MAX_FOOD_FOR_FULL_CHONK!
     const foodValue = isGolden ? 2.0 : (isBird ? 1.4 : 1.0);
     const prevMaxFarts = state.cat.maxFarts;
-    state.cat.foodEaten += foodValue;
+    state.cat.foodEaten = Math.min(MAX_FOOD_FOR_FULL_CHONK, state.cat.foodEaten + foodValue);
     state.cat.fatness = Math.min(1, state.cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
     state.cat.maxFarts = getMaxFarts(state.cat.foodEaten);
     if (state.cat.maxFarts > prevMaxFarts) {
