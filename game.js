@@ -372,9 +372,13 @@
       return;
     }
     if (state.mode === 'intro') {
-      // Wait until the couch-splash wake-up finishes, then Space/Tap starts the run!
-      if (state.intro && state.intro.readyToRun) {
-        finishIntro();
+      if (state.intro) {
+        if (state.intro.readyToRun) {
+          finishIntro();
+        } else if (state.intro.splashed) {
+          // Buffer Space if pressed right as the cat is landing from the splash!
+          state.intro.queuedStart = true;
+        }
       }
       return;
     }
@@ -525,6 +529,9 @@
   }
 
   function startGame() {
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
     sound.unlock();
     resetRun();
     state.mode = 'intro';
@@ -532,6 +539,7 @@
       t: 0,
       splashed: false,
       readyToRun: false,
+      queuedStart: false,
       couchX: state.cat.x,
       couchAlpha: 1
     };
@@ -546,6 +554,9 @@
 
   function finishIntro() {
     if (state.mode !== 'intro') return;
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
     state.mode = 'playing';
     state.cat.y = state.catFenceY;
     state.cat.vy = 0;
@@ -1080,10 +1091,12 @@
               lifeMin: 0.28,
               lifeMax: 0.55
             });
+            intro.readyToRun = true;
+            if (intro.queuedStart) {
+              finishIntro();
+              return;
+            }
           }
-        } else if (!intro.readyToRun && intro.t >= 2.45) {
-          // Cat is awake on the fence — wait for the player to press Space / Tap to start running!
-          intro.readyToRun = true;
         }
       }
 
@@ -1383,8 +1396,9 @@
 
   // Input listeners
   window.addEventListener('keydown', (e) => {
+    const isSpace = e.code === 'Space' || e.key === ' ' || e.keyCode === 32;
     if (e.repeat) return;
-    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+    if (isSpace || e.code === 'ArrowUp' || e.code === 'KeyW') {
       e.preventDefault();
       triggerJump();
     } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
