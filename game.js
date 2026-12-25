@@ -335,12 +335,13 @@
       }
     } else {
       delete fartPipsEl.dataset.skinny;
-      const readyCount = state.cat.fartCooldown > 0 ? 0 : state.cat.fartsLeft;
-      const key = `${maxFarts}:${readyCount}`;
+      const readyCount = state.cat.fartsLeft;
+      const displayTotal = Math.max(maxFarts, readyCount);
+      const key = `${displayTotal}:${readyCount}`;
       if (fartPipsEl.dataset.key !== key) {
         fartPipsEl.dataset.key = key;
         fartPipsEl.innerHTML = '';
-        for (let i = 0; i < maxFarts; i++) {
+        for (let i = 0; i < displayTotal; i++) {
           const pip = document.createElement('span');
           pip.className = `fart-pip${i >= readyCount ? ' spent' : ''}`;
           fartPipsEl.appendChild(pip);
@@ -438,11 +439,10 @@
         lifeMin: 0.25,
         lifeMax: 0.5
       });
-    } else if (cat.fartsLeft > 0 && cat.fartCooldown <= 0) {
-      // FART BOOST EXTRA JUMP! Burns off weight (~4 lbs), 1.6s cooldown, blasts the chasing dog!
+    } else if (cat.fartsLeft > 0) {
+      // FART BOOST EXTRA JUMP! Uses strictly 1 fart charge, usable immediately anytime!
       cat.vy = FART_BOOST_VEL;
-      cat.fartsLeft -= 1;
-      cat.fartCooldown = 1.6;
+      cat.fartsLeft = Math.max(0, cat.fartsLeft - 1);
       cat.jumpBufferTimer = 0;
       cat.scaleX = 0.74;
       cat.scaleY = 1.3;
@@ -453,7 +453,6 @@
       cat.foodEaten = Math.max(0, cat.foodEaten - 2.0);
       cat.fatness = Math.min(1, cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
       cat.maxFarts = getMaxFarts(cat.foodEaten);
-      cat.fartsLeft = Math.min(cat.fartsLeft, cat.maxFarts);
       const lostLbs = Math.max(1, prevWeight - getCatWeightLbs());
 
       sound.fart(prevFatness);
@@ -934,11 +933,14 @@
     state.cat.fatness = Math.min(1, state.cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
     state.cat.maxFarts = getMaxFarts(state.cat.foodEaten);
     if (state.cat.maxFarts > prevMaxFarts) {
-      state.cat.fartsLeft += (state.cat.maxFarts - prevMaxFarts);
+      state.cat.fartsLeft = Math.min(3, state.cat.fartsLeft + (state.cat.maxFarts - prevMaxFarts));
       const unlockMsg = state.cat.maxFarts === 1
         ? 'FART JUMP UNLOCKED!'
         : `FART CHARGES: ${state.cat.maxFarts}!`;
       addPopup(state.cat.x, state.cat.y - 88, unlockMsg, '#c4ff70', 22);
+    } else if (isBird && state.cat.maxFarts > 0 && state.cat.fartsLeft < state.cat.maxFarts) {
+      // Eating a bird mid-air immediately tops up +1 fart charge so you can chain it right away!
+      state.cat.fartsLeft += 1;
     }
 
     state.cat.chompTimer = 0.28;
