@@ -482,6 +482,16 @@ class SoundEngine {
     this._tone({ type: 'triangle', freqStart: 420, freqEnd: 190, duration: 0.28, gain: 0.24, delay: 0.12 });
   }
 
+  litterBox() {
+    // Sandy litter kick + refreshing zippy turbo-boost chime!
+    if (!this._ensureReady()) return;
+    this._noise({ duration: 0.08, gain: 0.24, filterFreq: 2400 });
+    this._noise({ duration: 0.09, gain: 0.22, filterFreq: 3100, delay: 0.07 });
+    this._tone({ type: 'triangle', freqStart: 360, freqEnd: 720, duration: 0.16, gain: 0.34, delay: 0.06 });
+    this._tone({ type: 'sine', freqStart: 540, freqEnd: 1080, duration: 0.2, gain: 0.3, delay: 0.13 });
+    this._tone({ type: 'sine', freqStart: 783.99, freqEnd: 1568, duration: 0.22, gain: 0.22, delay: 0.2 });
+  }
+
   hawkScreech() {
     if (!this._ensureReady()) return;
     const now = this.ctx.currentTime;
