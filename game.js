@@ -162,6 +162,8 @@
       groundY: 0,
       runPhase: 0,
       stunTimer: 0,
+      stunPushRate: 56,
+      fartsEndured: 0,
       barkCooldown: 0
     },
 
@@ -178,7 +180,7 @@
     nextLizardDist: 560,
     nextBirdDist: 520,
     nextHawkDist: 12000,
-    nextLitterDist: 12000
+    nextLitterDist: 8500
   };
 
   bestValEl.textContent = state.bestScore.toLocaleString();
@@ -257,7 +259,6 @@
   }
 
   function getMaxFarts(foodEaten) {
-    if (foodEaten >= 11) return 3;
     if (foodEaten >= 7) return 2;
     if (foodEaten >= 3) return 1;
     return 0;
@@ -326,7 +327,7 @@
       }
     } else {
       delete fartPipsEl.dataset.skinny;
-      const totalSlots = Math.max(farts, Math.min(3, Math.max(1, state.cat.maxFarts)));
+      const totalSlots = Math.max(farts, Math.min(2, Math.max(1, state.cat.maxFarts)));
       const key = `${totalSlots}:${farts}`;
       if (fartPipsEl.dataset.key !== key) {
         fartPipsEl.dataset.key = key;
@@ -473,11 +474,15 @@
       const word = fartWords[Math.floor(Math.random() * fartWords.length)];
       addPopup(buttX - 10, buttY - 18, `${word} -${lostLbs} lbs`, '#c4ff70', 22);
 
-      // Farting blasts the chasing dog in the face and slows him way down!
+      // Farting blasts the chasing dog in the face — slowly less effective as the dog gets used to it!
       if (state.dog && state.dog.active) {
-        state.dog.stunTimer = 2.6;
+        state.dog.fartsEndured += 1;
+        const eff = Math.max(0.38, 1 - (state.dog.fartsEndured - 1) * 0.08);
+        state.dog.stunTimer = 2.6 * eff;
+        state.dog.stunPushRate = 56 * eff;
         setTimeout(() => sound.dogCough(), 120);
-        addPopup(Math.max(70, state.dog.x + 15), state.dog.y - 76, 'COUGH! EWW!', '#b8ff70', 22);
+        const coughText = eff < 0.65 ? 'UGH... AGAIN?!' : 'COUGH! EWW!';
+        addPopup(Math.max(70, state.dog.x + 15), state.dog.y - 76, coughText, '#b8ff70', 22);
       }
     } else {
       // Buffer jump slightly before landing
@@ -531,7 +536,7 @@
     state.nextLizardDist = 580;
     state.nextBirdDist = 520;
     state.nextHawkDist = 11000 + Math.random() * 9000;
-    state.nextLitterDist = 11000 + Math.random() * 9000;
+    state.nextLitterDist = 7500 + Math.random() * 5500;
 
     initFenceSegments();
     state.catFenceY = getFenceYAt(state.cat.x);
@@ -562,6 +567,8 @@
     state.dog.active = false;
     state.dog.offset = -190;
     state.dog.stunTimer = 0;
+    state.dog.stunPushRate = 56;
+    state.dog.fartsEndured = 0;
     state.dog.barkCooldown = 0;
     state.dog.x = cat.x + state.dog.offset;
     state.dog.y = state.catFenceY;
@@ -834,8 +841,11 @@
     }
 
     const x = state.width + 80;
-    // Leave plenty of room on both sides of fence height changes so you can land & jump cleanly!
+    // Leave plenty of room on both sides of fence height changes & litter boxes!
     if (isNearFenceSeam(x + w * 0.5, 225)) return;
+    for (const box of state.litterBoxes) {
+      if (Math.abs(box.x - (x + w * 0.5)) < 260) return;
+    }
     const localFenceY = getFenceYAt(x + w * 0.5);
 
     state.plants.push({
@@ -874,9 +884,9 @@
 
   function spawnLitterBox() {
     const x = state.width + 90;
-    if (isNearFenceSeam(x, 140)) return false;
+    if (isNearFenceSeam(x, 180)) return false;
     for (const p of state.plants) {
-      if (Math.abs(p.x + p.w * 0.5 - x) < 120) return false;
+      if (Math.abs(p.x + p.w * 0.5 - x) < 260) return false;
     }
     const baseY = getFenceYAt(x);
     state.litterBoxes.push({
@@ -950,9 +960,9 @@
     state.cat.fatness = Math.min(1, state.cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
     state.cat.maxFarts = Math.max(state.cat.maxFarts, getMaxFarts(state.cat.foodEaten));
 
-    // Earn +1 fart charge every 3.0 food eaten (up to 3 stored charges, immediately usable even mid-air!)
+    // Earn +1 fart charge every 3.0 food eaten (up to 2 stored charges max, immediately usable even mid-air!)
     state.cat.fartFuel += foodValue;
-    while (state.cat.fartFuel >= 3.0 && state.cat.fartsLeft < 3) {
+    while (state.cat.fartFuel >= 3.0 && state.cat.fartsLeft < 2) {
       state.cat.fartFuel -= 3.0;
       state.cat.fartsLeft += 1;
       state.cat.maxFarts = Math.max(state.cat.maxFarts, state.cat.fartsLeft);
@@ -961,7 +971,7 @@
         : `FART CHARGES: ${state.cat.fartsLeft}!`;
       addPopup(state.cat.x, state.cat.y - 88, msg, '#c4ff70', 22);
     }
-    if (state.cat.fartsLeft >= 3) {
+    if (state.cat.fartsLeft >= 2) {
       state.cat.fartFuel = 0;
     }
 
@@ -1464,7 +1474,7 @@
     state.nextLitterDist -= dx;
     if (state.nextLitterDist <= 0) {
       if (spawnLitterBox()) {
-        state.nextLitterDist = 14000 + Math.random() * 12000;
+        state.nextLitterDist = 9500 + Math.random() * 7500;
       } else {
         state.nextLitterDist = 180;
       }
@@ -1703,7 +1713,7 @@
 
       if (dog.stunTimer > 0) {
         dog.stunTimer = Math.max(0, dog.stunTimer - dt);
-        dog.offset -= 56 * dt;
+        dog.offset -= (dog.stunPushRate || 56) * dt;
         dog.runPhase += dt * 7;
       } else if (state.hawkCarry || cat.boostTimer > 0) {
         // Pulling ahead while soaring on the rare hawk or zooming from a litter box boost!
