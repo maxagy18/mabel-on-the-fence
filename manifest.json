@@ -1,0 +1,17 @@
+{
+  "name": "Mabel on the Fence",
+  "short_name": "Mabel Fence",
+  "description": "Dash across backyard fences as Mabel the Russian Blue, jump over plants, eat lizards & birds, and unlock new cats!",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#161224",
+  "theme_color": "#161224",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
