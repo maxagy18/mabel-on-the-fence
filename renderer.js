@@ -343,6 +343,13 @@ class GameRenderer {
       this.drawPlant(ctx, plant, plant.baseY != null ? plant.baseY : fenceY, time);
     }
 
+    // Draw rare litter boxes on top of fence!
+    if (state.litterBoxes) {
+      for (const box of state.litterBoxes) {
+        this.drawLitterBox(ctx, box, box.baseY != null ? box.baseY : fenceY, time);
+      }
+    }
+
     // Draw lizards on top of fence
     for (const lizard of state.lizards) {
       this.drawLizard(ctx, lizard, lizard.y != null ? lizard.y : fenceY, time);
@@ -910,6 +917,81 @@ class GameRenderer {
       ctx.fill();
       ctx.restore();
     }
+    ctx.restore();
+  }
+
+  drawLitterBox(ctx, box, fenceY, time) {
+    const cx = box.x;
+    const pulse = 0.75 + 0.25 * Math.sin(time * 6 + box.phase);
+
+    ctx.save();
+    // Shimmering mint-gold aura so players immediately spot the rare litter box!
+    const aura = ctx.createRadialGradient(cx, fenceY - 14, 6, cx, fenceY - 14, 46);
+    aura.addColorStop(0, `rgba(110, 247, 183, ${0.42 * pulse})`);
+    aura.addColorStop(1, 'rgba(110, 247, 183, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx, fenceY - 14, 46, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(18, 10, 8, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(cx, fenceY + 2, 34, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mounded sandy kitty litter inside
+    ctx.fillStyle = '#e5cfa3';
+    ctx.beginPath();
+    ctx.ellipse(cx, fenceY - 22, 26, 8, 0, Math.PI, 0);
+    ctx.fill();
+    // Speckled litter grains
+    ctx.fillStyle = '#bfa373';
+    ctx.beginPath();
+    ctx.arc(cx - 10, fenceY - 24, 1.8, 0, Math.PI * 2);
+    ctx.arc(cx + 4, fenceY - 26, 2, 0, Math.PI * 2);
+    ctx.arc(cx + 13, fenceY - 23, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute little yellow litter scoop sticking out the right side
+    ctx.save();
+    ctx.translate(cx + 22, fenceY - 26);
+    ctx.rotate(0.45);
+    ctx.fillStyle = '#ffd43b';
+    ctx.fillRect(-2.5, -14, 5, 16);
+    ctx.beginPath();
+    ctx.roundRect(-6, -18, 12, 7, 3);
+    ctx.fill();
+    ctx.restore();
+
+    // Teal plastic litter tray body (trapezoid)
+    const trayGrad = ctx.createLinearGradient(cx, fenceY - 22, cx, fenceY);
+    trayGrad.addColorStop(0, '#38d9a9');
+    trayGrad.addColorStop(1, '#12b886');
+    ctx.fillStyle = trayGrad;
+    ctx.beginPath();
+    ctx.moveTo(cx - 32, fenceY - 21);
+    ctx.lineTo(cx + 32, fenceY - 21);
+    ctx.lineTo(cx + 27, fenceY);
+    ctx.lineTo(cx - 27, fenceY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp white top rim
+    ctx.fillStyle = '#f8f9fa';
+    ctx.beginPath();
+    ctx.roundRect(cx - 35, fenceY - 25, 70, 6, 3);
+    ctx.fill();
+
+    // Cute paw print emblem on the front of the tray
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.beginPath();
+    ctx.arc(cx, fenceY - 9, 4, 0, Math.PI * 2);
+    ctx.arc(cx - 5, fenceY - 14, 2, 0, Math.PI * 2);
+    ctx.arc(cx, fenceY - 16, 2, 0, Math.PI * 2);
+    ctx.arc(cx + 5, fenceY - 14, 2, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
