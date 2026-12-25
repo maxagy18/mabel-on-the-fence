@@ -102,9 +102,10 @@
   }
 
   const state = {
-    mode: 'title', // 'title' | 'playing' | 'paused' | 'gameover' | 'shop'
+    mode: 'title', // 'title' | 'intro' | 'playing' | 'paused' | 'gameover' | 'shop'
     skinId: shop.equipped,
     runTreats: 0,
+    intro: null,
     width: window.innerWidth,
     height: window.innerHeight,
     fenceY: window.innerHeight * 0.74,
@@ -370,6 +371,13 @@
       startGame();
       return;
     }
+    if (state.mode === 'intro') {
+      // Allow skipping straight into running if tapped after the splash starts
+      if (state.intro && state.intro.t > 0.35) {
+        finishIntro();
+      }
+      return;
+    }
     if (state.mode !== 'playing') return;
 
     const cat = state.cat;
@@ -518,14 +526,32 @@
 
   function startGame() {
     sound.unlock();
-    state.mode = 'playing';
     resetRun();
-    sound.startMusic();
+    state.mode = 'intro';
+    state.intro = {
+      t: 0,
+      splashed: false,
+      couchX: state.cat.x,
+      couchAlpha: 1
+    };
+    state.cat.y = state.catFenceY - 40;
+    state.cat.onGround = false;
     titleScreen.classList.add('hidden');
     pauseScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
     shopScreen.classList.add('hidden');
     hudEl.classList.remove('hidden');
+  }
+
+  function finishIntro() {
+    if (state.mode !== 'intro') return;
+    state.mode = 'playing';
+    state.cat.y = state.catFenceY;
+    state.cat.vy = 0;
+    state.cat.onGround = true;
+    state.cat.jumpsLeft = 1;
+    state.cat.hurtTimer = 0;
+    sound.startMusic();
   }
 
   function renderShopGrid() {
@@ -971,7 +997,109 @@
       state.shake = Math.max(0, state.shake - dt * 34);
     }
 
-    // Background idle run on title / gameover
+    // Couch-splash wake-up intro animation!
+    if (state.mode === 'intro' && state.intro) {
+      const intro = state.intro;
+      intro.t += dt;
+      state.catFenceY = getFenceYAt(state.cat.x);
+      const cat = state.cat;
+
+      if (intro.t >= 0.72 && !intro.splashed) {
+        intro.splashed = true;
+        // SPLASH! Dump water, startled meow, launch cat off the couch!
+        sound.splash();
+        setTimeout(() => sound.hurt(), 90);
+        state.shake = 10;
+        cat.y = state.catFenceY - 46;
+        cat.vy = -720;
+        cat.onGround = false;
+        cat.hurtTimer = 0.65;
+        cat.scaleX = 0.75;
+        cat.scaleY = 1.32;
+        addPopup(intro.couchX + 10, state.catFenceY - 125, 'SPLASH!!', '#74d6ff', 28);
+        addPopup(intro.couchX + 26, state.catFenceY - 92, 'MROOW!!', '#ff8fab', 24);
+        spawnParticles({
+          x: intro.couchX + 6,
+          y: state.catFenceY - 58,
+          count: 30,
+          colors: ['#74d6ff', '#28a9f5', '#dff7ff', '#ffffff'],
+          speedMin: 90,
+          speedMax: 340,
+          sizeMin: 3.5,
+          sizeMax: 8,
+          gravity: 780,
+          lifeMin: 0.45,
+          lifeMax: 0.95
+        });
+      }
+
+      if (intro.splashed) {
+        // Cat leaps off couch, scrambles mid-air dripping water, lands on fence & bolts!
+        cat.scaleX += (1 - cat.scaleX) * Math.min(1, dt * 10);
+        cat.scaleY += (1 - cat.scaleY) * Math.min(1, dt * 10);
+        if (cat.hurtTimer > 0) cat.hurtTimer = Math.max(0, cat.hurtTimer - dt);
+        cat.runPhase += dt * 24;
+
+        // Shake off little water droplets while startled
+        if (Math.random() < 0.45) {
+          state.particles.push({
+            x: cat.x + (Math.random() - 0.5) * 44,
+            y: cat.y - 24 + (Math.random() - 0.5) * 26,
+            vx: -70 - Math.random() * 120,
+            vy: -40 - Math.random() * 90,
+            size: 2.5 + Math.random() * 3,
+            color: '#9ee6ff',
+            shape: 'circle',
+            gravity: 680,
+            life: 0.45,
+            maxLife: 0.45
+          });
+        }
+
+        if (!cat.onGround) {
+          cat.vy += GRAVITY * 0.95 * dt;
+          cat.y += cat.vy * dt;
+          if (cat.y >= state.catFenceY) {
+            cat.y = state.catFenceY;
+            cat.vy = 0;
+            cat.onGround = true;
+            cat.scaleX = 1.25;
+            cat.scaleY = 0.78;
+            sound.land(0);
+            spawnParticles({
+              x: cat.x,
+              y: state.catFenceY,
+              count: 10,
+              colors: ['#74d6ff', '#dff7ff', '#fff0d9'],
+              speedMin: 40,
+              speedMax: 160,
+              sizeMin: 3,
+              sizeMax: 6,
+              gravity: 420,
+              lifeMin: 0.25,
+              lifeMax: 0.5
+            });
+          }
+        } else {
+          // Start scrolling the couch off to the left and seamlessly enter gameplay!
+          const launchDx = 340 * dt;
+          state.scroll += launchDx;
+          intro.couchX -= launchDx;
+          for (const seg of state.fenceSegments) seg.x -= launchDx;
+          ensureFenceCoverage();
+          if (intro.t >= 1.85) {
+            finishIntro();
+          }
+        }
+      }
+
+      updateParticles(dt);
+      updatePopups(dt);
+      updateHUD();
+      return;
+    }
+
+    // Background idle run on title / gameover / shop
     if (state.mode !== 'playing') {
       const idleSpeed = 165;
       const idx = idleSpeed * dt;
@@ -997,6 +1125,14 @@
     state.distance += dx;
     state.score += dx * 0.045;
     state.phaseFloat = (state.distance / 5200) % 4;
+
+    // Scroll couch off-screen smoothly right after the intro finishes
+    if (state.intro && state.intro.couchAlpha > 0) {
+      state.intro.couchX -= dx;
+      if (state.intro.couchX < -180) {
+        state.intro.couchAlpha = 0;
+      }
+    }
 
     // Scroll multi-height fence segments
     for (const seg of state.fenceSegments) {
