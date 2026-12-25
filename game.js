@@ -8,7 +8,6 @@
 
   // UI references
   const hudEl = document.getElementById('hud');
-  const heartsEl = document.getElementById('hearts-display');
   const lizardCountEl = document.getElementById('lizard-count');
   const birdCountEl = document.getElementById('bird-count');
   const catNameHudEl = document.getElementById('cat-name-hud');
@@ -118,9 +117,9 @@
     distance: 0,
     score: 0,
     bestScore: Number(localStorage.getItem(BEST_KEY) || 0),
-    lives: MAX_LIVES,
     lizardsEaten: 0,
     birdsEaten: 0,
+    hasEatenFirstPrey: false,
     combo: 0,
     bestCombo: 1,
     comboTimer: 0,
@@ -298,19 +297,6 @@
   window.addEventListener('resize', resize);
   initFenceSegments();
   resize();
-
-  function renderHearts() {
-    heartsEl.innerHTML = '';
-    for (let i = 0; i < MAX_LIVES; i++) {
-      const lost = i >= state.lives;
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('class', `heart-icon${lost ? ' lost' : ''}`);
-      svg.innerHTML =
-        '<path fill="#ff5c7a" stroke="#fff" stroke-width="1.4" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>';
-      heartsEl.appendChild(svg);
-    }
-  }
 
   function getCatWeightLbs() {
     return Math.round(12 + state.cat.foodEaten * 2.2);
@@ -518,9 +504,9 @@
     state.speed = 385;
     state.distance = 0;
     state.score = 0;
-    state.lives = MAX_LIVES;
     state.lizardsEaten = 0;
     state.birdsEaten = 0;
+    state.hasEatenFirstPrey = false;
     state.combo = 0;
     state.bestCombo = 1;
     state.comboTimer = 0;
@@ -575,7 +561,6 @@
     state.dog.y = state.catFenceY;
     state.dog.groundY = state.catFenceY;
 
-    renderHearts();
     updateHUD();
   }
 
@@ -899,8 +884,7 @@
   }
 
   function spawnBird(forcedX, forcedY) {
-    const needHeal = state.lives < MAX_LIVES && Math.random() < 0.14;
-    const isGolden = needHeal || Math.random() < 0.045;
+    const isGolden = Math.random() < 0.055;
     const speciesList = ['bluebird', 'cardinal', 'finch'];
     const species = isGolden ? 'golden' : speciesList[Math.floor(Math.random() * speciesList.length)];
     const spawnX = forcedX != null ? forcedX : state.width + 80;
@@ -931,6 +915,12 @@
     const mult = Math.min(8, 1 + Math.floor((state.combo - 1) / 2));
     const gained = basePoints * mult;
     state.score += gained;
+
+    if (!state.hasEatenFirstPrey) {
+      state.hasEatenFirstPrey = true;
+      sound.dogBark(true);
+      addPopup(Math.max(90, state.dog.x + 25), state.dog.y - 84, 'DOG SPEEDS UP!', '#ff8585', 21);
+    }
 
     // Grow fatter with every lizard and bird eaten — capped at MAX_FOOD_FOR_FULL_CHONK!
     const foodValue = isGolden ? 2.0 : (isBird ? 1.4 : 1.0);
@@ -969,19 +959,16 @@
 
       if (isGolden) {
         sound.heal();
-        if (state.lives < MAX_LIVES) {
-          state.lives += 1;
-          renderHearts();
-          addPopup(x, y - 24, `+1 LIFE! +${gained}`, '#ffe066', 25);
-        } else {
-          addPopup(x, y - 24, `GOLDEN CATCH! +${gained}`, '#ffe066', 25);
+        if (state.dog && state.dog.active) {
+          state.dog.offset = Math.max(-235, state.dog.offset - 65);
         }
+        addPopup(x, y - 24, `GOLDEN CATCH! +${gained}`, '#ffe066', 25);
         spawnParticles({
           x,
           y,
           count: 18,
           colors: ['#ffe066', '#ff8fab', '#ffffff'],
-          shape: 'heart',
+          shape: 'star',
           speedMin: 80,
           speedMax: 280,
           sizeMin: 5,
@@ -1040,7 +1027,6 @@
     if (cat.invulnTimer > 0) return;
     plant.hit = true;
 
-    state.lives -= 1;
     state.combo = 0;
     state.comboTimer = 0;
     cat.invulnTimer = 1.6;
@@ -1054,7 +1040,6 @@
     state.hitstop = 0.055;
 
     sound.hurt();
-    renderHearts();
     addPopup(cat.x, cat.y - 68, 'MEOW! SLOWED!', '#ff758f', 26);
 
     const plantBaseY = plant.baseY != null ? plant.baseY : state.fenceY;
@@ -1069,10 +1054,6 @@
       sizeMax: 8,
       gravity: 480
     });
-
-    if (state.lives <= 0) {
-      triggerGameOver();
-    }
   }
 
   function handleFenceBonk(groundY) {
@@ -1085,7 +1066,6 @@
 
     if (cat.invulnTimer > 0) return;
 
-    state.lives -= 1;
     state.combo = 0;
     state.comboTimer = 0;
     cat.invulnTimer = 1.6;
@@ -1097,7 +1077,6 @@
     state.hitstop = 0.055;
 
     sound.hurt();
-    renderHearts();
     addPopup(cat.x, cat.y - 68, 'MEOW! SLOWED!', '#ff758f', 26);
 
     spawnParticles({
@@ -1111,10 +1090,6 @@
       sizeMax: 7,
       gravity: 480
     });
-
-    if (state.lives <= 0) {
-      triggerGameOver();
-    }
   }
 
   function update(dt) {
@@ -1636,10 +1611,12 @@
         dog.offset -= 36 * dt;
         dog.runPhase += dt * 16;
       } else {
-        // Dog is naturally faster than the cat, and surges fast whenever Mabel is slowed!
-        const closeRate = cat.slowTimer > 0 ? 58 : 10.5;
+        // Dog matches the cat's speed until the cat eats its first lizard or bird, then moves faster!
+        // (If the cat gets hit and slowed down, the dog still closes in!)
+        const baseCloseRate = state.hasEatenFirstPrey ? 10.5 : 0;
+        const closeRate = cat.slowTimer > 0 ? 58 : baseCloseRate;
         dog.offset += closeRate * dt;
-        dog.runPhase += dt * (cat.slowTimer > 0 ? 22 : 17);
+        dog.runPhase += dt * (cat.slowTimer > 0 ? 22 : (state.hasEatenFirstPrey ? 17 : 14));
 
         if (dog.offset > -105 && dog.barkCooldown <= 0) {
           dog.barkCooldown = 2.4;
@@ -1810,6 +1787,5 @@
     requestAnimationFrame(loop);
   }
 
-  renderHearts();
   requestAnimationFrame(loop);
 })();
