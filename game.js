@@ -175,7 +175,7 @@
     nextPlantDist: 440,
     nextLizardDist: 560,
     nextBirdDist: 520,
-    nextHawkDist: 2800
+    nextHawkDist: 12000
   };
 
   bestValEl.textContent = state.bestScore.toLocaleString();
@@ -536,7 +536,7 @@
     state.nextPlantDist = 450;
     state.nextLizardDist = 580;
     state.nextBirdDist = 520;
-    state.nextHawkDist = 2800 + Math.random() * 2000;
+    state.nextHawkDist = 11000 + Math.random() * 9000;
 
     initFenceSegments();
     state.catFenceY = getFenceYAt(state.cat.x);
@@ -1433,7 +1433,7 @@
     state.nextHawkDist -= dx;
     if (state.nextHawkDist <= 0 && !state.hawkCarry && state.hawks.length === 0) {
       spawnHawk();
-      state.nextHawkDist = 3200 + Math.random() * 2600;
+      state.nextHawkDist = 14000 + Math.random() * 12000;
     }
 
     // Cat collision boxes — both grow bigger as the cat gets fatter!
