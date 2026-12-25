@@ -360,13 +360,14 @@ class GameRenderer {
       }
     }
 
-    // Draw cozy couch & water bucket during the wake-up intro (and scroll couch off as run starts!)
-    if (state.intro && state.intro.couchAlpha > 0.01) {
+    // Draw cozy couch & water bucket on title screen, shop (from title), and wake-up intro
+    const isSleepingOnTitle = state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch);
+    if (isSleepingOnTitle || (state.intro && state.intro.couchAlpha > 0.01)) {
       this.drawIntroCouchAndBucket(ctx, state, time);
     }
 
-    // Draw the equipped cat (either curled up sleeping on couch or active/running!)
-    if (state.mode === 'intro' && state.intro && state.intro.t < 1.35) {
+    // Draw the equipped cat (curled up sleeping on the couch on title screen & before splash!)
+    if (isSleepingOnTitle || (state.mode === 'intro' && state.intro && state.intro.t < 1.35)) {
       this.drawSleepingCatOnCouch(ctx, state, time);
     } else {
       this.drawCat(ctx, state.cat, state, time);
@@ -1116,8 +1117,8 @@ class GameRenderer {
   }
 
   drawIntroCouchAndBucket(ctx, state, time) {
-    const intro = state.intro;
-    const cx = intro.couchX;
+    const intro = state.intro || { t: 0, couchX: state.cat.x, couchAlpha: 1 };
+    const cx = intro.couchX != null ? intro.couchX : state.cat.x;
     const cy = state.catFenceY != null ? state.catFenceY : state.fenceY;
 
     ctx.save();
@@ -1284,8 +1285,8 @@ class GameRenderer {
 
   drawSleepingCatOnCouch(ctx, state, time) {
     const skin = getSkinById(state.skinId || 'mabel');
-    const intro = state.intro;
-    const cx = intro.couchX + 4;
+    const intro = state.intro || { couchX: state.cat.x };
+    const cx = (intro.couchX != null ? intro.couchX : state.cat.x) + 4;
     const cy = (state.catFenceY != null ? state.catFenceY : state.fenceY) - 42;
     const breathe = Math.sin(time * 3.4) * 2.2;
 
