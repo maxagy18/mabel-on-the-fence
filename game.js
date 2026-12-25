@@ -372,8 +372,8 @@
       return;
     }
     if (state.mode === 'intro') {
-      // Allow skipping straight into running if tapped after the splash starts
-      if (state.intro && state.intro.t > 0.35) {
+      // Wait until the couch-splash wake-up finishes, then Space/Tap starts the run!
+      if (state.intro && state.intro.readyToRun) {
         finishIntro();
       }
       return;
@@ -531,6 +531,7 @@
     state.intro = {
       t: 0,
       splashed: false,
+      readyToRun: false,
       couchX: state.cat.x,
       couchAlpha: 1
     };
@@ -1004,44 +1005,44 @@
       state.catFenceY = getFenceYAt(state.cat.x);
       const cat = state.cat;
 
-      if (intro.t >= 0.72 && !intro.splashed) {
+      if (intro.t >= 1.35 && !intro.splashed) {
         intro.splashed = true;
         // SPLASH! Dump water, startled meow, launch cat off the couch!
         sound.splash();
-        setTimeout(() => sound.hurt(), 90);
-        state.shake = 10;
+        setTimeout(() => sound.hurt(), 110);
+        state.shake = 11;
         cat.y = state.catFenceY - 46;
-        cat.vy = -720;
+        cat.vy = -760;
         cat.onGround = false;
-        cat.hurtTimer = 0.65;
-        cat.scaleX = 0.75;
-        cat.scaleY = 1.32;
+        cat.hurtTimer = 0.85;
+        cat.scaleX = 0.74;
+        cat.scaleY = 1.34;
         addPopup(intro.couchX + 10, state.catFenceY - 125, 'SPLASH!!', '#74d6ff', 28);
         addPopup(intro.couchX + 26, state.catFenceY - 92, 'MROOW!!', '#ff8fab', 24);
         spawnParticles({
           x: intro.couchX + 6,
           y: state.catFenceY - 58,
-          count: 30,
+          count: 34,
           colors: ['#74d6ff', '#28a9f5', '#dff7ff', '#ffffff'],
           speedMin: 90,
-          speedMax: 340,
+          speedMax: 350,
           sizeMin: 3.5,
           sizeMax: 8,
-          gravity: 780,
-          lifeMin: 0.45,
-          lifeMax: 0.95
+          gravity: 760,
+          lifeMin: 0.5,
+          lifeMax: 1.05
         });
       }
 
       if (intro.splashed) {
-        // Cat leaps off couch, scrambles mid-air dripping water, lands on fence & bolts!
+        // Cat leaps off couch, scrambles mid-air dripping water, lands on fence & waits for Space!
         cat.scaleX += (1 - cat.scaleX) * Math.min(1, dt * 10);
         cat.scaleY += (1 - cat.scaleY) * Math.min(1, dt * 10);
         if (cat.hurtTimer > 0) cat.hurtTimer = Math.max(0, cat.hurtTimer - dt);
-        cat.runPhase += dt * 24;
+        cat.runPhase += dt * (cat.onGround ? 12 : 24);
 
         // Shake off little water droplets while startled
-        if (Math.random() < 0.45) {
+        if (!intro.readyToRun && Math.random() < 0.45) {
           state.particles.push({
             x: cat.x + (Math.random() - 0.5) * 44,
             y: cat.y - 24 + (Math.random() - 0.5) * 26,
@@ -1057,39 +1058,32 @@
         }
 
         if (!cat.onGround) {
-          cat.vy += GRAVITY * 0.95 * dt;
+          cat.vy += GRAVITY * 0.88 * dt;
           cat.y += cat.vy * dt;
           if (cat.y >= state.catFenceY) {
             cat.y = state.catFenceY;
             cat.vy = 0;
             cat.onGround = true;
-            cat.scaleX = 1.25;
-            cat.scaleY = 0.78;
+            cat.scaleX = 1.26;
+            cat.scaleY = 0.76;
             sound.land(0);
             spawnParticles({
               x: cat.x,
               y: state.catFenceY,
-              count: 10,
+              count: 12,
               colors: ['#74d6ff', '#dff7ff', '#fff0d9'],
               speedMin: 40,
-              speedMax: 160,
+              speedMax: 170,
               sizeMin: 3,
               sizeMax: 6,
               gravity: 420,
-              lifeMin: 0.25,
-              lifeMax: 0.5
+              lifeMin: 0.28,
+              lifeMax: 0.55
             });
           }
-        } else {
-          // Start scrolling the couch off to the left and seamlessly enter gameplay!
-          const launchDx = 340 * dt;
-          state.scroll += launchDx;
-          intro.couchX -= launchDx;
-          for (const seg of state.fenceSegments) seg.x -= launchDx;
-          ensureFenceCoverage();
-          if (intro.t >= 1.85) {
-            finishIntro();
-          }
+        } else if (!intro.readyToRun && intro.t >= 2.45) {
+          // Cat is awake on the fence — wait for the player to press Space / Tap to start running!
+          intro.readyToRun = true;
         }
       }
 
