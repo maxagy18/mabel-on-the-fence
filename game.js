@@ -254,9 +254,9 @@
   }
 
   function getMaxFarts(foodEaten) {
-    if (foodEaten >= 18) return 3;
-    if (foodEaten >= 12) return 2;
-    if (foodEaten >= 6) return 1;
+    if (foodEaten >= 11) return 3;
+    if (foodEaten >= 7) return 2;
+    if (foodEaten >= 3) return 1;
     return 0;
   }
 
@@ -439,10 +439,10 @@
         lifeMax: 0.5
       });
     } else if (cat.fartsLeft > 0 && cat.fartCooldown <= 0) {
-      // FART BOOST EXTRA JUMP! Less frequent, burns off weight (~7 lbs), 4s cooldown!
+      // FART BOOST EXTRA JUMP! Burns off weight (~4 lbs), 1.6s cooldown, blasts the chasing dog!
       cat.vy = FART_BOOST_VEL;
       cat.fartsLeft -= 1;
-      cat.fartCooldown = 4.0;
+      cat.fartCooldown = 1.6;
       cat.jumpBufferTimer = 0;
       cat.scaleX = 0.74;
       cat.scaleY = 1.3;
@@ -450,7 +450,7 @@
 
       const prevWeight = getCatWeightLbs();
       const prevFatness = cat.fatness;
-      cat.foodEaten = Math.max(0, cat.foodEaten - 3.2);
+      cat.foodEaten = Math.max(0, cat.foodEaten - 2.0);
       cat.fatness = Math.min(1, cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
       cat.maxFarts = getMaxFarts(cat.foodEaten);
       cat.fartsLeft = Math.min(cat.fartsLeft, cat.maxFarts);
@@ -1203,11 +1203,9 @@
               lifeMin: 0.28,
               lifeMax: 0.55
             });
-            intro.readyToRun = true;
-            if (intro.queuedStart) {
-              finishIntro();
-              return;
-            }
+            // Automatically bolt straight into the run once Mabel lands from the splash!
+            finishIntro();
+            return;
           }
         }
       }
