@@ -436,6 +436,52 @@ class SoundEngine {
     });
   }
 
+  dogBark(doubleBark = false) {
+    if (!this._ensureReady()) return;
+    const playOne = (delay) => {
+      const now = this.ctx.currentTime + delay;
+      const dur = 0.16;
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(175, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
+      osc.frequency.exponentialRampToValueAtTime(130, now + dur);
+
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 2.2;
+      bp.frequency.setValueAtTime(620, now);
+      bp.frequency.exponentialRampToValueAtTime(980, now + 0.045);
+      bp.frequency.exponentialRampToValueAtTime(380, now + dur);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.55, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+
+      this._noise({ duration: 0.09, gain: 0.2, filterFreq: 750, delay });
+    };
+
+    playOne(0);
+    if (doubleBark) playOne(0.19);
+  }
+
+  dogCough() {
+    // Comical dog gag/whine when Mabel farts in his face!
+    if (!this._ensureReady()) return;
+    const now = this.ctx.currentTime;
+    this._noise({ duration: 0.12, gain: 0.26, filterFreq: 680 });
+    this._noise({ duration: 0.14, gain: 0.24, filterFreq: 520, delay: 0.14 });
+    this._tone({ type: 'sawtooth', freqStart: 320, freqEnd: 145, duration: 0.26, gain: 0.22, delay: 0.04 });
+    this._tone({ type: 'triangle', freqStart: 420, freqEnd: 190, duration: 0.28, gain: 0.24, delay: 0.12 });
+  }
+
   hawkScreech() {
     if (!this._ensureReady()) return;
     const now = this.ctx.currentTime;
