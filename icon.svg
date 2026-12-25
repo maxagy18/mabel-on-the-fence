@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3a2c6e"/>
+      <stop offset="100%" stop-color="#ff9966"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <!-- Ears -->
+  <polygon points="30,52 38,20 58,44" fill="#6c7f98"/>
+  <polygon points="98,52 90,20 70,44" fill="#5a6b82"/>
+  <polygon points="36,48 41,28 53,44" fill="#9aa0b5"/>
+  <polygon points="92,48 87,28 75,44" fill="#8b93a8"/>
+  <!-- Round Russian Blue Head -->
+  <ellipse cx="64" cy="70" rx="38" ry="34" fill="#6e819a"/>
+  <!-- Emerald Eyes -->
+  <circle cx="50" cy="65" r="8.5" fill="#2ed573"/>
+  <circle cx="78" cy="65" r="8.5" fill="#2ed573"/>
+  <ellipse cx="50" cy="65" rx="4" ry="6" fill="#141a24"/>
+  <ellipse cx="78" cy="65" rx="4" ry="6" fill="#141a24"/>
+  <circle cx="48" cy="62" r="2.2" fill="#fff"/>
+  <circle cx="76" cy="62" r="2.2" fill="#fff"/>
+  <!-- Charcoal Nose -->
+  <polygon points="59,74 69,74 64,80" fill="#3b4454"/>
+  <!-- Smile -->
+  <path d="M56 83 Q60 88 64 83 Q68 88 72 83" fill="none" stroke="#3b4454" stroke-width="3" stroke-linecap="round"/>
+</svg>
