@@ -150,6 +150,7 @@
       hurtTimer: 0,
       invulnTimer: 0,
       slowTimer: 0,
+      boostTimer: 0,
       lookTarget: null
     },
 
@@ -168,6 +169,7 @@
     lizards: [],
     birds: [],
     hawks: [],
+    litterBoxes: [],
     hawkCarry: null,
     particles: [],
     popups: [],
@@ -175,7 +177,8 @@
     nextPlantDist: 440,
     nextLizardDist: 560,
     nextBirdDist: 520,
-    nextHawkDist: 12000
+    nextHawkDist: 12000,
+    nextLitterDist: 12000
   };
 
   bestValEl.textContent = state.bestScore.toLocaleString();
@@ -518,6 +521,7 @@
     state.lizards = [];
     state.birds = [];
     state.hawks = [];
+    state.litterBoxes = [];
     state.hawkCarry = null;
     state.particles = [];
     state.popups = [];
@@ -527,6 +531,7 @@
     state.nextLizardDist = 580;
     state.nextBirdDist = 520;
     state.nextHawkDist = 11000 + Math.random() * 9000;
+    state.nextLitterDist = 11000 + Math.random() * 9000;
 
     initFenceSegments();
     state.catFenceY = getFenceYAt(state.cat.x);
@@ -551,6 +556,7 @@
     cat.hurtTimer = 0;
     cat.invulnTimer = 0;
     cat.slowTimer = 0;
+    cat.boostTimer = 0;
     cat.lookTarget = null;
 
     state.dog.active = false;
@@ -864,6 +870,22 @@
       facing: Math.random() < 0.5 ? -1 : 1,
       phase: Math.random() * Math.PI * 2
     });
+  }
+
+  function spawnLitterBox() {
+    const x = state.width + 90;
+    if (isNearFenceSeam(x, 140)) return false;
+    for (const p of state.plants) {
+      if (Math.abs(p.x + p.w * 0.5 - x) < 120) return false;
+    }
+    const baseY = getFenceYAt(x);
+    state.litterBoxes.push({
+      x,
+      baseY,
+      phase: Math.random() * Math.PI * 2,
+      used: false
+    });
+    return true;
   }
 
   function spawnHawk() {
@@ -1235,10 +1257,11 @@
       return;
     }
 
-    // Active gameplay speed ramps up smoothly (slowed down when hurt; faster on rare hawk!)
+    // Active gameplay speed ramps up smoothly (slowed when hurt; boosted from litter box or hawk!)
     const baseSpeed = Math.min(720, 385 + state.distance * 0.0085);
     const slowMult = state.cat.slowTimer > 0 ? 0.68 : 1.0;
-    state.speed = state.hawkCarry ? baseSpeed * 1.48 : baseSpeed * slowMult;
+    const boostMult = state.cat.boostTimer > 0 ? 1.35 : 1.0;
+    state.speed = state.hawkCarry ? baseSpeed * 1.48 : baseSpeed * slowMult * boostMult;
     const dx = state.speed * dt;
     state.scroll += dx;
     state.distance += dx;
@@ -1276,6 +1299,25 @@
     if (cat.hurtTimer > 0) cat.hurtTimer = Math.max(0, cat.hurtTimer - dt);
     if (cat.invulnTimer > 0) cat.invulnTimer = Math.max(0, cat.invulnTimer - dt);
     if (cat.slowTimer > 0) cat.slowTimer = Math.max(0, cat.slowTimer - dt);
+    if (cat.boostTimer > 0) {
+      cat.boostTimer = Math.max(0, cat.boostTimer - dt);
+      if (Math.random() < 0.4) {
+        state.particles.push({
+          x: cat.x - 24,
+          y: cat.y - 18 + (Math.random() - 0.5) * 20,
+          vx: -160 - Math.random() * 100,
+          vy: (Math.random() - 0.5) * 40,
+          size: 3 + Math.random() * 3,
+          color: '#6ef7b7',
+          shape: 'star',
+          gravity: 40,
+          rot: Math.random() * Math.PI * 2,
+          vrot: 6,
+          life: 0.4,
+          maxLife: 0.4
+        });
+      }
+    }
     if (cat.coyoteTimer > 0) cat.coyoteTimer = Math.max(0, cat.coyoteTimer - dt);
     if (cat.jumpBufferTimer > 0) cat.jumpBufferTimer = Math.max(0, cat.jumpBufferTimer - dt);
 
@@ -1419,6 +1461,15 @@
       state.nextHawkDist = 14000 + Math.random() * 12000;
     }
 
+    state.nextLitterDist -= dx;
+    if (state.nextLitterDist <= 0) {
+      if (spawnLitterBox()) {
+        state.nextLitterDist = 14000 + Math.random() * 12000;
+      } else {
+        state.nextLitterDist = 180;
+      }
+    }
+
     // Cat collision boxes — both grow bigger as the cat gets fatter!
     const fat = cat.fatness;
     const hurtLeft = cat.x - (22 + fat * 24);
@@ -1456,6 +1507,54 @@
     // Track nearest prey so the cat's eyes follow lizards & birds!
     let nearestTarget = null;
     let nearestDistSq = 360 * 360;
+
+    // Update rare litter boxes! (Running over one resets all gained fat + gives a speed boost!)
+    for (let i = state.litterBoxes.length - 1; i >= 0; i--) {
+      const box = state.litterBoxes[i];
+      box.x -= dx;
+      if (box.x < -90) {
+        state.litterBoxes.splice(i, 1);
+        continue;
+      }
+      if (!box.used && !state.hawkCarry) {
+        const by = box.baseY != null ? box.baseY : state.fenceY;
+        if (Math.abs(box.x - cat.x) < 48 + fat * 16 && Math.abs(by - cat.y) < 42) {
+          box.used = true;
+          const prevWeight = getCatWeightLbs();
+          cat.foodEaten = 0;
+          cat.fatness = 0;
+          cat.fartsLeft = 0;
+          cat.maxFarts = 0;
+          cat.fartFuel = 0;
+          cat.slowTimer = 0;
+          cat.boostTimer = 2.2;
+          cat.scaleX = 1.28;
+          cat.scaleY = 0.78;
+          if (cat.onGround) {
+            cat.vy = -310;
+            cat.onGround = false;
+          }
+          const lostLbs = prevWeight - 12;
+          sound.litterBox();
+          state.shake = Math.max(state.shake, 5);
+          const msg = lostLbs > 0 ? `LITTER BOX! -${lostLbs} lbs + BOOST!` : 'LITTER BOX BOOST!';
+          addPopup(box.x, by - 56, msg, '#6ef7b7', 23);
+          spawnParticles({
+            x: box.x,
+            y: by - 16,
+            count: 20,
+            colors: ['#e5cfa3', '#fff4d6', '#6ef7b7', '#ffffff'],
+            speedMin: 70,
+            speedMax: 240,
+            sizeMin: 3,
+            sizeMax: 6.5,
+            gravity: 460,
+            lifeMin: 0.35,
+            lifeMax: 0.75
+          });
+        }
+      }
+    }
 
     // Update lizards (with smooth vertical climbing animation when fence height changes!)
     for (let i = state.lizards.length - 1; i >= 0; i--) {
@@ -1606,9 +1705,9 @@
         dog.stunTimer = Math.max(0, dog.stunTimer - dt);
         dog.offset -= 56 * dt;
         dog.runPhase += dt * 7;
-      } else if (state.hawkCarry) {
-        // Pulling ahead while soaring on the rare hawk!
-        dog.offset -= 36 * dt;
+      } else if (state.hawkCarry || cat.boostTimer > 0) {
+        // Pulling ahead while soaring on the rare hawk or zooming from a litter box boost!
+        dog.offset -= (state.hawkCarry ? 36 : 44) * dt;
         dog.runPhase += dt * 16;
       } else {
         // Dog matches the cat's speed until the cat eats its first lizard or bird,
