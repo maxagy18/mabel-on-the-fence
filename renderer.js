@@ -360,8 +360,17 @@ class GameRenderer {
       }
     }
 
-    // Draw the equipped cat!
-    this.drawCat(ctx, state.cat, state, time);
+    // Draw cozy couch & water bucket during the wake-up intro (and scroll couch off as run starts!)
+    if (state.intro && state.intro.couchAlpha > 0.01) {
+      this.drawIntroCouchAndBucket(ctx, state, time);
+    }
+
+    // Draw the equipped cat (either curled up sleeping on couch or active/running!)
+    if (state.mode === 'intro' && state.intro && state.intro.t < 0.72) {
+      this.drawSleepingCatOnCouch(ctx, state, time);
+    } else {
+      this.drawCat(ctx, state.cat, state, time);
+    }
 
     // Draw particles & speed lines
     this.drawParticles(ctx, state.particles);
@@ -1099,6 +1108,291 @@ class GameRenderer {
     }
 
     this._drawCatBody(ctx, cat, state, time);
+  }
+
+  drawIntroCouchAndBucket(ctx, state, time) {
+    const intro = state.intro;
+    const cx = intro.couchX;
+    const cy = state.catFenceY != null ? state.catFenceY : state.fenceY;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, intro.couchAlpha));
+
+    // --- Cozy Plush Couch sitting at the start of the porch/fence ---
+    // Wooden feet
+    ctx.fillStyle = '#4a2b1a';
+    ctx.fillRect(cx - 72, cy - 8, 12, 10);
+    ctx.fillRect(cx + 60, cy - 8, 12, 10);
+
+    // Backrest
+    const backGrad = ctx.createLinearGradient(cx, cy - 92, cx, cy - 20);
+    backGrad.addColorStop(0, '#c85a6e');
+    backGrad.addColorStop(1, '#8c3147');
+    ctx.fillStyle = backGrad;
+    ctx.beginPath();
+    ctx.roundRect(cx - 78, cy - 92, 156, 62, [22, 22, 8, 8]);
+    ctx.fill();
+
+    // Cushion tufting buttons on backrest
+    ctx.fillStyle = 'rgba(70, 18, 34, 0.45)';
+    ctx.beginPath();
+    ctx.arc(cx - 32, cy - 64, 4, 0, Math.PI * 2);
+    ctx.arc(cx + 32, cy - 64, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cozy mustard throw pillow on the left side
+    ctx.save();
+    ctx.translate(cx - 52, cy - 54);
+    ctx.rotate(-0.18);
+    ctx.fillStyle = '#ffca57';
+    ctx.beginPath();
+    ctx.roundRect(-16, -16, 32, 32, 9);
+    ctx.fill();
+    ctx.strokeStyle = '#e09f24';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+
+    // Seat cushions
+    ctx.fillStyle = '#db6b7f';
+    ctx.beginPath();
+    ctx.roundRect(cx - 72, cy - 42, 71, 24, 10);
+    ctx.roundRect(cx + 1, cy - 42, 71, 24, 10);
+    ctx.fill();
+
+    // Lower sofa base
+    ctx.fillStyle = '#99374f';
+    ctx.beginPath();
+    ctx.roundRect(cx - 78, cy - 24, 156, 18, 6);
+    ctx.fill();
+
+    // Left & right plush armrests
+    ctx.fillStyle = '#b5495e';
+    ctx.beginPath();
+    ctx.roundRect(cx - 88, cy - 62, 24, 54, 12);
+    ctx.roundRect(cx + 64, cy - 62, 24, 54, 12);
+    ctx.fill();
+
+    // --- Water Bucket & Pouring Waterfall (during intro) ---
+    if (state.mode === 'intro' && intro.t < 1.55) {
+      const bx = cx + 8;
+      let by = cy - 230;
+      let tilt = 0;
+
+      if (intro.t < 0.45) {
+        // Bucket drops smoothly into place above the sleeping cat
+        const p = Math.min(1, intro.t / 0.45);
+        const ease = 1 - Math.pow(1 - p, 3);
+        by = cy - 330 + ease * 115;
+        tilt = -0.12 * ease;
+      } else if (intro.t < 0.78) {
+        // Bucket tips sharply to dump water!
+        const p = (intro.t - 0.45) / 0.33;
+        by = cy - 215;
+        tilt = -0.12 - p * 2.25;
+      } else {
+        // Bucket stays tipped then lifts away
+        const p = Math.min(1, (intro.t - 0.95) / 0.55);
+        by = cy - 215 - Math.max(0, p) * 160;
+        tilt = -2.37;
+      }
+
+      // Pouring blue water cascade from bucket onto the cat!
+      if (intro.t >= 0.56 && intro.t <= 1.05) {
+        const streamProg = Math.min(1, (intro.t - 0.56) / 0.16);
+        const streamFade = intro.t > 0.88 ? Math.max(0, 1 - (intro.t - 0.88) / 0.17) : 1;
+        const topY = by + 18;
+        const botY = topY + (cy - 44 - topY) * streamProg;
+
+        ctx.save();
+        ctx.globalAlpha = 0.86 * streamFade;
+        const waterGrad = ctx.createLinearGradient(bx, topY, bx, botY);
+        waterGrad.addColorStop(0, '#74d6ff');
+        waterGrad.addColorStop(0.6, '#28a9f5');
+        waterGrad.addColorStop(1, '#b8efff');
+        ctx.fillStyle = waterGrad;
+        ctx.beginPath();
+        ctx.moveTo(bx - 22, topY);
+        ctx.lineTo(bx + 6, topY);
+        ctx.quadraticCurveTo(bx + 24, (topY + botY) * 0.5, bx + 28, botY);
+        ctx.lineTo(bx - 34, botY);
+        ctx.quadraticCurveTo(bx - 28, (topY + botY) * 0.5, bx - 22, topY);
+        ctx.closePath();
+        ctx.fill();
+
+        // White foam streaks inside stream
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(bx - 10, topY + 10);
+        ctx.lineTo(bx - 14, botY - 8);
+        ctx.moveTo(bx + 2, topY + 16);
+        ctx.lineTo(bx + 8, botY - 12);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw galvanized metal bucket
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(tilt);
+
+      // Bucket handle
+      ctx.strokeStyle = '#d4dde8';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(0, -14, 24, Math.PI, 0);
+      ctx.stroke();
+
+      // Bucket body (trapezoid)
+      const bGrad = ctx.createLinearGradient(-24, 0, 24, 0);
+      bGrad.addColorStop(0, '#7f8fa3');
+      bGrad.addColorStop(0.35, '#d5e0ec');
+      bGrad.addColorStop(0.75, '#96a7bc');
+      bGrad.addColorStop(1, '#5d6c7e');
+      ctx.fillStyle = bGrad;
+      ctx.beginPath();
+      ctx.moveTo(-24, -18);
+      ctx.lineTo(24, -18);
+      ctx.lineTo(18, 22);
+      ctx.lineTo(-18, 22);
+      ctx.closePath();
+      ctx.fill();
+
+      // Bucket rim & band
+      ctx.fillStyle = '#4f5d6e';
+      ctx.fillRect(-26, -21, 52, 5);
+      ctx.fillStyle = 'rgba(40, 50, 64, 0.35)';
+      ctx.fillRect(-21, 2, 42, 4);
+
+      // Blue water sloshing at top rim
+      ctx.fillStyle = '#4cc9f0';
+      ctx.beginPath();
+      ctx.ellipse(0, -18, 21, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawSleepingCatOnCouch(ctx, state, time) {
+    const skin = getSkinById(state.skinId || 'mabel');
+    const intro = state.intro;
+    const cx = intro.couchX + 4;
+    const cy = (state.catFenceY != null ? state.catFenceY : state.fenceY) - 42;
+    const breathe = Math.sin(time * 3.4) * 2.2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Curled tail tucked around sleeping loaf
+    ctx.strokeStyle = skin.tail;
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-26, 2);
+    ctx.quadraticCurveTo(-40, 12, -16, 12);
+    ctx.stroke();
+
+    // Curled sleeping body loaf
+    const furGrad = ctx.createRadialGradient(0, -10, 5, 0, 0, 38);
+    furGrad.addColorStop(0, skin.coatLight);
+    furGrad.addColorStop(0.55, skin.coatMid);
+    furGrad.addColorStop(1, skin.coatDark);
+    ctx.fillStyle = furGrad;
+    ctx.beginPath();
+    ctx.ellipse(-4, -8 - breathe * 0.4, 34, 20 + breathe * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cute markings on sleeping loaf
+    if (skin.pattern === 'tabby') {
+      ctx.fillStyle = skin.stripeColor;
+      for (let i = -1; i <= 1; i++) {
+        ctx.beginPath();
+        ctx.ellipse(-6 + i * 11, -20 - breathe * 0.4, 3.8, 7.5, -0.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (skin.pattern === 'calico') {
+      ctx.fillStyle = '#eb8234';
+      ctx.beginPath();
+      ctx.ellipse(-16, -15, 11, 8, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2a2e38';
+      ctx.beginPath();
+      ctx.ellipse(4, -18, 9, 7, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sleeping head resting on front paws
+    ctx.save();
+    ctx.translate(22, -10);
+
+    // Ears
+    ctx.fillStyle = skin.earBack;
+    ctx.beginPath();
+    ctx.moveTo(2, -12); ctx.lineTo(10, -26); ctx.lineTo(15, -9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = skin.earFront;
+    ctx.beginPath();
+    ctx.moveTo(-12, -9); ctx.lineTo(-9, -25); ctx.lineTo(1, -12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Round head
+    ctx.fillStyle = skin.headMid;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18, 15.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (skin.pattern === 'siamese') {
+      ctx.fillStyle = 'rgba(79, 56, 43, 0.85)';
+      ctx.beginPath();
+      ctx.ellipse(5, 1, 11.5, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Muzzle
+    ctx.fillStyle = skin.muzzle;
+    ctx.beginPath();
+    ctx.ellipse(7, 4.5, 8, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Peaceful closed sleeping eyes (u u)
+    ctx.strokeStyle = skin.pattern === 'tuxedo' || skin.pattern === 'siamese' ? '#f5f8fc' : '#1f2633';
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(-1, -1, 4, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(10, -1, 4, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+
+    // Nose
+    ctx.fillStyle = skin.nose;
+    ctx.beginPath();
+    ctx.moveTo(4.5, 1.5); ctx.lineTo(9.5, 1.5); ctx.lineTo(7, 4.2);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+
+    // Tucked paws
+    this._drawPaw(ctx, 18, 5, skin.pawFront, false, skin);
+    this._drawPaw(ctx, 30, 5, skin.pawFront, false, skin);
+
+    // Floating Z z z sleep bubbles!
+    ctx.fillStyle = 'rgba(255, 250, 235, 0.9)';
+    ctx.font = "700 18px 'Fredoka', sans-serif";
+    const zRise = (time * 24) % 34;
+    ctx.fillText('z', 34, -30 - zRise * 0.7);
+    ctx.font = "700 22px 'Fredoka', sans-serif";
+    ctx.fillText('Z', 46, -42 - ((zRise + 16) % 34) * 0.8);
+
+    ctx.restore();
   }
 
   drawTreat(ctx, treat, time) {
