@@ -1611,12 +1611,13 @@
         dog.offset -= 36 * dt;
         dog.runPhase += dt * 16;
       } else {
-        // Dog matches the cat's speed until the cat eats its first lizard or bird, then moves faster!
-        // (If the cat gets hit and slowed down, the dog still closes in!)
-        const baseCloseRate = state.hasEatenFirstPrey ? 10.5 : 0;
+        // Dog matches the cat's speed until the cat eats its first lizard or bird,
+        // then gradually gets slightly faster as the run goes on (capped so it stays fair!)
+        const ramp = Math.min(10.0, state.distance * 0.00022);
+        const baseCloseRate = state.hasEatenFirstPrey ? (8.5 + ramp) : 0;
         const closeRate = cat.slowTimer > 0 ? 58 : baseCloseRate;
         dog.offset += closeRate * dt;
-        dog.runPhase += dt * (cat.slowTimer > 0 ? 22 : (state.hasEatenFirstPrey ? 17 : 14));
+        dog.runPhase += dt * (cat.slowTimer > 0 ? 22 : (state.hasEatenFirstPrey ? 16.5 + ramp * 0.35 : 14));
 
         if (dog.offset > -105 && dog.barkCooldown <= 0) {
           dog.barkCooldown = 2.4;
