@@ -353,6 +353,13 @@ class GameRenderer {
       this.drawBird(ctx, bird, time);
     }
 
+    // Draw rare hawks!
+    if (state.hawks) {
+      for (const hawk of state.hawks) {
+        if (!hawk.carrying) this.drawHawk(ctx, hawk, time);
+      }
+    }
+
     // Draw collectible Golden Fish Treats
     if (state.treats) {
       for (const treat of state.treats) {
@@ -371,6 +378,11 @@ class GameRenderer {
       this.drawSleepingCatOnCouch(ctx, state, time);
     } else {
       this.drawCat(ctx, state.cat, state, time);
+    }
+
+    // Draw carrying hawk right on top of the cat's shoulders so its talons clutch the cat!
+    if (state.hawkCarry && state.hawkCarry.hawk) {
+      this.drawHawk(ctx, state.hawkCarry.hawk, time);
     }
 
     // Draw "PRESS SPACE / TAP TO RUN!" prompt once the cat has woken up and landed on the fence
@@ -888,10 +900,15 @@ class GameRenderer {
   drawLizard(ctx, liz, fenceY, time) {
     const x = liz.x;
     const y = fenceY - 8;
-    const wiggle = Math.sin(time * 18 + liz.phase);
+    const wiggle = Math.sin(time * (liz.climbing ? 28 : 18) + liz.phase);
 
     ctx.save();
     ctx.translate(x, y);
+
+    if (liz.climbing) {
+      // Rotate lizard vertically along the fence post as it climbs up or down!
+      ctx.rotate(liz.climbDir < 0 ? -Math.PI * 0.48 : Math.PI * 0.48);
+    }
 
     // Subtle emerald glow so prey reads as tasty & collectible
     ctx.fillStyle = 'rgba(77, 230, 160, 0.22)';
@@ -899,8 +916,8 @@ class GameRenderer {
     ctx.ellipse(0, 0, 26, 12, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Wiggling tail (extends to the right as lizard faces left toward cat or runs away)
-    const dir = liz.facing; // -1 facing left, 1 facing right
+    // Wiggling tail
+    const dir = liz.climbing ? 1 : liz.facing;
     ctx.scale(dir, 1);
 
     ctx.strokeStyle = '#2ed573';
@@ -908,17 +925,24 @@ class GameRenderer {
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(-10, 1);
-    ctx.quadraticCurveTo(-20, -4 + wiggle * 4, -29, 2 - wiggle * 4);
+    ctx.quadraticCurveTo(-20, -4 + wiggle * 5, -29, 2 - wiggle * 5);
     ctx.stroke();
 
-    // Scurrying little legs
+    // Scurrying / climbing little legs
     ctx.strokeStyle = '#1eae59';
     ctx.lineWidth = 2.6;
+    const legAmp = liz.climbing ? 5.5 : 3;
     ctx.beginPath();
     ctx.moveTo(-6, 3);
-    ctx.lineTo(-9 + wiggle * 3, 8);
+    ctx.lineTo(-9 + wiggle * legAmp, 8);
     ctx.moveTo(6, 3);
-    ctx.lineTo(9 - wiggle * 3, 8);
+    ctx.lineTo(9 - wiggle * legAmp, 8);
+    if (liz.climbing) {
+      ctx.moveTo(-5, -3);
+      ctx.lineTo(-8 - wiggle * legAmp, -8);
+      ctx.moveTo(5, -3);
+      ctx.lineTo(8 + wiggle * legAmp, -8);
+    }
     ctx.stroke();
 
     // Body
@@ -1075,6 +1099,121 @@ class GameRenderer {
       ctx.lineTo(6, -22.5 + bob);
       ctx.fill();
     }
+
+    ctx.restore();
+  }
+
+  drawHawk(ctx, hawk, time) {
+    const flap = Math.sin(time * (hawk.carrying ? 11 : 8.5) + hawk.phase);
+    const wingLift = flap * 24;
+    // Hawk faces right when carrying the cat forward, faces left when swooping in!
+    const facing = hawk.carrying || hawk.leaving ? 1 : -1;
+
+    ctx.save();
+    ctx.translate(hawk.x, hawk.y);
+    ctx.scale(facing, 1);
+
+    // Subtle golden mythic aura so players spot the rare hawk immediately
+    const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, 56);
+    aura.addColorStop(0, 'rgba(255, 212, 92, 0.36)');
+    aura.addColorStop(1, 'rgba(255, 212, 92, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 56, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Back majestic wing
+    ctx.fillStyle = '#5e351e';
+    ctx.beginPath();
+    ctx.moveTo(-6, -4);
+    ctx.quadraticCurveTo(-24, -36 - wingLift * 0.7, -46, -12 - wingLift);
+    ctx.quadraticCurveTo(-24, -2, -6, 2);
+    ctx.closePath();
+    ctx.fill();
+
+    // Red-tailed hawk fan tail
+    ctx.fillStyle = '#b84a27';
+    ctx.beginPath();
+    ctx.moveTo(-24, 2);
+    ctx.lineTo(-50, -8);
+    ctx.lineTo(-48, 9);
+    ctx.lineTo(-24, 9);
+    ctx.closePath();
+    ctx.fill();
+
+    // Strong talons reaching down to grab the cat!
+    ctx.strokeStyle = '#f5b82e';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-2, 12); ctx.lineTo(-6, 24);
+    ctx.moveTo(6, 12); ctx.lineTo(10, 24);
+    // Curved claws
+    ctx.moveTo(-6, 24); ctx.lineTo(-10, 28);
+    ctx.moveTo(-6, 24); ctx.lineTo(-2, 28);
+    ctx.moveTo(10, 24); ctx.lineTo(6, 28);
+    ctx.moveTo(10, 24); ctx.lineTo(14, 28);
+    ctx.stroke();
+
+    // Muscular chestnut-brown body
+    ctx.fillStyle = '#7a4526';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 28, 14, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cream speckled chest
+    ctx.fillStyle = '#f5e1c0';
+    ctx.beginPath();
+    ctx.ellipse(8, 6, 16, 8.5, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Front broad wing with feather tips
+    ctx.fillStyle = '#8f522e';
+    ctx.beginPath();
+    ctx.moveTo(-4, -2);
+    ctx.quadraticCurveTo(-20, -28 + wingLift, -48, 2 + wingLift * 0.95);
+    ctx.quadraticCurveTo(-20, 14 + wingLift * 0.3, -4, 6);
+    ctx.closePath();
+    ctx.fill();
+
+    // Lighter wing highlight bar
+    ctx.strokeStyle = '#c48352';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.quadraticCurveTo(-22, -12 + wingLift * 0.6, -40, 2 + wingLift * 0.85);
+    ctx.stroke();
+
+    // Fierce hawk head
+    ctx.fillStyle = '#6b3b20';
+    ctx.beginPath();
+    ctx.ellipse(26, -5, 13, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sharp hooked golden beak
+    ctx.fillStyle = '#ffbe2e';
+    ctx.beginPath();
+    ctx.moveTo(36, -8);
+    ctx.quadraticCurveTo(48, -6, 46, 3);
+    ctx.lineTo(35, -1);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fierce bright amber eye + brow
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath();
+    ctx.arc(30, -7, 3.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#181414';
+    ctx.beginPath();
+    ctx.arc(31, -7, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3d1f0e';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(25, -11);
+    ctx.lineTo(34, -9.5);
+    ctx.stroke();
 
     ctx.restore();
   }
