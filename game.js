@@ -149,7 +149,19 @@
       chompTimer: 0,
       hurtTimer: 0,
       invulnTimer: 0,
+      slowTimer: 0,
       lookTarget: null
+    },
+
+    dog: {
+      active: false,
+      offset: -190,
+      x: 0,
+      y: 0,
+      groundY: 0,
+      runPhase: 0,
+      stunTimer: 0,
+      barkCooldown: 0
     },
 
     plants: [],
@@ -467,6 +479,13 @@
       const fartWords = ['PFFFT!', 'TOOT BOOST!', 'BRAAAP!'];
       const word = fartWords[Math.floor(Math.random() * fartWords.length)];
       addPopup(buttX - 10, buttY - 18, `${word} -${lostLbs} lbs`, '#c4ff70', 22);
+
+      // Farting blasts the chasing dog in the face and slows him way down!
+      if (state.dog && state.dog.active) {
+        state.dog.stunTimer = 2.6;
+        setTimeout(() => sound.dogCough(), 120);
+        addPopup(Math.max(70, state.dog.x + 15), state.dog.y - 76, 'COUGH! EWW!', '#b8ff70', 22);
+      }
     } else {
       // Buffer jump slightly before landing
       cat.jumpBufferTimer = 0.13;
@@ -540,7 +559,16 @@
     cat.chompTimer = 0;
     cat.hurtTimer = 0;
     cat.invulnTimer = 0;
+    cat.slowTimer = 0;
     cat.lookTarget = null;
+
+    state.dog.active = false;
+    state.dog.offset = -190;
+    state.dog.stunTimer = 0;
+    state.dog.barkCooldown = 0;
+    state.dog.x = cat.x + state.dog.offset;
+    state.dog.y = state.catFenceY;
+    state.dog.groundY = state.catFenceY;
 
     renderHearts();
     updateHUD();
@@ -581,6 +609,14 @@
     state.cat.onGround = true;
     state.cat.jumpsLeft = 1;
     state.cat.hurtTimer = 0;
+    state.cat.slowTimer = 0;
+    state.dog.active = true;
+    state.dog.offset = -195;
+    state.dog.stunTimer = 0;
+    state.dog.x = state.cat.x + state.dog.offset;
+    state.dog.y = getFenceYAt(state.dog.x);
+    state.dog.groundY = state.dog.y;
+    sound.dogBark(true);
     sound.startMusic();
   }
 
@@ -743,7 +779,7 @@
     return 'CHUBBY KITTEN';
   }
 
-  function triggerGameOver() {
+  function triggerGameOver(customTitle = null) {
     state.mode = 'gameover';
     state.gameOverAt = performance.now();
     sound.setMusicPaused(true);
@@ -769,7 +805,7 @@
     saveShopData();
     syncSkinLabels();
 
-    chonkRankTitle.textContent = getChonkRank(final);
+    chonkRankTitle.textContent = customTitle || getChonkRank(final);
     finalScoreEl.textContent = final.toLocaleString();
     newBestTag.classList.toggle('hidden', !isNewBest);
     if (treatsEarnedTag) {
@@ -997,6 +1033,7 @@
     state.comboTimer = 0;
     cat.invulnTimer = 1.6;
     cat.hurtTimer = 0.55;
+    cat.slowTimer = 1.65;
     cat.vy = -440;
     cat.onGround = false;
     cat.scaleX = 0.78;
@@ -1006,7 +1043,7 @@
 
     sound.hurt();
     renderHearts();
-    addPopup(cat.x, cat.y - 68, 'MEOW! OUCH!', '#ff758f', 26);
+    addPopup(cat.x, cat.y - 68, 'MEOW! SLOWED!', '#ff758f', 26);
 
     const plantBaseY = plant.baseY != null ? plant.baseY : state.fenceY;
     spawnParticles({
@@ -1041,6 +1078,7 @@
     state.comboTimer = 0;
     cat.invulnTimer = 1.6;
     cat.hurtTimer = 0.55;
+    cat.slowTimer = 1.65;
     cat.scaleX = 0.76;
     cat.scaleY = 1.26;
     state.shake = 12;
@@ -1048,7 +1086,7 @@
 
     sound.hurt();
     renderHearts();
-    addPopup(cat.x, cat.y - 68, 'MEOW! BONK!', '#ff758f', 26);
+    addPopup(cat.x, cat.y - 68, 'MEOW! SLOWED!', '#ff758f', 26);
 
     spawnParticles({
       x: cat.x + 18,
@@ -1090,9 +1128,10 @@
 
       if (intro.t >= 1.35 && !intro.splashed) {
         intro.splashed = true;
-        // SPLASH! Dump water, startled meow, launch cat off the couch!
+        // SPLASH! Dog dumps water, barks mischievously, startled meow launches cat off couch!
         sound.splash();
-        setTimeout(() => sound.hurt(), 110);
+        setTimeout(() => sound.dogBark(true), 60);
+        setTimeout(() => sound.hurt(), 130);
         state.shake = 11;
         cat.y = state.catFenceY - 46;
         cat.vy = -760;
@@ -1100,6 +1139,7 @@
         cat.hurtTimer = 0.85;
         cat.scaleX = 0.74;
         cat.scaleY = 1.34;
+        addPopup(intro.couchX - 58, state.catFenceY - 148, 'WOOF! HEHE!', '#ffcf56', 23);
         addPopup(intro.couchX + 10, state.catFenceY - 125, 'SPLASH!!', '#74d6ff', 28);
         addPopup(intro.couchX + 26, state.catFenceY - 92, 'MROOW!!', '#ff8fab', 24);
         spawnParticles({
@@ -1210,9 +1250,10 @@
       return;
     }
 
-    // Active gameplay speed ramps up smoothly (faster while soaring on a rare hawk!)
+    // Active gameplay speed ramps up smoothly (slowed down when hurt; faster on rare hawk!)
     const baseSpeed = Math.min(720, 385 + state.distance * 0.0085);
-    state.speed = state.hawkCarry ? baseSpeed * 1.48 : baseSpeed;
+    const slowMult = state.cat.slowTimer > 0 ? 0.68 : 1.0;
+    state.speed = state.hawkCarry ? baseSpeed * 1.48 : baseSpeed * slowMult;
     const dx = state.speed * dt;
     state.scroll += dx;
     state.distance += dx;
@@ -1249,6 +1290,7 @@
     if (cat.chompTimer > 0) cat.chompTimer = Math.max(0, cat.chompTimer - dt);
     if (cat.hurtTimer > 0) cat.hurtTimer = Math.max(0, cat.hurtTimer - dt);
     if (cat.invulnTimer > 0) cat.invulnTimer = Math.max(0, cat.invulnTimer - dt);
+    if (cat.slowTimer > 0) cat.slowTimer = Math.max(0, cat.slowTimer - dt);
     if (cat.fartCooldown > 0) cat.fartCooldown = Math.max(0, cat.fartCooldown - dt);
     if (cat.coyoteTimer > 0) cat.coyoteTimer = Math.max(0, cat.coyoteTimer - dt);
     if (cat.jumpBufferTimer > 0) cat.jumpBufferTimer = Math.max(0, cat.jumpBufferTimer - dt);
@@ -1571,6 +1613,46 @@
     }
 
     cat.lookTarget = nearestTarget;
+
+    // Update the chasing dog! (Runs faster than Mabel; farts stun & push him back; catching Mabel = Game Over!)
+    const dog = state.dog;
+    if (dog && dog.active) {
+      if (dog.barkCooldown > 0) dog.barkCooldown = Math.max(0, dog.barkCooldown - dt);
+
+      if (dog.stunTimer > 0) {
+        dog.stunTimer = Math.max(0, dog.stunTimer - dt);
+        dog.offset -= 56 * dt;
+        dog.runPhase += dt * 7;
+      } else if (state.hawkCarry) {
+        // Pulling ahead while soaring on the rare hawk!
+        dog.offset -= 36 * dt;
+        dog.runPhase += dt * 16;
+      } else {
+        // Dog is naturally faster than the cat, and surges fast whenever Mabel is slowed!
+        const closeRate = cat.slowTimer > 0 ? 58 : 10.5;
+        dog.offset += closeRate * dt;
+        dog.runPhase += dt * (cat.slowTimer > 0 ? 22 : 17);
+
+        if (dog.offset > -105 && dog.barkCooldown <= 0) {
+          dog.barkCooldown = 2.4;
+          sound.dogBark(false);
+        }
+      }
+
+      dog.offset = Math.max(-235, dog.offset);
+      dog.x = cat.x + dog.offset;
+      dog.groundY = getFenceYAt(Math.max(10, dog.x));
+      dog.y += (dog.groundY - dog.y) * Math.min(1, dt * 12);
+
+      // If the dog catches up to the cat, the cat loses!
+      if (!state.hawkCarry && dog.offset >= -44) {
+        sound.dogBark(true);
+        sound.hurt();
+        state.shake = 14;
+        addPopup(cat.x, cat.y - 78, 'CAUGHT BY THE DOG!', '#ff5c7a', 26);
+        triggerGameOver('CAUGHT BY THE DOG!');
+      }
+    }
 
     updateParticles(dt);
     updatePopups(dt);
