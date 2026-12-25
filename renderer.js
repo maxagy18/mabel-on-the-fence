@@ -366,10 +366,15 @@ class GameRenderer {
     }
 
     // Draw the equipped cat (either curled up sleeping on couch or active/running!)
-    if (state.mode === 'intro' && state.intro && state.intro.t < 0.72) {
+    if (state.mode === 'intro' && state.intro && state.intro.t < 1.35) {
       this.drawSleepingCatOnCouch(ctx, state, time);
     } else {
       this.drawCat(ctx, state.cat, state, time);
+    }
+
+    // Draw "PRESS SPACE / TAP TO RUN!" prompt once the cat has woken up and landed on the fence
+    if (state.mode === 'intro' && state.intro && state.intro.readyToRun) {
+      this.drawPressSpacePrompt(ctx, w, h, time);
     }
 
     // Draw particles & speed lines
@@ -1174,33 +1179,33 @@ class GameRenderer {
     ctx.fill();
 
     // --- Water Bucket & Pouring Waterfall (during intro) ---
-    if (state.mode === 'intro' && intro.t < 1.55) {
+    if (state.mode === 'intro' && intro.t < 2.35) {
       const bx = cx + 8;
       let by = cy - 230;
       let tilt = 0;
 
-      if (intro.t < 0.45) {
-        // Bucket drops smoothly into place above the sleeping cat
-        const p = Math.min(1, intro.t / 0.45);
+      if (intro.t < 0.95) {
+        // Bucket slowly drops into place above the sleeping cat
+        const p = Math.min(1, Math.max(0, (intro.t - 0.15) / 0.8));
         const ease = 1 - Math.pow(1 - p, 3);
-        by = cy - 330 + ease * 115;
-        tilt = -0.12 * ease;
-      } else if (intro.t < 0.78) {
+        by = cy - 350 + ease * 135;
+        tilt = -0.14 * ease;
+      } else if (intro.t < 1.48) {
         // Bucket tips sharply to dump water!
-        const p = (intro.t - 0.45) / 0.33;
+        const p = (intro.t - 0.95) / 0.53;
         by = cy - 215;
-        tilt = -0.12 - p * 2.25;
+        tilt = -0.14 - p * 2.25;
       } else {
         // Bucket stays tipped then lifts away
-        const p = Math.min(1, (intro.t - 0.95) / 0.55);
-        by = cy - 215 - Math.max(0, p) * 160;
-        tilt = -2.37;
+        const p = Math.min(1, Math.max(0, (intro.t - 1.75) / 0.6));
+        by = cy - 215 - p * 170;
+        tilt = -2.39;
       }
 
       // Pouring blue water cascade from bucket onto the cat!
-      if (intro.t >= 0.56 && intro.t <= 1.05) {
-        const streamProg = Math.min(1, (intro.t - 0.56) / 0.16);
-        const streamFade = intro.t > 0.88 ? Math.max(0, 1 - (intro.t - 0.88) / 0.17) : 1;
+      if (intro.t >= 1.12 && intro.t <= 1.82) {
+        const streamProg = Math.min(1, (intro.t - 1.12) / 0.24);
+        const streamFade = intro.t > 1.56 ? Math.max(0, 1 - (intro.t - 1.56) / 0.26) : 1;
         const topY = by + 18;
         const botY = topY + (cy - 44 - topY) * streamProg;
 
@@ -1391,6 +1396,33 @@ class GameRenderer {
     ctx.fillText('z', 34, -30 - zRise * 0.7);
     ctx.font = "700 22px 'Fredoka', sans-serif";
     ctx.fillText('Z', 46, -42 - ((zRise + 16) % 34) * 0.8);
+
+    ctx.restore();
+  }
+
+  drawPressSpacePrompt(ctx, w, h, time) {
+    const pulse = 1 + Math.sin(time * 5.5) * 0.05;
+    const cx = w * 0.5;
+    const cy = h * 0.42;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+
+    // Sleek glowing pill backdrop
+    ctx.fillStyle = 'rgba(20, 16, 36, 0.82)';
+    ctx.strokeStyle = 'rgba(255, 207, 86, 0.75)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-190, -32, 380, 64, 32);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = "700 24px 'Fredoka', sans-serif";
+    ctx.fillStyle = '#fff9f2';
+    ctx.fillText('PRESS SPACE OR TAP TO RUN!', 0, 1);
 
     ctx.restore();
   }
