@@ -391,6 +391,50 @@ class SoundEngine {
     this._tone({ type: 'triangle', freqStart: 185, freqEnd: 150, duration: 0.14, gain: 0.32, delay: 0.11 });
   }
 
+  splash() {
+    // Juicy bucket-of-water dump splash + bubbly droplets!
+    if (!this._ensureReady()) return;
+    const now = this.ctx.currentTime;
+    const dur = 0.55;
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const env = Math.sin(Math.min(1, i / (len * 0.15)) * Math.PI * 0.5) * Math.pow(1 - i / len, 1.35);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 0.9;
+    bp.frequency.setValueAtTime(1600, now);
+    bp.frequency.exponentialRampToValueAtTime(520, now + dur);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.75, now);
+    g.gain.exponentialRampToValueAtTime(0.01, now + dur);
+
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(this.sfxGain);
+    src.start(now);
+
+    // Little comedic water bubble bloop pops
+    const bloops = [320, 480, 390, 580, 440];
+    bloops.forEach((f, i) => {
+      this._tone({
+        type: 'sine',
+        freqStart: f * 0.7,
+        freqEnd: f * 1.35,
+        duration: 0.075,
+        gain: 0.16,
+        delay: 0.04 + i * 0.065
+      });
+    });
+  }
+
   hurt() {
     if (!this._ensureReady()) return;
     const now = this.ctx.currentTime;
