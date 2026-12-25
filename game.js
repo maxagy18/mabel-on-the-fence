@@ -155,12 +155,15 @@
     plants: [],
     lizards: [],
     birds: [],
+    hawks: [],
+    hawkCarry: null,
     particles: [],
     popups: [],
 
     nextPlantDist: 440,
     nextLizardDist: 560,
-    nextBirdDist: 520
+    nextBirdDist: 520,
+    nextHawkDist: 2800
   };
 
   bestValEl.textContent = state.bestScore.toLocaleString();
@@ -233,6 +236,7 @@
   function isNearFenceSeam(x, margin = 52) {
     for (const seg of state.fenceSegments) {
       if (Math.abs(x - seg.x) < margin) return true;
+      if (Math.abs(x - (seg.x + seg.w)) < margin) return true;
     }
     return false;
   }
@@ -504,6 +508,8 @@
     state.plants = [];
     state.lizards = [];
     state.birds = [];
+    state.hawks = [];
+    state.hawkCarry = null;
     state.particles = [];
     state.popups = [];
     state.runTreats = 0;
@@ -511,6 +517,7 @@
     state.nextPlantDist = 450;
     state.nextLizardDist = 580;
     state.nextBirdDist = 520;
+    state.nextHawkDist = 2800 + Math.random() * 2000;
 
     initFenceSegments();
     state.catFenceY = getFenceYAt(state.cat.x);
@@ -575,6 +582,30 @@
     state.cat.jumpsLeft = 1;
     state.cat.hurtTimer = 0;
     sound.startMusic();
+  }
+
+  function returnToTitle() {
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    sound.setMusicPaused(true);
+    resetRun();
+    state.mode = 'title';
+    state.intro = {
+      t: 0,
+      splashed: false,
+      readyToRun: false,
+      queuedStart: false,
+      onTitleCouch: true,
+      couchX: state.cat.x,
+      couchAlpha: 1
+    };
+    hudEl.classList.add('hidden');
+    pauseScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+    shopScreen.classList.add('hidden');
+    titleScreen.classList.remove('hidden');
+    syncSkinLabels();
   }
 
   function renderShopGrid() {
@@ -771,8 +802,8 @@
     }
 
     const x = state.width + 80;
-    // Avoid planting near a fence height transition seam so players have room to jump up
-    if (isNearFenceSeam(x + w * 0.5, 95)) return;
+    // Leave plenty of room on both sides of fence height changes so you can land & jump cleanly!
+    if (isNearFenceSeam(x + w * 0.5, 225)) return;
     const localFenceY = getFenceYAt(x + w * 0.5);
 
     state.plants.push({
@@ -801,10 +832,29 @@
     state.lizards.push({
       x,
       y: getFenceYAt(x),
+      climbing: false,
+      climbDir: 0,
       speedOffset: (Math.random() < 0.5 ? -1 : 1) * (25 + Math.random() * 45),
       facing: Math.random() < 0.5 ? -1 : 1,
       phase: Math.random() * Math.PI * 2
     });
+  }
+
+  function spawnHawk() {
+    const spawnX = state.width + 110;
+    const localFenceY = getFenceYAt(spawnX);
+    const baseY = Math.max(105, localFenceY - (125 + Math.random() * 55));
+    state.hawks.push({
+      x: spawnX,
+      y: baseY,
+      baseY,
+      phase: Math.random() * Math.PI * 2,
+      speedExtra: 95,
+      carrying: false,
+      leaving: false
+    });
+    sound.hawkScreech();
+    addPopup(state.width - 110, Math.max(95, baseY - 26), 'RARE HAWK!', '#ffe066', 23);
   }
 
   function spawnBird(forcedX, forcedY) {
@@ -1160,8 +1210,9 @@
       return;
     }
 
-    // Active gameplay speed ramps up smoothly
-    state.speed = Math.min(720, 385 + state.distance * 0.0085);
+    // Active gameplay speed ramps up smoothly (faster while soaring on a rare hawk!)
+    const baseSpeed = Math.min(720, 385 + state.distance * 0.0085);
+    state.speed = state.hawkCarry ? baseSpeed * 1.48 : baseSpeed;
     const dx = state.speed * dt;
     state.scroll += dx;
     state.distance += dx;
@@ -1207,7 +1258,57 @@
     cat.scaleY += (1 - cat.scaleY) * Math.min(1, dt * 13);
     cat.displayFatness += (cat.fatness - cat.displayFatness) * Math.min(1, dt * 7);
 
-    if (cat.onGround) {
+    // If carried by the rare Hawk, soar high above the fence racking up bonus score!
+    if (state.hawkCarry) {
+      const carry = state.hawkCarry;
+      const hawk = carry.hawk;
+      carry.timer -= dt;
+      carry.popupTick -= dt;
+
+      // Rack up soaring bonus points!
+      state.score += 480 * dt;
+      cat.onGround = false;
+      cat.vy = 0;
+      cat.runPhase += dt * 14;
+      cat.invulnTimer = Math.max(cat.invulnTimer, 0.25);
+
+      const soarY = Math.max(125, state.fenceY - 230) + Math.sin(state.time * 4.2) * 14;
+      cat.y += (soarY - cat.y) * Math.min(1, dt * 6);
+      hawk.x = cat.x - 4;
+      hawk.y = cat.y - (68 + cat.displayFatness * 22);
+
+      if (Math.random() < 0.35) {
+        state.particles.push({
+          x: hawk.x - 24,
+          y: hawk.y + (Math.random() - 0.5) * 20,
+          vx: -140 - Math.random() * 120,
+          vy: (Math.random() - 0.5) * 40,
+          size: 3.5 + Math.random() * 3,
+          color: Math.random() < 0.5 ? '#ffe066' : '#ffffff',
+          shape: 'star',
+          gravity: 30,
+          rot: Math.random() * Math.PI * 2,
+          vrot: 5,
+          life: 0.45,
+          maxLife: 0.45
+        });
+      }
+
+      if (carry.popupTick <= 0) {
+        carry.popupTick = 0.85;
+        addPopup(cat.x + 12, cat.y - 88, '+200 SOAR!', '#ffe066', 21);
+      }
+
+      if (carry.timer <= 0) {
+        hawk.carrying = false;
+        hawk.leaving = true;
+        state.hawkCarry = null;
+        cat.vy = -120;
+        cat.jumpsLeft = 1;
+        cat.invulnTimer = 1.4;
+        addPopup(cat.x, cat.y - 60, 'SAFE DROP!', '#7ce8ff', 23);
+      }
+    } else if (cat.onGround) {
       cat.runPhase += dt * (state.speed * 0.036);
       cat.coyoteTimer = 0.11;
 
@@ -1287,6 +1388,12 @@
       state.nextBirdDist = 480 + Math.random() * 480;
     }
 
+    state.nextHawkDist -= dx;
+    if (state.nextHawkDist <= 0 && !state.hawkCarry && state.hawks.length === 0) {
+      spawnHawk();
+      state.nextHawkDist = 3200 + Math.random() * 2600;
+    }
+
     // Cat collision boxes — both grow bigger as the cat gets fatter!
     const fat = cat.fatness;
     const hurtLeft = cat.x - (22 + fat * 24);
@@ -1309,7 +1416,7 @@
         state.plants.splice(i, 1);
         continue;
       }
-      if (!p.hit) {
+      if (!p.hit && !state.hawkCarry) {
         const plantY = p.baseY != null ? p.baseY : state.fenceY;
         const pl = p.x + 10;
         const pr = p.x + p.w - 10;
@@ -1325,7 +1432,7 @@
     let nearestTarget = null;
     let nearestDistSq = 360 * 360;
 
-    // Update lizards
+    // Update lizards (with smooth vertical climbing animation when fence height changes!)
     for (let i = state.lizards.length - 1; i >= 0; i--) {
       const liz = state.lizards[i];
       liz.x -= dx + liz.speedOffset * dt;
@@ -1333,7 +1440,23 @@
         state.lizards.splice(i, 1);
         continue;
       }
-      liz.y = getFenceYAt(liz.x);
+      const targetFenceY = getFenceYAt(liz.x);
+      const yDiff = targetFenceY - liz.y;
+      if (Math.abs(yDiff) > 2.5) {
+        liz.climbing = true;
+        liz.climbDir = yDiff < 0 ? -1 : 1;
+        const climbStep = 230 * dt;
+        if (Math.abs(yDiff) <= climbStep) {
+          liz.y = targetFenceY;
+          liz.climbing = false;
+        } else {
+          liz.y += Math.sign(yDiff) * climbStep;
+        }
+      } else {
+        liz.y = targetFenceY;
+        liz.climbing = false;
+        liz.climbDir = 0;
+      }
       const ly = liz.y - 10;
       const distSq = (liz.x - eatCx) ** 2 + (ly - eatCy) ** 2;
       if (liz.x > cat.x - 10 && distSq < nearestDistSq) {
@@ -1394,6 +1517,59 @@
       }
     }
 
+    // Update rare hawks!
+    for (let i = state.hawks.length - 1; i >= 0; i--) {
+      const h = state.hawks[i];
+      if (h.carrying) continue;
+
+      if (h.leaving) {
+        h.x += 260 * dt;
+        h.y -= 170 * dt;
+        if (h.x > state.width + 140 || h.y < -120) {
+          state.hawks.splice(i, 1);
+        }
+        continue;
+      }
+
+      h.x -= (state.speed + h.speedExtra) * dt;
+      h.y = h.baseY + Math.sin(state.time * 3.1 + h.phase) * 18;
+      if (h.x < -120) {
+        state.hawks.splice(i, 1);
+        continue;
+      }
+
+      // Catching the rare hawk starts a high-flying Hawk Ride!
+      if (!state.hawkCarry) {
+        const grabR = 64 + fat * 24;
+        const hdSq = (h.x - cat.x) ** 2 + (h.y - (cat.y - 36)) ** 2;
+        if (hdSq < grabR * grabR) {
+          h.carrying = true;
+          state.hawkCarry = {
+            hawk: h,
+            timer: 3.8,
+            popupTick: 0.65
+          };
+          sound.hawkScreech();
+          state.shake = 7;
+          addPopup(cat.x, cat.y - 96, 'HAWK RIDE!!', '#ffe066', 28);
+          spawnParticles({
+            x: h.x,
+            y: h.y,
+            count: 16,
+            colors: ['#ffe066', '#d97736', '#ffffff'],
+            shape: 'feather',
+            speedMin: 70,
+            speedMax: 240,
+            sizeMin: 4,
+            sizeMax: 8,
+            gravity: 120,
+            lifeMin: 0.5,
+            lifeMax: 1.0
+          });
+        }
+      }
+    }
+
     cat.lookTarget = nearestTarget;
 
     updateParticles(dt);
@@ -1448,7 +1624,7 @@
     } else if (e.code === 'Enter' || e.code === 'KeyR') {
       if (state.mode === 'gameover' && performance.now() - state.gameOverAt > 350) {
         e.preventDefault();
-        startGame();
+        returnToTitle();
       }
     } else if (e.code === 'KeyM') {
       toggleMuteUI();
@@ -1517,7 +1693,7 @@
 
   startBtn.addEventListener('click', startGame);
   resumeBtn.addEventListener('click', togglePause);
-  restartBtn.addEventListener('click', startGame);
+  restartBtn.addEventListener('click', returnToTitle);
   openShopTitleBtn.addEventListener('click', () => openShop('title'));
   openShopOverBtn.addEventListener('click', () => openShop('gameover'));
   closeShopBtn.addEventListener('click', closeShop);
