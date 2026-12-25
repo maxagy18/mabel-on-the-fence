@@ -385,6 +385,11 @@ class GameRenderer {
       this.drawHawk(ctx, state.hawkCarry.hawk, time);
     }
 
+    // Draw the chasing dog during gameplay (and when catching Mabel!)
+    if (state.dog && state.dog.active) {
+      this.drawDog(ctx, state.dog, state, time);
+    }
+
     // Draw "PRESS SPACE / TAP TO RUN!" prompt once the cat has woken up and landed on the fence
     if (state.mode === 'intro' && state.intro && state.intro.readyToRun) {
       this.drawPressSpacePrompt(ctx, w, h, time);
@@ -394,6 +399,17 @@ class GameRenderer {
     this.drawParticles(ctx, state.particles);
     if (state.combo >= 4 && state.mode === 'playing') {
       this.drawSpeedLines(ctx, w, h, time, state.combo);
+    }
+
+    // Subtle red edge pulse when the chasing dog is dangerously close!
+    if (state.mode === 'playing' && state.dog && state.dog.active && state.dog.offset > -115) {
+      const danger = Math.min(1, (state.dog.offset + 115) / 75);
+      const pulse = 0.5 + 0.5 * Math.sin(time * 12);
+      const edgeGrad = ctx.createLinearGradient(0, 0, w * 0.28, 0);
+      edgeGrad.addColorStop(0, `rgba(255, 56, 86, ${danger * (0.22 + 0.16 * pulse)})`);
+      edgeGrad.addColorStop(1, 'rgba(255, 56, 86, 0)');
+      ctx.fillStyle = edgeGrad;
+      ctx.fillRect(0, 0, w * 0.28, h);
     }
 
     // Floating score popups
@@ -1218,6 +1234,146 @@ class GameRenderer {
     ctx.restore();
   }
 
+  drawDog(ctx, dog, state, time) {
+    const x = dog.x;
+    const y = dog.y;
+    const stunned = dog.stunTimer > 0;
+    const run = dog.runPhase;
+    const bounce = Math.sin(run * 2) * (stunned ? 1.5 : 4.5);
+
+    ctx.save();
+    const groundY = dog.groundY != null ? dog.groundY : state.fenceY;
+    const hAbove = Math.max(0, groundY - y);
+    const sScale = Math.max(0.3, 1 - hAbove / 220);
+    ctx.fillStyle = `rgba(18, 10, 8, ${0.34 * sScale})`;
+    ctx.beginPath();
+    ctx.ellipse(x, groundY + 2, 34 * sScale, 6 * sScale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(x, y + bounce);
+    ctx.rotate(stunned ? -0.12 : Math.sin(run) * 0.06);
+
+    if (stunned) {
+      ctx.fillStyle = 'rgba(139, 232, 102, 0.34)';
+      ctx.beginPath();
+      ctx.arc(24, -44 + Math.sin(time * 9) * 4, 24, 0, Math.PI * 2);
+      ctx.arc(38, -32 + Math.cos(time * 8) * 4, 16, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tailWag = Math.sin(time * 18) * 8;
+    ctx.strokeStyle = '#b86d2a';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-28, -28);
+    ctx.quadraticCurveTo(-48, -36 + tailWag, -44, -52 + tailWag);
+    ctx.stroke();
+
+    const legA = Math.sin(run) * 16;
+    const legB = Math.sin(run + Math.PI) * 16;
+    ctx.strokeStyle = '#9e5920';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(-18, -18); ctx.lineTo(-22 + legB, -2);
+    ctx.moveTo(16, -18); ctx.lineTo(20 + legA, -2);
+    ctx.stroke();
+
+    const bodyGrad = ctx.createRadialGradient(4, -34, 6, 0, -26, 38);
+    bodyGrad.addColorStop(0, '#eaa257');
+    bodyGrad.addColorStop(0.6, '#d4853b');
+    bodyGrad.addColorStop(1, '#a35c1e');
+    ctx.fillStyle = bodyGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, -28, 34, 19, -0.04, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fae1bd';
+    ctx.beginPath();
+    ctx.ellipse(10, -20, 20, 11, -0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#d4853b';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(-14, -16); ctx.lineTo(-14 + legA, -1);
+    ctx.moveTo(20, -16); ctx.lineTo(24 + legB, -1);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#e63946';
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.moveTo(16, -42);
+    ctx.lineTo(28, -26);
+    ctx.stroke();
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.arc(28, -24, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(30, -44);
+
+    const earFlap = Math.sin(run * 2) * 0.16;
+    ctx.save();
+    ctx.rotate(-0.35 + earFlap);
+    ctx.fillStyle = '#8a4818';
+    ctx.beginPath();
+    ctx.ellipse(-12, 4, 8.5, 16, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#dc8d42';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 19, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f2c894';
+    ctx.beginPath();
+    ctx.ellipse(16, 3, 12.5, 8.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1b1716';
+    ctx.beginPath();
+    ctx.ellipse(26, -0.5, 5.2, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (stunned) {
+      ctx.strokeStyle = '#1b1716';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(2, -8); ctx.lineTo(9, -2);
+      ctx.moveTo(9, -8); ctx.lineTo(2, -2);
+      ctx.stroke();
+      ctx.fillStyle = '#8b2635';
+      ctx.beginPath();
+      ctx.ellipse(16, 9, 6, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#1b1716';
+      ctx.beginPath();
+      ctx.arc(6, -5, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(5, -6, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5c2e0e';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(1, -10);
+      ctx.lineTo(11, -8);
+      ctx.stroke();
+      ctx.fillStyle = '#ff6b8b';
+      ctx.beginPath();
+      ctx.ellipse(17, 11 + Math.sin(time * 16) * 1.5, 4.5, 6.2, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    ctx.restore();
+  }
+
   drawCat(ctx, cat, state, time) {
     const { combo } = state;
     const groundY = state.catFenceY != null ? state.catFenceY : state.fenceY;
@@ -1318,29 +1474,110 @@ class GameRenderer {
     ctx.roundRect(cx + 64, cy - 62, 24, 54, 12);
     ctx.fill();
 
-    // --- Water Bucket & Pouring Waterfall (during intro) ---
+    // --- Mischievous Dog Pouring the Water Bucket (during intro) ---
     if (state.mode === 'intro' && intro.t < 2.35) {
       const bx = cx + 8;
       let by = cy - 230;
       let tilt = 0;
+      let dogX = cx - 95;
+      let dogY = cy - 68;
 
       if (intro.t < 0.95) {
-        // Bucket slowly drops into place above the sleeping cat
-        const p = Math.min(1, Math.max(0, (intro.t - 0.15) / 0.8));
+        // Dog sneaks up beside the couch holding the bucket high!
+        const p = Math.min(1, Math.max(0, (intro.t - 0.1) / 0.85));
         const ease = 1 - Math.pow(1 - p, 3);
-        by = cy - 350 + ease * 135;
+        dogX = cx - 190 + ease * 115;
+        dogY = cy - 66 - Math.sin(p * Math.PI * 3) * 5;
+        by = dogY - 120 + (1 - ease) * 35;
         tilt = -0.14 * ease;
       } else if (intro.t < 1.48) {
-        // Bucket tips sharply to dump water!
+        // Dog leans forward and tips the bucket onto sleeping Mabel!
         const p = (intro.t - 0.95) / 0.53;
-        by = cy - 215;
+        dogX = cx - 75 + p * 16;
+        dogY = cy - 66;
+        by = cy - 195;
         tilt = -0.14 - p * 2.25;
       } else {
-        // Bucket stays tipped then lifts away
-        const p = Math.min(1, Math.max(0, (intro.t - 1.75) / 0.6));
-        by = cy - 215 - p * 170;
+        // Dog laughs and drops down ready to chase!
+        const p = Math.min(1, Math.max(0, (intro.t - 1.65) / 0.65));
+        dogX = cx - 59 - p * 45;
+        dogY = cy - 66 + p * 64;
+        by = cy - 195 - p * 180;
         tilt = -2.39;
       }
+
+      // Draw the mischievous dog standing up on hind legs holding the bucket!
+      ctx.save();
+      ctx.translate(dogX, dogY);
+      const wag = Math.sin(time * 18) * 10;
+      ctx.strokeStyle = '#c47a35';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-22, 24);
+      ctx.quadraticCurveTo(-40, 14 + wag, -34, -4 + wag);
+      ctx.stroke();
+      ctx.fillStyle = '#d98e45';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, 22, 32, 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fae1bd';
+      ctx.beginPath();
+      ctx.ellipse(7, 10, 12, 22, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e63946';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-10, -18);
+      ctx.lineTo(14, -14);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(8, -11, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#d98e45';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(10, -10);
+      ctx.lineTo(bx - dogX - 18, by - dogY + 8);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(6, -34);
+      ctx.fillStyle = '#d98e45';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 19, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f2c894';
+      ctx.beginPath();
+      ctx.ellipse(16, 3, 12, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#8f4d1e';
+      ctx.beginPath();
+      ctx.ellipse(-12, 5, 8, 15, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1f1b1a';
+      ctx.beginPath();
+      ctx.ellipse(25, 0, 5.2, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1f1b1a';
+      ctx.beginPath();
+      ctx.arc(6, -5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(5, -6, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#3b2416';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(14, 5, 7, 0.1, Math.PI * 0.75);
+      ctx.stroke();
+      ctx.fillStyle = '#ff6b8b';
+      ctx.beginPath();
+      ctx.ellipse(16, 12, 4.2, 5.5, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
 
       // Pouring blue water cascade from bucket onto the cat!
       if (intro.t >= 1.12 && intro.t <= 1.82) {
