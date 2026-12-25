@@ -439,93 +439,144 @@ class SoundEngine {
     if (!this._ensureReady()) return;
     const now = this.ctx.currentTime;
 
-    // Soft leafy prickle impact
-    this._noise({ duration: 0.08, gain: 0.16, filterFreq: 1300 });
+    // Very soft impact brush
+    this._noise({ duration: 0.06, gain: 0.09, filterFreq: 1400 });
 
-    // Realistic two-formant Russian Blue cat MEOW ("m-ee-aa-oow")
-    const pitchScale = 0.94 + Math.random() * 0.14;
-    const dur = 0.52;
+    // Organic, realistic feline MEOW ("m-ee-aa-oow") using additive vocal-fold harmonics + 3-formant vocal tract
+    const pitchScale = 0.93 + Math.random() * 0.14;
+    const dur = 0.58;
 
-    // Glottal vocal cord source (sawtooth + soft sub-triangle, low-passed for warmth)
-    const glottal = this.ctx.createOscillator();
-    glottal.type = 'sawtooth';
-    glottal.frequency.setValueAtTime(360 * pitchScale, now);
-    glottal.frequency.exponentialRampToValueAtTime(640 * pitchScale, now + 0.11);
-    glottal.frequency.exponentialRampToValueAtTime(710 * pitchScale, now + 0.19);
-    glottal.frequency.exponentialRampToValueAtTime(520 * pitchScale, now + 0.34);
-    glottal.frequency.exponentialRampToValueAtTime(320 * pitchScale, now + dur);
+    // Harmonic mix bus (warm vocal cords — much more natural than harsh raw sawtooth)
+    const vocalBus = this.ctx.createGain();
+    vocalBus.gain.value = 1.0;
 
-    // Subtle organic vocal vibrato
+    // Organic vibrato + slight feline cry quiver
     const vib = this.ctx.createOscillator();
     const vibGain = this.ctx.createGain();
-    vib.frequency.setValueAtTime(6.2, now);
-    vibGain.gain.setValueAtTime(11, now);
+    vib.frequency.setValueAtTime(5.6 + Math.random() * 1.4, now);
+    vibGain.gain.setValueAtTime(3, now);
+    vibGain.gain.linearRampToValueAtTime(14, now + 0.18);
+    vibGain.gain.linearRampToValueAtTime(8, now + dur);
     vib.connect(vibGain);
-    vibGain.connect(glottal.frequency);
 
-    const warmth = this.ctx.createBiquadFilter();
-    warmth.type = 'lowpass';
-    warmth.frequency.setValueAtTime(2800, now);
-    glottal.connect(warmth);
+    // Build 5 warm vocal-fold harmonics (f0 .. 5*f0)
+    const harmonicAmps = [1.0, 0.72, 0.45, 0.24, 0.11];
+    const oscs = [];
+    harmonicAmps.forEach((amp, idx) => {
+      const n = idx + 1;
+      const osc = this.ctx.createOscillator();
+      const hg = this.ctx.createGain();
+      osc.type = 'sine';
+      hg.gain.value = amp;
 
-    // Breathy vocal noise layer
+      // Natural cat pitch contour: soft nasal "m" -> high cry "ee" -> falling "aa-oow"
+      osc.frequency.setValueAtTime(380 * n * pitchScale, now);
+      osc.frequency.exponentialRampToValueAtTime(660 * n * pitchScale, now + 0.11);
+      osc.frequency.exponentialRampToValueAtTime(740 * n * pitchScale, now + 0.2);
+      osc.frequency.exponentialRampToValueAtTime(590 * n * pitchScale, now + 0.36);
+      osc.frequency.exponentialRampToValueAtTime(355 * n * pitchScale, now + dur);
+
+      // Scale vibrato proportionally per harmonic
+      const hVib = this.ctx.createGain();
+      hVib.gain.value = n;
+      vibGain.connect(hVib);
+      hVib.connect(osc.frequency);
+
+      osc.connect(hg);
+      hg.connect(vocalBus);
+      oscs.push(osc);
+    });
+
+    // Soft breathy throat aspiration (subtle airiness during open mouth)
     const noiseLen = Math.floor(this.ctx.sampleRate * dur);
     const noiseBuf = this.ctx.createBuffer(1, noiseLen, this.ctx.sampleRate);
     const nd = noiseBuf.getChannelData(0);
     for (let i = 0; i < noiseLen; i++) {
-      nd[i] = (Math.random() * 2 - 1) * 0.25;
+      nd[i] = (Math.random() * 2 - 1) * 0.2;
     }
     const breathSrc = this.ctx.createBufferSource();
     breathSrc.buffer = noiseBuf;
+    const breathBp = this.ctx.createBiquadFilter();
+    breathBp.type = 'bandpass';
+    breathBp.frequency.setValueAtTime(2400, now);
+    breathBp.Q.value = 1.6;
     const breathGain = this.ctx.createGain();
-    breathGain.gain.setValueAtTime(0.14, now);
-    breathSrc.connect(breathGain);
+    breathGain.gain.setValueAtTime(0.001, now);
+    breathGain.gain.linearRampToValueAtTime(0.09, now + 0.12);
+    breathGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    breathSrc.connect(breathBp);
+    breathBp.connect(breathGain);
 
-    // Formant 1 (throat resonance: m -> ee -> aa -> oo)
+    // 3 Parallel Vocal-Tract Formant Filters (F1 throat, F2 mouth, F3 nasal brilliance)
     const f1 = this.ctx.createBiquadFilter();
     f1.type = 'bandpass';
-    f1.Q.value = 4.2;
-    f1.frequency.setValueAtTime(380, now);
-    f1.frequency.exponentialRampToValueAtTime(480, now + 0.12);
-    f1.frequency.exponentialRampToValueAtTime(860, now + 0.24);
-    f1.frequency.exponentialRampToValueAtTime(460, now + dur);
+    f1.Q.value = 3.2;
+    f1.frequency.setValueAtTime(340, now);
+    f1.frequency.exponentialRampToValueAtTime(520, now + 0.12);
+    f1.frequency.exponentialRampToValueAtTime(840, now + 0.24);
+    f1.frequency.exponentialRampToValueAtTime(430, now + dur);
 
-    // Formant 2 (mouth cavity: m -> ee -> aa -> oo)
     const f2 = this.ctx.createBiquadFilter();
     f2.type = 'bandpass';
-    f2.Q.value = 5.0;
-    f2.frequency.setValueAtTime(1200, now);
-    f2.frequency.exponentialRampToValueAtTime(2250, now + 0.13);
-    f2.frequency.exponentialRampToValueAtTime(1550, now + 0.26);
-    f2.frequency.exponentialRampToValueAtTime(920, now + dur);
+    f2.Q.value = 4.0;
+    f2.frequency.setValueAtTime(1100, now);
+    f2.frequency.exponentialRampToValueAtTime(2150, now + 0.13);
+    f2.frequency.exponentialRampToValueAtTime(1500, now + 0.28);
+    f2.frequency.exponentialRampToValueAtTime(880, now + dur);
+
+    const f3 = this.ctx.createBiquadFilter();
+    f3.type = 'bandpass';
+    f3.Q.value = 5.0;
+    f3.frequency.setValueAtTime(2600, now);
+    f3.frequency.exponentialRampToValueAtTime(3100, now + 0.16);
+    f3.frequency.exponentialRampToValueAtTime(2350, now + dur);
+
+    // Nasal closed-mouth onset ("m-") that smoothly fades out as mouth opens into "ee-ow"
+    const nasalLp = this.ctx.createBiquadFilter();
+    nasalLp.type = 'lowpass';
+    nasalLp.frequency.setValueAtTime(520, now);
+    const nasalGain = this.ctx.createGain();
+    nasalGain.gain.setValueAtTime(0.45, now);
+    nasalGain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
 
     const f1Gain = this.ctx.createGain();
-    f1Gain.gain.value = 1.15;
+    f1Gain.gain.value = 0.95;
     const f2Gain = this.ctx.createGain();
-    f2Gain.gain.value = 0.95;
+    f2Gain.gain.value = 0.8;
+    const f3Gain = this.ctx.createGain();
+    f3Gain.gain.value = 0.28;
 
-    // Master meow amplitude envelope (soft "m" attack, full "ee-aa", natural taper "ow")
+    // Natural feline envelope: soft "m-" -> full "ee-aa" -> gentle tapering "oow"
     const env = this.ctx.createGain();
     env.gain.setValueAtTime(0.001, now);
-    env.gain.linearRampToValueAtTime(0.28, now + 0.045);
-    env.gain.linearRampToValueAtTime(0.75, now + 0.14);
-    env.gain.setValueAtTime(0.68, now + 0.28);
+    env.gain.linearRampToValueAtTime(0.24, now + 0.055);
+    env.gain.linearRampToValueAtTime(0.72, now + 0.15);
+    env.gain.setValueAtTime(0.65, now + 0.31);
     env.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-    warmth.connect(f1);
-    warmth.connect(f2);
-    breathGain.connect(f2);
+    vocalBus.connect(f1);
+    vocalBus.connect(f2);
+    vocalBus.connect(f3);
+    vocalBus.connect(nasalLp);
+
     f1.connect(f1Gain);
     f2.connect(f2Gain);
+    f3.connect(f3Gain);
+    nasalLp.connect(nasalGain);
+
     f1Gain.connect(env);
     f2Gain.connect(env);
+    f3Gain.connect(env);
+    nasalGain.connect(env);
+    breathGain.connect(env);
     env.connect(this.sfxGain);
 
     vib.start(now);
-    glottal.start(now);
+    oscs.forEach((o) => o.start(now));
     breathSrc.start(now);
+
     vib.stop(now + dur + 0.02);
-    glottal.stop(now + dur + 0.02);
+    oscs.forEach((o) => o.stop(now + dur + 0.02));
     breathSrc.stop(now + dur + 0.02);
   }
 
