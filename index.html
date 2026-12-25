@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mabel Fence" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#161224" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>Mabel on the Fence — Russian Blue Cat Runner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=8" />
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="game-canvas" aria-label="Chonk on the Fence browser game"></canvas>
+
+    <!-- Top HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="pill hearts-pill" id="hearts-display" aria-label="Lives"></div>
+        <div class="pill stats-pill">
+          <span class="stat-item" title="Lizards eaten">
+            <span class="stat-dot lizard-dot"></span>
+            <span id="lizard-count">0</span>
+          </span>
+          <span class="stat-divider"></span>
+          <span class="stat-item" title="Birds eaten">
+            <span class="stat-dot bird-dot"></span>
+            <span id="bird-count">0</span>
+          </span>
+        </div>
+        <div class="pill chonk-pill" title="The fatter Mabel gets, the bigger her hitbox and lower her jump — but she gains Fart Boosts!">
+          <div class="chonk-meta">
+            <span class="chonk-label" id="cat-name-hud">MABEL</span>
+            <span class="chonk-weight" id="chonk-weight">12 lbs</span>
+          </div>
+          <div class="chonk-bar-track"><div class="chonk-bar-fill" id="chonk-bar"></div></div>
+        </div>
+        <div class="pill fart-pill" id="fart-pill" title="Eat food to unlock extra mid-air Fart Jumps!">
+          <span class="fart-label">FARTS</span>
+          <div class="fart-pips" id="fart-pips"><span class="fart-skinny">TOO SKINNY</span></div>
+        </div>
+        <div class="pill treats-pill" title="Fish Treats earned — spend them in the Cat Shop!">
+          <span class="treat-icon" aria-hidden="true">🐟</span>
+          <span class="treat-val" id="treats-hud">0</span>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="combo-badge hidden" id="combo-badge">
+          <span id="combo-text">x2 COMBO</span>
+          <div class="combo-bar-track"><div class="combo-bar-fill" id="combo-bar"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill score-pill">
+          <div class="score-block">
+            <span class="label">SCORE</span>
+            <span class="value" id="score-value">0</span>
+          </div>
+          <div class="score-divider"></div>
+          <div class="score-block best">
+            <span class="label">BEST</span>
+            <span class="value" id="best-value">0</span>
+          </div>
+        </div>
+        <button id="fullscreen-btn" class="icon-btn" type="button" title="Fullscreen" aria-label="Toggle fullscreen">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9"></polyline>
+            <polyline points="9 21 3 21 3 15"></polyline>
+            <line x1="21" y1="3" x2="14" y2="10"></line>
+            <line x1="3" y1="21" x2="10" y2="14"></line>
+          </svg>
+        </button>
+        <button id="pause-btn" class="icon-btn" type="button" title="Pause (P)" aria-label="Pause game">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1.5"></rect>
+            <rect x="14" y="4" width="4" height="16" rx="1.5"></rect>
+          </svg>
+        </button>
+        <button id="mute-btn" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle sound">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Title Overlay -->
+    <section id="title-screen" class="overlay">
+      <div class="card title-card">
+        <div class="eyebrow">STARRING MABEL THE RUSSIAN BLUE</div>
+        <h1 class="game-title">
+          <span class="title-top">MABEL</span>
+          <span class="title-sub">ON THE FENCE</span>
+        </h1>
+        <p class="tagline">
+          Help Mabel dash across backyard fences, leap over thorny plants, eat lizards &amp; birds, and fatten up to unlock mid-air Fart Boosts!
+        </p>
+
+        <div class="legend-grid">
+          <div class="legend-item">
+            <span class="legend-badge badge-avoid">AVOID</span>
+            <div>
+              <strong>Backyard Plants</strong>
+              <span>Cacti, thorny roses &amp; spiky agave</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-badge badge-lizard">+100</span>
+            <div>
+              <strong>Fence Lizards</strong>
+              <span>Chomp them right off the planks</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-badge badge-bird">+250</span>
+            <div>
+              <strong>Flying Birds</strong>
+              <span>Jump or Fart Boost to air-chomp!</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="start-btn" class="primary-btn" type="button">
+            <span>START RUNNING</span>
+            <kbd>SPACE</kbd>
+          </button>
+          <button id="open-shop-title-btn" class="secondary-btn" type="button">
+            <span>🐱 CAT SHOP</span>
+            <span class="shop-pill-count" id="shop-count-title">🐟 0</span>
+          </button>
+        </div>
+
+        <div class="controls-row">
+          <span><kbd>SPACE</kbd> / <kbd>↑</kbd> / <kbd>Tap</kbd> Jump &amp; Fart Boost</span>
+          <span><kbd>↓</kbd> / <kbd>Swipe ↓</kbd> Fast-Drop</span>
+          <span><kbd>P</kbd> Pause</span>
+          <span><kbd>M</kbd> Sound</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="pause-screen" class="overlay hidden">
+      <div class="card mini-card">
+        <h2 id="pause-title">MABEL'S CAT NAP</h2>
+        <p>Take a breather on the fence.</p>
+        <button id="resume-btn" class="primary-btn" type="button">RESUME <kbd>P</kbd></button>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameover-screen" class="overlay hidden">
+      <div class="card gameover-card">
+        <div class="eyebrow" id="chonk-rank-label">MABEL'S CHONK RANK</div>
+        <h2 id="chonk-rank-title">FENCE KING</h2>
+        <div class="final-score-wrap">
+          <span class="final-score-label">FINAL SCORE</span>
+          <span class="final-score-num" id="final-score">0</span>
+          <span class="new-best-tag hidden" id="new-best-tag">NEW HIGH SCORE!</span>
+          <span class="treats-earned-tag" id="treats-earned-tag">+0 🐟 Fish Treats Earned</span>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-box">
+            <span class="summary-val" id="summary-lizards">0</span>
+            <span class="summary-lbl">Lizards Eaten</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-val" id="summary-birds">0</span>
+            <span class="summary-lbl">Birds Snatched</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-val" id="summary-weight">12 lbs</span>
+            <span class="summary-lbl">Final Chonk</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-val" id="summary-distance">0m</span>
+            <span class="summary-lbl">Fence Run</span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="restart-btn" class="primary-btn" type="button">
+            <span>RUN AGAIN</span>
+            <kbd>ENTER</kbd>
+          </button>
+          <button id="open-shop-over-btn" class="secondary-btn" type="button">
+            <span>🐱 CAT SHOP</span>
+            <span class="shop-pill-count" id="shop-count-over">🐟 0</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cat Shop Overlay -->
+    <section id="shop-screen" class="overlay hidden">
+      <div class="card shop-card">
+        <div class="shop-header">
+          <div>
+            <div class="eyebrow">CUSTOMIZE YOUR RUNNER</div>
+            <h2 class="shop-title">CAT SHOP</h2>
+          </div>
+          <div class="shop-balance-pill">
+            <span>🐟</span>
+            <span id="shop-balance">0</span>
+          </div>
+        </div>
+        <p class="shop-sub">Earn 1 Fish Token for every 1,000 points at the end of a run to unlock new cats!</p>
+        <div class="skin-grid" id="skin-grid"></div>
+        <button id="close-shop-btn" class="primary-btn" type="button">BACK TO FENCE</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="audio.js?v=8"></script>
+  <script src="renderer.js?v=8"></script>
+  <script src="game.js?v=8"></script>
+</body>
+</html>
