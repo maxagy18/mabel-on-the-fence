@@ -1346,10 +1346,10 @@ class Level2Controller {
     // Draw couch sitting completely flat on the middle fence section
     this.renderer.drawIntroCouchAndBucket(ctx, { mode: 'title', cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx, couchAlpha: 1 } }, this.time);
 
-    // Raccoon creeps up beside couch (0..0.6s), waits ~1.1s holding lids wide, then CLANGS at 1.75s!
+    // Raccoon creeps up beside couch (0..0.6s) with paws planted right on the fence (ry = fy), waits ~1.1s, then CLANGS at 1.75s!
     const sneakP = Math.min(1, this.introT / 0.6);
     const rx = (cx - 170) + sneakP * 75;
-    const ry = fy - 18;
+    const ry = fy;
     const lidGap = this.introT < 1.72 ? 28 + Math.sin(this.time * 8) * 2 : (this.introT < 2.02 ? 2 : 20);
     ctx.save();
     this.renderer.drawDog(ctx, { x: rx, y: ry, groundY: fy, runPhase: sneakP < 1 ? this.time * 12 : 0, stunTimer: 0 }, { fenceY: fy }, this.time);
