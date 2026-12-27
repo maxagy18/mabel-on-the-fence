@@ -40,6 +40,7 @@
   const closeShopBtn = document.getElementById('close-shop-btn');
   const startBtn = document.getElementById('start-btn');
   const resumeBtn = document.getElementById('resume-btn');
+  const pauseMenuBtn = document.getElementById('pause-menu-btn');
   const restartBtn = document.getElementById('restart-btn');
 
   const chonkRankLabel = document.getElementById('chonk-rank-label');
@@ -409,6 +410,8 @@
       return;
     }
     if (state.mode !== 'playing') return;
+    // Cannot jump or fart while soaring with the rare hawk!
+    if (state.hawkCarry) return;
 
     const cat = state.cat;
     // The fatter the cat gets, the lower it jumps! (Single jump only, excluding fart boosts)
@@ -453,9 +456,9 @@
 
       const prevWeight = getCatWeightLbs();
       const prevFatness = cat.fatness;
-      cat.foodEaten = Math.max(0, cat.foodEaten - 2.0);
+      cat.foodEaten = Math.max(0, cat.foodEaten - (5 / 2.2));
       cat.fatness = Math.min(1, cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
-      const lostLbs = Math.max(1, prevWeight - getCatWeightLbs());
+      const lostLbs = Math.max(0, prevWeight - getCatWeightLbs());
 
       sound.fart(prevFatness);
 
@@ -499,6 +502,8 @@
 
   function releaseJump() {
     if (state.mode !== 'playing') return;
+    // Cannot jump or fart while soaring with the rare hawk!
+    if (state.hawkCarry) return;
     if (state.cat.vy < -320) {
       state.cat.vy *= 0.62;
     }
@@ -506,6 +511,8 @@
 
   function triggerFastDrop() {
     if (state.mode !== 'playing') return;
+    // Cannot jump or fart while soaring with the rare hawk!
+    if (state.hawkCarry) return;
     const cat = state.cat;
     if (!cat.onGround && cat.vy < 760) {
       cat.vy = 880;
@@ -1876,6 +1883,7 @@
 
   startBtn.addEventListener('click', startGame);
   resumeBtn.addEventListener('click', togglePause);
+  if (pauseMenuBtn) pauseMenuBtn.addEventListener('click', returnToTitle);
   restartBtn.addEventListener('click', returnToTitle);
   openShopTitleBtn.addEventListener('click', () => openShop('title'));
   openShopOverBtn.addEventListener('click', () => openShop('gameover'));
