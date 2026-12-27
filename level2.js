@@ -1358,71 +1358,263 @@ class Level2Controller {
       ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 4);
     }
 
-    // Draw Plush Cat Disguises (crouch inside them to turn invisible!)
+    // Draw Detailed Stuffed Plush Cat Disguises (crouch inside them to turn invisible!)
     for (const pc of this.plushCats) {
       ctx.save();
       ctx.translate(pc.x, pc.y);
       ctx.scale(pc.facing, 1);
-      // Soft plush body
+
+      // Soft ground contact shadow
+      ctx.fillStyle = 'rgba(20, 12, 28, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Curled stuffed plush tail behind body
+      ctx.strokeStyle = pc.earColor;
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-14, -7);
+      ctx.quadraticCurveTo(-26, -15, -21, -24);
+      ctx.stroke();
+
+      // Plump stuffed plush body with subtle outline
       ctx.fillStyle = pc.color;
+      ctx.strokeStyle = 'rgba(42, 26, 46, 0.45)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(0, -13, 18, 13, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -14, 19, 14, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Plush head + pointed ears
+      ctx.stroke();
+
+      // Cream stitched belly patch + dashed seam lines
+      ctx.fillStyle = '#fff3e2';
       ctx.beginPath();
-      ctx.arc(10, -24, 10, 0, Math.PI * 2);
+      ctx.ellipse(3, -12, 10, 9, 0.1, 0, Math.PI * 2);
       ctx.fill();
+      ctx.save();
+      ctx.setLineDash([2.5, 2.5]);
+      ctx.strokeStyle = 'rgba(90, 56, 42, 0.5)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(3, -12, 10, 9, 0.1, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Cute felt patchwork square with corner X-stitches on the hip!
+      ctx.fillStyle = pc.earColor;
+      ctx.fillRect(-13, -18, 8, 8);
+      ctx.strokeStyle = '#fff5e4';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-14, -18); ctx.lineTo(-12, -16);
+      ctx.moveTo(-6, -18); ctx.lineTo(-4, -16);
+      ctx.moveTo(-14, -10); ctx.lineTo(-12, -12);
+      ctx.moveTo(-6, -10); ctx.lineTo(-4, -12);
+      ctx.stroke();
+
+      // Little white fabric care-label tag sticking out of the back seam
+      ctx.fillStyle = '#fffaf0';
+      ctx.strokeStyle = 'rgba(60, 40, 50, 0.4)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.roundRect(-24, -13, 7, 4.5, 1.5);
+      ctx.fill();
+      ctx.stroke();
+
+      // Stubby stuffed front paws
+      ctx.fillStyle = pc.color;
+      ctx.strokeStyle = 'rgba(42, 26, 46, 0.4)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(-6, -3.5, 5.5, 3.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(10, -3.5, 5.5, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Stuffed round head + dashed forehead seam
+      ctx.fillStyle = pc.color;
+      ctx.strokeStyle = 'rgba(42, 26, 46, 0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(10, -26, 11.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Pointed plush ears with pink inner felt triangles
       ctx.fillStyle = pc.earColor;
       ctx.beginPath();
-      ctx.moveTo(4, -31); ctx.lineTo(7, -39); ctx.lineTo(12, -32);
-      ctx.moveTo(12, -32); ctx.lineTo(17, -39); ctx.lineTo(19, -30);
+      ctx.moveTo(2, -33); ctx.lineTo(5, -42); ctx.lineTo(11, -35);
+      ctx.moveTo(11, -35); ctx.lineTo(17, -42); ctx.lineTo(20, -32);
       ctx.fill();
-      // Cute button eyes & stitched nose
-      ctx.fillStyle = '#241c30';
+      ctx.fillStyle = '#ffb3c6';
       ctx.beginPath();
-      ctx.arc(13, -25, 1.8, 0, Math.PI * 2);
-      ctx.arc(18, -25, 1.8, 0, Math.PI * 2);
+      ctx.moveTo(4.2, -34.5); ctx.lineTo(5.6, -39.5); ctx.lineTo(9.2, -35.5);
+      ctx.moveTo(13, -35.5); ctx.lineTo(16.6, -39.5); ctx.lineTo(18.2, -33.5);
+      ctx.fill();
+
+      // Center plush forehead stitch line
+      ctx.save();
+      ctx.setLineDash([2, 2]);
+      ctx.strokeStyle = 'rgba(70, 42, 36, 0.42)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(10, -37); ctx.lineTo(10, -30);
+      ctx.stroke();
+      ctx.restore();
+
+      // Cute sewn button eyes with cross-thread glints!
+      for (const ex of [7, 15.5]) {
+        ctx.fillStyle = '#241c30';
+        ctx.beginPath();
+        ctx.arc(ex, -27, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#fff8ee';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.moveTo(ex - 1.1, -28.1); ctx.lineTo(ex + 1.1, -25.9);
+        ctx.moveTo(ex + 1.1, -28.1); ctx.lineTo(ex - 1.1, -25.9);
+        ctx.stroke();
+      }
+
+      // Rosy felt cheeks + embroidered pink nose & stitched "w" smile
+      ctx.fillStyle = 'rgba(255, 130, 160, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(4, -23.5, 2.4, 1.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(18.5, -23.5, 2.4, 1.5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ff6b8b';
       ctx.beginPath();
-      ctx.arc(15.5, -22.5, 1.6, 0, Math.PI * 2);
+      ctx.moveTo(10, -24.5); ctx.lineTo(13, -24.5); ctx.lineTo(11.5, -22.2);
+      ctx.closePath();
       ctx.fill();
-      // Little white fabric plush tag on the back
-      ctx.fillStyle = '#fff5e4';
-      ctx.fillRect(-19, -12, 6, 4);
+      ctx.strokeStyle = '#3d2436';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(8.5, -21); ctx.quadraticCurveTo(10, -19.5, 11.5, -21.2);
+      ctx.quadraticCurveTo(13, -19.5, 14.5, -21);
+      ctx.stroke();
+
+      // Cute red ribbon bow around the plushie's neck!
+      ctx.fillStyle = '#e63946';
+      ctx.beginPath();
+      ctx.moveTo(10, -16); ctx.lineTo(4, -19); ctx.lineTo(4, -13); ctx.closePath();
+      ctx.moveTo(10, -16); ctx.lineTo(16, -19); ctx.lineTo(16, -13); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffccd5';
+      ctx.beginPath();
+      ctx.arc(10, -16, 2, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.restore();
     }
 
-    // Draw Squeaky Toy Mouse / Rat Traps
+    // Draw Detailed Stuffed Toy Mouse / Rat Traps
     for (const m of this.mouseTraps) {
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.scale(m.facing, 1);
-      // Curly tail
-      ctx.strokeStyle = '#ff9eb5';
-      ctx.lineWidth = 2;
+
+      // Soft contact shadow
+      ctx.fillStyle = 'rgba(20, 12, 28, 0.25)';
       ctx.beginPath();
-      ctx.moveTo(-11, -5);
-      ctx.quadraticCurveTo(-20, -12, -16, -2);
-      ctx.stroke();
-      // Plush mouse body
-      ctx.fillStyle = '#9aa5b4';
-      ctx.beginPath();
-      ctx.ellipse(0, -6, 12, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 15, 3, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Round pink ears + bead eye + pink nose
+
+      // Braided yarn tail with knotted tuft tip
+      ctx.strokeStyle = '#f48fb1';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-12, -5);
+      ctx.quadraticCurveTo(-22, -13, -18, -3);
+      ctx.quadraticCurveTo(-24, -1, -26, -6);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd1dc';
+      ctx.beginPath();
+      ctx.arc(-26, -6, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiny white stuffed-toy fabric tag near the rear seam
+      ctx.fillStyle = '#fffaf0';
+      ctx.strokeStyle = 'rgba(60, 40, 50, 0.35)';
+      ctx.lineWidth = 0.8;
+      ctx.fillRect(-15, -9, 4.5, 3);
+      ctx.strokeRect(-15, -9, 4.5, 3);
+
+      // Plump stuffed felt mouse body (pear-shaped)
+      ctx.fillStyle = '#a4b0be';
+      ctx.strokeStyle = 'rgba(42, 48, 60, 0.5)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(-1, -7.5, 13.5, 7.8, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Lighter felt belly underside
+      ctx.fillStyle = '#dfe4ea';
+      ctx.beginPath();
+      ctx.ellipse(1, -4.5, 9, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Visible dashed stitching seam along the plush back + tiny felt patch!
+      ctx.save();
+      ctx.setLineDash([2.2, 2.2]);
+      ctx.strokeStyle = 'rgba(55, 62, 76, 0.55)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-11, -10.5);
+      ctx.quadraticCurveTo(-1, -15, 9, -10);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#747d8c';
+      ctx.fillRect(-7, -10, 5.5, 5);
+      ctx.strokeStyle = '#fff5e4';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-7.5, -7.5); ctx.lineTo(-1, -7.5);
+      ctx.moveTo(-4.2, -10.5); ctx.lineTo(-4.2, -4.5);
+      ctx.stroke();
+
+      // Two round felt ears (outer grey + inner pink felt)
+      ctx.fillStyle = '#8b97a8';
+      ctx.beginPath();
+      ctx.arc(3, -14.5, 4.6, 0, Math.PI * 2);
+      ctx.arc(7.5, -13.5, 4.4, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#ff9eb5';
       ctx.beginPath();
-      ctx.arc(5, -12, 4, 0, Math.PI * 2);
+      ctx.arc(3.3, -14.5, 2.7, 0, Math.PI * 2);
+      ctx.arc(7.8, -13.5, 2.6, 0, Math.PI * 2);
       ctx.fill();
+
+      // Shiny black button eye with white thread X glint
       ctx.fillStyle = '#1e1b2e';
       ctx.beginPath();
-      ctx.arc(8, -7, 1.4, 0, Math.PI * 2);
+      ctx.arc(8.8, -8.5, 2.2, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(8, -9.3); ctx.lineTo(9.6, -7.7);
+      ctx.moveTo(9.6, -9.3); ctx.lineTo(8, -7.7);
+      ctx.stroke();
+
+      // Cute pink pom-pom nose + stitched thread whiskers
       ctx.fillStyle = '#ff5c8a';
       ctx.beginPath();
-      ctx.arc(12, -5.5, 2, 0, Math.PI * 2);
+      ctx.arc(13.2, -6.8, 2.4, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 248, 240, 0.78)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(12, -7.5); ctx.lineTo(18, -10);
+      ctx.moveTo(12.5, -6.5); ctx.lineTo(18.5, -6.5);
+      ctx.moveTo(12, -5.5); ctx.lineTo(17.5, -3.5);
+      ctx.stroke();
+
       ctx.restore();
 
       if (m.ringT > 0) {
