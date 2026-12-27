@@ -585,7 +585,7 @@ class Level2Controller {
       }
 
       // Only actually touching the cat ends Level 2!
-      if (dist < 44) {
+      if (dist < 36) {
         rac.alert = true;
         this.sound.dogBark(true);
         this._triggerFail('THE RACCOON CAUGHT YOU!', 'Outrun him across the upper and lower cat-tree perches to reach the exit window!');
@@ -593,16 +593,14 @@ class Level2Controller {
       }
     }
 
-    // Dynamic room-fit zoom: fills viewport cleanly from ceiling to floor with zero empty space!
+    // Keep screen vertically centered (no vertical bobbing when jumping!) — only scroll side-to-side with Mabel!
     const z = this._getZoom(viewH);
     const effW = viewW / z;
     const effH = viewH / z;
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
-    const targetCamY = effH >= this.worldH
-      ? (this.worldH - effH) * 0.5
-      : Math.max(20, Math.min(this.worldH - effH, cat.y - effH * 0.54));
+    const targetCamY = (this.worldH - effH) * 0.5;
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
-    this.cam.y += (targetCamY - this.cam.y) * (1 - Math.exp(-7 * dt));
+    this.cam.y = targetCamY;
   }
 
   _drawCatThemedWalls(ctx) {
@@ -905,12 +903,10 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply dynamic room-fit zoom so ceiling sits at the top and floor sits at the bottom cleanly!
+    // Apply Level 1 running zoom (1.16x) and keep room vertically centered at all times!
     const z = this._getZoom(viewH);
     const effH = viewH / z;
-    if (this.phase === 'intro') {
-      this.cam.y = Math.max(20, (this.worldH - effH) * 0.5);
-    }
+    this.cam.y = (this.worldH - effH) * 0.5;
     ctx.scale(z, z);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
@@ -1088,21 +1084,21 @@ class Level2Controller {
 
       ctx.save();
       ctx.translate(r.x, r.y);
-      ctx.scale(r.facing, 1);
+      ctx.scale(r.facing * 0.78, 0.78);
       this.renderer.drawDog(ctx, { x: 0, y: 0, groundY: 0, runPhase: r.runPhase, stunTimer: 0 }, { fenceY: 0 }, this.time);
       ctx.restore();
 
       ctx.fillStyle = r.alert ? '#ff4757' : '#ffe066';
-      ctx.font = "700 24px 'Fredoka', sans-serif";
+      ctx.font = "700 22px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 66);
+      ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 54);
     }
 
-    // Draw Mabel (or equipped cat!)
+    // Draw Mabel (or equipped cat!) scaled slightly smaller (0.78x) inside the giant Cat Tree House!
     const cat = this.cat;
     ctx.save();
     ctx.translate(cat.x, cat.y);
-    ctx.scale(cat.facing * (cat.crawling ? 1.12 : 1), cat.crawling ? 0.62 : 1);
+    ctx.scale(cat.facing * 0.78 * (cat.crawling ? 1.12 : 1), 0.78 * (cat.crawling ? 0.62 : 1));
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     this.renderer._drawCatBody(
       ctx,
