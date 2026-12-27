@@ -373,26 +373,16 @@
     chonkBarEl.style.width = `${pct}%`;
     if (treatsHudEl) treatsHudEl.textContent = shop.treats.toLocaleString();
 
-    // Render fart charges pill (exact 1-to-1 with cat.fartsLeft, up to 2 max)
-    const farts = state.cat.fartsLeft;
-    if (farts === 0 && state.cat.animalsEaten === 0) {
-      if (!fartPipsEl.dataset.skinny) {
-        fartPipsEl.innerHTML = '<span class="fart-skinny">TOO SKINNY</span>';
-        fartPipsEl.dataset.skinny = '1';
-        delete fartPipsEl.dataset.key;
-      }
-    } else {
-      delete fartPipsEl.dataset.skinny;
-      const totalSlots = Math.max(farts, Math.min(2, Math.max(1, state.cat.maxFarts)));
-      const key = `${totalSlots}:${farts}`;
-      if (fartPipsEl.dataset.key !== key) {
-        fartPipsEl.dataset.key = key;
-        fartPipsEl.innerHTML = '';
-        for (let i = 0; i < totalSlots; i++) {
-          const pip = document.createElement('span');
-          pip.className = `fart-pip${i >= farts ? ' spent' : ''}`;
-          fartPipsEl.appendChild(pip);
-        }
+    // Render 2 permanent fart charge slots (always visible: empty grey when spent, glowing green when charged!)
+    const farts = Math.max(0, Math.min(2, state.cat.fartsLeft));
+    const key = `2:${farts}`;
+    if (fartPipsEl.dataset.key !== key) {
+      fartPipsEl.dataset.key = key;
+      fartPipsEl.innerHTML = '';
+      for (let i = 0; i < 2; i++) {
+        const pip = document.createElement('span');
+        pip.className = `fart-pip${i >= farts ? ' spent' : ''}`;
+        fartPipsEl.appendChild(pip);
       }
     }
 
