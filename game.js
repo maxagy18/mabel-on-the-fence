@@ -1357,14 +1357,19 @@
     lerpCamera(targetPlayZoom, centerCatX + 24, state.fenceY - 68, 2.4, dt);
 
     const baseSpeed = Math.min(720, 385 + state.distance * 0.0085);
-    const slowMult = state.cat.slowTimer > 0 ? 0.68 : 1.0;
+    let slowStrength = 0;
+    if (state.cat.slowTimer > 0) {
+      const slowFade = Math.min(1, state.cat.slowTimer / 1.25);
+      slowStrength = slowFade * slowFade * (3 - 2 * slowFade);
+    }
+    const slowMult = 1 - 0.32 * slowStrength;
     let boostStrength = 0;
     if (state.cat.boostTimer > 0) {
       const fade = Math.min(1, state.cat.boostTimer / 1.1);
       boostStrength = fade * fade * (3 - 2 * fade);
     }
     const boostMult = 1 + 0.35 * boostStrength;
-    state.speed = state.hawkCarry ? baseSpeed * 1.48 : baseSpeed * slowMult * boostMult;
+    state.speed = state.hawkCarry ? baseSpeed * 1.75 : baseSpeed * slowMult * boostMult;
     const dx = state.speed * dt;
     state.scroll += dx;
     state.distance += dx;
@@ -1807,16 +1812,16 @@
         dog.offset -= (dog.stunPushRate || 56) * dt;
         dog.runPhase += dt * 7;
       } else if (state.hawkCarry || cat.boostTimer > 0) {
-        // Pulling ahead while soaring on the rare hawk or zooming from a litter box boost!
-        const pushRate = state.hawkCarry ? 36 : (44 * Math.min(1, cat.boostTimer / 1.1));
+        // Pulling way ahead while soaring on the rare hawk or zooming from a litter box boost!
+        const pushRate = state.hawkCarry ? 68 : (44 * Math.min(1, cat.boostTimer / 1.1));
         dog.offset -= pushRate * dt;
         dog.runPhase += dt * 16;
       } else {
-        // Dog matches the cat's speed until the cat eats its first lizard or bird,
+        // Raccoon matches the cat's speed until the cat eats its first lizard or bird,
         // then gradually gets slightly faster as the run goes on (capped so it stays fair!)
         const ramp = Math.min(10.0, state.distance * 0.00022);
         const baseCloseRate = state.hasEatenFirstPrey ? (8.5 + ramp) : 0;
-        const closeRate = cat.slowTimer > 0 ? 58 : baseCloseRate;
+        const closeRate = baseCloseRate + (58 - baseCloseRate) * slowStrength;
         dog.offset += closeRate * dt;
         dog.runPhase += dt * (cat.slowTimer > 0 ? 22 : (state.hasEatenFirstPrey ? 16.5 + ramp * 0.35 : 14));
 
@@ -1826,7 +1831,7 @@
         }
       }
 
-      dog.offset = Math.max(-235, dog.offset);
+      dog.offset = Math.max(-320, dog.offset);
       dog.x = cat.x + dog.offset;
       dog.groundY = getFenceYAt(Math.max(10, dog.x));
       dog.y += (dog.groundY - dog.y) * Math.min(1, dt * 12);
