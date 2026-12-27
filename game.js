@@ -50,6 +50,7 @@
   const openShopOverBtn = document.getElementById('open-shop-over-btn');
   const closeShopBtn = document.getElementById('close-shop-btn');
   const startBtn = document.getElementById('start-btn');
+  const startEndlessBtn = document.getElementById('start-endless-btn');
   const resumeBtn = document.getElementById('resume-btn');
   const pauseMenuBtn = document.getElementById('pause-menu-btn');
   const restartBtn = document.getElementById('restart-btn');
@@ -114,7 +115,8 @@
   }
 
   const state = {
-    mode: 'title', // 'title' | 'intro' | 'playing' | 'paused' | 'gameover' | 'shop'
+    mode: 'title', // 'title' | 'intro' | 'playing' | 'paused' | 'gameover' | 'victory' | 'shop'
+    gameMode: 'story', // 'story' (beat Level 1 at 100k) | 'endless' (play forever on Level 1)
     skinId: shop.equipped,
     runTreats: 0,
     intro: null,
@@ -205,7 +207,8 @@
     nextHawkDist: 12000,
     nextLitterDist: 8500,
     nextHazardDist: 700,
-    movingHazardsAnnounced: false
+    movingHazardsAnnounced: false,
+    endless100kAnnounced: false
   };
 
   bestValEl.textContent = state.bestScore.toLocaleString();
@@ -608,6 +611,7 @@
     state.nextLitterDist = 7500 + Math.random() * 5500;
     state.nextHazardDist = 650;
     state.movingHazardsAnnounced = false;
+    state.endless100kAnnounced = false;
 
     initFenceSegments();
     state.playTime = 0;
@@ -651,10 +655,11 @@
     updateHUD();
   }
 
-  function startGame() {
+  function startGame(selectedMode = 'story') {
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
     }
+    state.gameMode = selectedMode === 'endless' ? 'endless' : 'story';
     sound.unlock();
     sound.stopMusic();
     resetRun();
@@ -1477,10 +1482,16 @@
     state.score += dx * 0.045;
     state.phaseFloat = (state.distance / 5200) % 4;
 
-    // 100,000 Score Milestone: Beat Level 1!
+    // 100,000 Score Milestone: Beat Level 1 in Mabel's Revenge story mode, or keep going in Endless mode!
     if (state.score >= 100000) {
-      triggerLevelComplete();
-      return;
+      if (state.gameMode === 'story') {
+        triggerLevelComplete();
+        return;
+      } else if (!state.endless100kAnnounced) {
+        state.endless100kAnnounced = true;
+        sound.victory();
+        addPopup(state.cat.x + 20, state.cat.y - 110, '100,000! ENDLESS LEGEND!', '#ffe066', 26);
+      }
     }
 
     // 50,000 Score Milestone: Moving Hazards Begin!
@@ -2117,7 +2128,8 @@
     }
   }
 
-  startBtn.addEventListener('click', startGame);
+  startBtn.addEventListener('click', () => startGame('story'));
+  if (startEndlessBtn) startEndlessBtn.addEventListener('click', () => startGame('endless'));
   resumeBtn.addEventListener('click', togglePause);
   if (pauseMenuBtn) pauseMenuBtn.addEventListener('click', returnToTitle);
   restartBtn.addEventListener('click', returnToTitle);
