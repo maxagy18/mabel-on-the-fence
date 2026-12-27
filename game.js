@@ -106,6 +106,14 @@
     skinId: shop.equipped,
     runTreats: 0,
     intro: null,
+    camera: {
+      zoom: 1.55,
+      worldX: 200,
+      worldY: 420,
+      screenX: 400,
+      screenY: 360
+    },
+    playTime: 0,
     width: window.innerWidth,
     height: window.innerHeight,
     fenceY: window.innerHeight * 0.74,
@@ -272,6 +280,16 @@
     return 0;
   }
 
+  function getCatStartX() {
+    return state.width < 560
+      ? Math.max(76, Math.round(state.width * 0.21))
+      : Math.max(115, Math.min(240, state.width * 0.22));
+  }
+
+  function getCatCenterX() {
+    return Math.round(state.width * (state.width < 560 ? 0.38 : 0.44));
+  }
+
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     state.width = window.innerWidth;
@@ -286,9 +304,11 @@
       seg.y = state.fenceY + getTierOffset(seg.tier);
     }
 
-    state.cat.x = state.width < 560
-      ? Math.max(76, Math.round(state.width * 0.21))
-      : Math.max(115, Math.min(240, state.width * 0.22));
+    if (state.mode !== 'playing') {
+      state.cat.x = getCatStartX();
+    } else if (state.playTime > 1.4) {
+      state.cat.x = getCatCenterX();
+    }
     state.catFenceY = getFenceYAt(state.cat.x);
     if (state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch)) {
       state.intro = {
@@ -300,6 +320,11 @@
         couchX: state.cat.x,
         couchAlpha: 1
       };
+      state.camera.zoom = 1.58;
+      state.camera.worldX = state.cat.x + 8;
+      state.camera.worldY = state.catFenceY - 62;
+      state.camera.screenX = state.width * 0.5;
+      state.camera.screenY = state.height * 0.62;
     }
     if (state.cat.onGround || state.mode === 'title') {
       state.cat.y = state.catFenceY;
@@ -553,6 +578,8 @@
     state.nextLitterDist = 7500 + Math.random() * 5500;
 
     initFenceSegments();
+    state.playTime = 0;
+    state.cat.x = getCatStartX();
     state.catFenceY = getFenceYAt(state.cat.x);
 
     const cat = state.cat;
@@ -609,6 +636,11 @@
     };
     state.cat.y = state.catFenceY - 40;
     state.cat.onGround = false;
+    state.camera.zoom = 1.62;
+    state.camera.worldX = state.cat.x + 8;
+    state.camera.worldY = state.catFenceY - 72;
+    state.camera.screenX = state.width * 0.5;
+    state.camera.screenY = state.height * 0.62;
     titleScreen.classList.add('hidden');
     pauseScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
@@ -966,7 +998,7 @@
     if (!state.hasEatenFirstPrey) {
       state.hasEatenFirstPrey = true;
       sound.dogBark(true);
-      addPopup(Math.max(90, state.dog.x + 25), state.dog.y - 84, 'DOG SPEEDS UP!', '#ff8585', 21);
+      addPopup(Math.max(90, state.dog.x + 25), state.dog.y - 84, 'RACCOON SPEEDS UP!', '#ff8585', 21);
     }
 
     // Grow fatter with every lizard and bird eaten — capped at MAX_FOOD_FOR_FULL_CHONK!
@@ -1153,16 +1185,30 @@
       state.shake = Math.max(0, state.shake - dt * 34);
     }
 
-    // Couch-splash wake-up intro animation!
+    // Couch-splash wake-up intro animation (close-up on couch, then slow zoom out!)
     if (state.mode === 'intro' && state.intro) {
       const intro = state.intro;
       intro.t += dt;
       state.catFenceY = getFenceYAt(state.cat.x);
       const cat = state.cat;
 
+      // Smooth cinematic camera: close-up (1.62x) on couch & raccoon, then slowly zoom out to 1.0x!
+      const zoomOutProg = Math.min(1, Math.max(0, (intro.t - 0.55) / 1.75));
+      const easeOut = 1 - Math.pow(1 - zoomOutProg, 2);
+      const targetZoom = 1.62 - easeOut * 0.62;
+      const targetWorldX = (intro.couchX + 8) * (1 - easeOut) + (state.width * 0.5) * easeOut;
+      const targetWorldY = (state.catFenceY - 72) * (1 - easeOut) + (state.height * 0.5) * easeOut;
+      const targetScreenX = state.width * 0.5;
+      const targetScreenY = (state.height * 0.62) * (1 - easeOut) + (state.height * 0.5) * easeOut;
+      state.camera.zoom += (targetZoom - state.camera.zoom) * Math.min(1, dt * 6);
+      state.camera.worldX += (targetWorldX - state.camera.worldX) * Math.min(1, dt * 6);
+      state.camera.worldY += (targetWorldY - state.camera.worldY) * Math.min(1, dt * 6);
+      state.camera.screenX += (targetScreenX - state.camera.screenX) * Math.min(1, dt * 6);
+      state.camera.screenY += (targetScreenY - state.camera.screenY) * Math.min(1, dt * 6);
+
       if (intro.t >= 1.35 && !intro.splashed) {
         intro.splashed = true;
-        // SPLASH! Dog dumps water, barks mischievously, startled meow launches cat off couch!
+        // SPLASH! Raccoon dumps water, chitters mischievously, startled meow launches cat off couch!
         sound.splash();
         setTimeout(() => sound.dogBark(true), 60);
         setTimeout(() => sound.hurt(), 130);
@@ -1173,7 +1219,7 @@
         cat.hurtTimer = 0.85;
         cat.scaleX = 0.74;
         cat.scaleY = 1.34;
-        addPopup(intro.couchX - 58, state.catFenceY - 148, 'WOOF! HEHE!', '#ffcf56', 23);
+        addPopup(intro.couchX - 24, state.catFenceY - 165, 'HEHE!', '#ffcf56', 23);
         addPopup(intro.couchX + 10, state.catFenceY - 125, 'SPLASH!!', '#74d6ff', 28);
         addPopup(intro.couchX + 26, state.catFenceY - 92, 'MROOW!!', '#ff8fab', 24);
         spawnParticles({
@@ -1250,13 +1296,18 @@
       return;
     }
 
-    // Title screen / shop-from-title: cat sleeps peacefully on the couch until you start!
+    // Title screen / shop-from-title: close-up camera on cat sleeping peacefully on the couch!
     if (state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch)) {
       state.catFenceY = getFenceYAt(state.cat.x);
       if (state.intro) {
         state.intro.couchX = state.cat.x;
         state.intro.couchAlpha = 1;
       }
+      state.camera.zoom += (1.58 - state.camera.zoom) * Math.min(1, dt * 5);
+      state.camera.worldX += ((state.cat.x + 8) - state.camera.worldX) * Math.min(1, dt * 5);
+      state.camera.worldY += ((state.catFenceY - 62) - state.camera.worldY) * Math.min(1, dt * 5);
+      state.camera.screenX = state.width * 0.5;
+      state.camera.screenY = state.height * 0.62;
       state.phaseFloat += dt * 0.02;
       updateParticles(dt);
       updatePopups(dt);
@@ -1265,6 +1316,11 @@
 
     // Background idle run on gameover / shop-from-gameover
     if (state.mode !== 'playing') {
+      state.camera.zoom += (1.0 - state.camera.zoom) * Math.min(1, dt * 4);
+      state.camera.worldX += (state.width * 0.5 - state.camera.worldX) * Math.min(1, dt * 4);
+      state.camera.worldY += (state.height * 0.5 - state.camera.worldY) * Math.min(1, dt * 4);
+      state.camera.screenX = state.width * 0.5;
+      state.camera.screenY = state.height * 0.5;
       const idleSpeed = 165;
       const idx = idleSpeed * dt;
       state.scroll += idx;
@@ -1283,6 +1339,19 @@
     }
 
     // Active gameplay speed ramps up smoothly (slowed when hurt; boosted from litter box or hawk!)
+    state.playTime += dt;
+    // Smoothly glide cat to the horizontal center of the screen at the start of the run,
+    // then gently zoom in slightly once centered!
+    const centerCatX = getCatCenterX();
+    state.cat.x += (centerCatX - state.cat.x) * Math.min(1, dt * 2.8);
+    const centered = Math.abs(state.cat.x - centerCatX) < 18 || state.playTime > 1.25;
+    const targetPlayZoom = centered ? 1.1 : 1.0;
+    state.camera.zoom += (targetPlayZoom - state.camera.zoom) * Math.min(1, dt * 2.2);
+    state.camera.worldX += ((state.cat.x + 30) - state.camera.worldX) * Math.min(1, dt * 3);
+    state.camera.worldY += ((state.fenceY - 55) - state.camera.worldY) * Math.min(1, dt * 3);
+    state.camera.screenX += (state.width * 0.5 - state.camera.screenX) * Math.min(1, dt * 3);
+    state.camera.screenY += (state.height * 0.58 - state.camera.screenY) * Math.min(1, dt * 3);
+
     const baseSpeed = Math.min(720, 385 + state.distance * 0.0085);
     const slowMult = state.cat.slowTimer > 0 ? 0.68 : 1.0;
     const boostMult = state.cat.boostTimer > 0 ? 1.35 : 1.0;
@@ -1752,13 +1821,13 @@
       dog.groundY = getFenceYAt(Math.max(10, dog.x));
       dog.y += (dog.groundY - dog.y) * Math.min(1, dt * 12);
 
-      // If the dog catches up to the cat, the cat loses!
+      // If the raccoon catches up to the cat, the cat loses!
       if (!state.hawkCarry && dog.offset >= -44) {
         sound.dogBark(true);
         sound.hurt();
         state.shake = 14;
-        addPopup(cat.x, cat.y - 78, 'CAUGHT BY THE DOG!', '#ff5c7a', 26);
-        triggerGameOver('CAUGHT BY THE DOG!');
+        addPopup(cat.x, cat.y - 78, 'CAUGHT BY THE RACCOON!', '#ff5c7a', 26);
+        triggerGameOver('CAUGHT BY THE RACCOON!');
       }
     }
 
