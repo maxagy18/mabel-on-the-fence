@@ -145,7 +145,8 @@
       jumpsLeft: 2,
       fartsLeft: 0,
       maxFarts: 0,
-      fartFuel: 0,
+      animalsEaten: 0,
+      animalsSinceFart: 0,
       lastFartAt: 0,
       coyoteTimer: 0,
       jumpBufferTimer: 0,
@@ -368,9 +369,9 @@
     chonkBarEl.style.width = `${pct}%`;
     if (treatsHudEl) treatsHudEl.textContent = shop.treats.toLocaleString();
 
-    // Render fart charges pill (exact 1-to-1 with cat.fartsLeft, up to 3 max)
+    // Render fart charges pill (exact 1-to-1 with cat.fartsLeft, up to 2 max)
     const farts = state.cat.fartsLeft;
-    if (farts === 0 && state.cat.foodEaten < 3) {
+    if (farts === 0 && state.cat.animalsEaten === 0) {
       if (!fartPipsEl.dataset.skinny) {
         fartPipsEl.innerHTML = '<span class="fart-skinny">TOO SKINNY</span>';
         fartPipsEl.dataset.skinny = '1';
@@ -607,7 +608,8 @@
     cat.jumpsLeft = 1;
     cat.fartsLeft = 0;
     cat.maxFarts = 0;
-    cat.fartFuel = 0;
+    cat.animalsEaten = 0;
+    cat.animalsSinceFart = 0;
     cat.lastFartAt = 0;
     cat.coyoteTimer = 0;
     cat.jumpBufferTimer = 0;
@@ -1019,21 +1021,28 @@
     const foodValue = isGolden ? 2.0 : (isBird ? 1.4 : 1.0);
     state.cat.foodEaten = Math.min(MAX_FOOD_FOR_FULL_CHONK, state.cat.foodEaten + foodValue);
     state.cat.fatness = Math.min(1, state.cat.foodEaten / MAX_FOOD_FOR_FULL_CHONK);
-    state.cat.maxFarts = Math.max(state.cat.maxFarts, getMaxFarts(state.cat.foodEaten));
 
-    // Earn +1 fart charge every 3.0 food eaten (up to 2 stored charges max, immediately usable even mid-air!)
-    state.cat.fartFuel += foodValue;
-    while (state.cat.fartFuel >= 3.0 && state.cat.fartsLeft < 2) {
-      state.cat.fartFuel -= 3.0;
+    // 1st animal eaten immediately grants a fart charge; after that, +1 fart charge every 3 animals eaten (max 2)!
+    state.cat.animalsEaten += 1;
+    let earnedFart = false;
+    if (state.cat.animalsEaten === 1) {
+      state.cat.animalsSinceFart = 0;
+      earnedFart = true;
+    } else {
+      state.cat.animalsSinceFart += 1;
+      if (state.cat.animalsSinceFart >= 3) {
+        state.cat.animalsSinceFart = 0;
+        earnedFart = true;
+      }
+    }
+
+    if (earnedFart && state.cat.fartsLeft < 2) {
       state.cat.fartsLeft += 1;
       state.cat.maxFarts = Math.max(state.cat.maxFarts, state.cat.fartsLeft);
       const msg = state.cat.fartsLeft === 1
         ? '+1 FART CHARGE!'
         : `FART CHARGES: ${state.cat.fartsLeft}!`;
       addPopup(state.cat.x, state.cat.y - 88, msg, '#c4ff70', 22);
-    }
-    if (state.cat.fartsLeft >= 2) {
-      state.cat.fartFuel = 0;
     }
 
     state.cat.chompTimer = 0.28;
@@ -1614,7 +1623,7 @@
           cat.fatness = 0;
           cat.fartsLeft = 0;
           cat.maxFarts = 0;
-          cat.fartFuel = 0;
+          cat.animalsSinceFart = 0;
           cat.slowTimer = 0;
           cat.boostTimer = 2.2;
           cat.coyoteTimer = 0.14;
