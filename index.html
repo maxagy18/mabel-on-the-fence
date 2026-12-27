@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=49" />
+  <link rel="stylesheet" href="styles.css?v=50" />
 </head>
 <body>
   <div id="game-shell">
@@ -145,14 +145,17 @@
 
         <div class="btn-row">
           <button id="start-btn" class="primary-btn" type="button">
-            <span>MABEL'S REVENGE</span>
+            <span>LEVEL 1: FENCE RUN</span>
             <kbd>SPACE</kbd>
           </button>
-          <button id="start-endless-btn" class="endless-btn" type="button">
-            <span>∞ ENDLESS LEVEL 1</span>
+          <button id="start-level2-btn" class="level2-btn" type="button">
+            <span>🏠 LEVEL 2: CAT TREES</span>
           </button>
         </div>
         <div class="btn-row shop-row">
+          <button id="start-endless-btn" class="endless-btn" type="button">
+            <span>∞ ENDLESS LEVEL 1</span>
+          </button>
           <button id="open-shop-title-btn" class="secondary-btn" type="button">
             <span>🐱 CAT SHOP</span>
             <span class="shop-pill-count" id="shop-count-title">🐟 0</span>
@@ -256,14 +259,51 @@
         </div>
 
         <div class="btn-row">
-          <button id="victory-menu-btn" class="primary-btn" type="button">
-            <span>CONTINUE (LEVEL 2 SOON!)</span>
+          <button id="victory-level2-btn" class="primary-btn" type="button">
+            <span>NEXT: LEVEL 2</span>
             <kbd>ENTER</kbd>
+          </button>
+          <button id="victory-menu-btn" class="secondary-btn" type="button">
+            <span>BACK TO TITLE</span>
           </button>
           <button id="open-shop-victory-btn" class="secondary-btn" type="button">
             <span>🐱 CAT SHOP</span>
             <span class="shop-pill-count" id="shop-count-victory">🐟 0</span>
           </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level 2 HUD -->
+    <div id="l2-hud" class="l2-hud hidden">
+      <div class="pill l2-pill">
+        <span class="l2-title">LEVEL 2 • CAT TREE HOUSE</span>
+      </div>
+      <div class="pill l2-pill">
+        <span id="l2-hint">WASD: Move / Jump / S: Crawl &amp; Hide in Tunnels • Escape to the Exit Window!</span>
+      </div>
+      <button id="l2-menu-btn" class="secondary-btn l2-small-btn" type="button">MENU</button>
+    </div>
+
+    <!-- Level 2 Touch Controls (Mobile) -->
+    <div id="l2-touch" class="l2-touch hidden">
+      <div class="l2-touch-left">
+        <button id="t-left" class="touch-pad-btn" type="button" aria-label="Left">◀</button>
+        <button id="t-down" class="touch-pad-btn" type="button" aria-label="Crawl">▼</button>
+        <button id="t-right" class="touch-pad-btn" type="button" aria-label="Right">▶</button>
+      </div>
+      <button id="t-jump" class="touch-pad-btn touch-jump-btn" type="button" aria-label="Jump">▲</button>
+    </div>
+
+    <!-- Level 2 Fail / Victory Overlay -->
+    <section id="l2-result-screen" class="overlay hidden">
+      <div class="card mini-card">
+        <div class="eyebrow" id="l2-result-eyebrow">LEVEL 2</div>
+        <h2 id="l2-result-title">CAUGHT BY THE RACCOON!</h2>
+        <p id="l2-result-sub">Stay off the floor and hide in cat-tree tunnels when the raccoon searches nearby!</p>
+        <div class="btn-row">
+          <button id="l2-retry-btn" class="primary-btn" type="button">RETRY LEVEL 2 <kbd>ENTER</kbd></button>
+          <button id="l2-back-btn" class="secondary-btn" type="button">MAIN MENU</button>
         </div>
       </div>
     </section>
@@ -288,8 +328,9 @@
     </section>
   </div>
 
-  <script src="audio.js?v=49"></script>
-  <script src="renderer.js?v=49"></script>
-  <script src="game.js?v=49"></script>
+  <script src="audio.js?v=50"></script>
+  <script src="renderer.js?v=50"></script>
+  <script src="level2.js?v=50"></script>
+  <script src="game.js?v=50"></script>
 </body>
 </html>
