@@ -186,6 +186,13 @@
   bestValEl.textContent = state.bestScore.toLocaleString();
   syncSkinLabels();
 
+  // Start cozy lobby music automatically as soon as the browser unlocks audio on title/shop!
+  sound.onFirstUnlock = () => {
+    if (state.mode === 'title' || state.mode === 'shop') {
+      sound.startLobbyMusic();
+    }
+  };
+
   function getTierOffset(tier) {
     // 0: low fence, 1: standard, 2: medium-tall, 3: tall privacy fence
     const offsets = [46, 0, -48, -90];
@@ -582,6 +589,7 @@
       document.activeElement.blur();
     }
     sound.unlock();
+    sound.stopMusic();
     resetRun();
     state.mode = 'intro';
     state.intro = {
@@ -627,9 +635,9 @@
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
     }
-    sound.setMusicPaused(true);
     resetRun();
     state.mode = 'title';
+    sound.startLobbyMusic();
     state.intro = {
       t: 0,
       splashed: false,
