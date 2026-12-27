@@ -50,7 +50,12 @@
   const openShopOverBtn = document.getElementById('open-shop-over-btn');
   const closeShopBtn = document.getElementById('close-shop-btn');
   const startBtn = document.getElementById('start-btn');
+  const startLevel2Btn = document.getElementById('start-level2-btn');
   const startEndlessBtn = document.getElementById('start-endless-btn');
+  const victoryLevel2Btn = document.getElementById('victory-level2-btn');
+  const l2MenuBtn = document.getElementById('l2-menu-btn');
+  const l2RetryBtn = document.getElementById('l2-retry-btn');
+  const l2BackBtn = document.getElementById('l2-back-btn');
   const resumeBtn = document.getElementById('resume-btn');
   const pauseMenuBtn = document.getElementById('pause-menu-btn');
   const restartBtn = document.getElementById('restart-btn');
@@ -708,9 +713,40 @@
     sound.startMusic();
   }
 
+  const level2 = window.Level2Controller
+    ? new window.Level2Controller(sound, renderer, {
+        getSkinId: () => state.skinId,
+        onVictory: (tokens) => {
+          shop.treats += tokens;
+          saveShopData();
+          syncSkinLabels();
+        },
+        onReturnMenu: () => returnToTitle()
+      })
+    : null;
+
+  function startLevel2(playIntro = true) {
+    if (!level2) return;
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    sound.unlock();
+    state.mode = 'level2';
+    titleScreen.classList.add('hidden');
+    pauseScreen.classList.add('hidden');
+    gameoverScreen.classList.add('hidden');
+    if (victoryScreen) victoryScreen.classList.add('hidden');
+    shopScreen.classList.add('hidden');
+    hudEl.classList.add('hidden');
+    level2.start(playIntro);
+  }
+
   function returnToTitle() {
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
+    }
+    if (level2 && level2.active) {
+      level2.stop();
     }
     resetRun();
     state.mode = 'title';
@@ -2184,7 +2220,10 @@
         togglePause();
       }
     } else if (e.code === 'Enter' || e.code === 'KeyR') {
-      if ((state.mode === 'gameover' || state.mode === 'victory') && performance.now() - state.gameOverAt > 350) {
+      if (state.mode === 'victory' && performance.now() - state.gameOverAt > 350) {
+        e.preventDefault();
+        startLevel2(true);
+      } else if (state.mode === 'gameover' && performance.now() - state.gameOverAt > 350) {
         e.preventDefault();
         returnToTitle();
       }
@@ -2254,7 +2293,12 @@
   }
 
   startBtn.addEventListener('click', () => startGame('story'));
+  if (startLevel2Btn) startLevel2Btn.addEventListener('click', () => startLevel2(true));
   if (startEndlessBtn) startEndlessBtn.addEventListener('click', () => startGame('endless'));
+  if (victoryLevel2Btn) victoryLevel2Btn.addEventListener('click', () => startLevel2(true));
+  if (l2MenuBtn) l2MenuBtn.addEventListener('click', returnToTitle);
+  if (l2RetryBtn) l2RetryBtn.addEventListener('click', () => startLevel2(false));
+  if (l2BackBtn) l2BackBtn.addEventListener('click', returnToTitle);
   resumeBtn.addEventListener('click', togglePause);
   if (pauseMenuBtn) pauseMenuBtn.addEventListener('click', returnToTitle);
   restartBtn.addEventListener('click', returnToTitle);
@@ -2281,8 +2325,13 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    update(dt);
-    renderer.render(ctx, state);
+    if (state.mode === 'level2' && level2) {
+      level2.update(dt, state.width, state.height);
+      level2.render(ctx, state.width, state.height);
+    } else {
+      update(dt);
+      renderer.render(ctx, state);
+    }
     requestAnimationFrame(loop);
   }
 
