@@ -57,10 +57,12 @@ class Level2Controller {
 
     // Level 2 treat-eating objective & Cracked Window escape!
     this.score = 0;
-    this.targetScore = 1000;
+    this.targetScore = 2000;
     this.requiredBreakWeight = 22;
     this.maxWeight = 30;
     this.windowShards = [];
+    this.sleepAnimT = 0;
+    this.sleepReason = null; // 'tired' | 'fat'
 
     // Build 21 sleek, non-overlapping Cat Trees + Traps + Water Bowls + Plush Cats + Cat Treats + Litter Boxes!
     this.platforms = [];
@@ -292,29 +294,18 @@ class Level2Controller {
         }
       }
 
-      // Cat Treat on any remaining unclaimed perch of this tree (never on starting platform id 0!)
-      const tp = claimPlat([topPlat, highPlat, lowPlat, midPlat]);
-      if (tp) {
+      // Fill remaining unclaimed perches on this tree with non-respawning Cat Treats (still strictly 1 object per platform!)
+      let treatIdx = 0;
+      let tp = claimPlat([topPlat, highPlat, lowPlat, midPlat]);
+      while (tp) {
         this.treats.push({
           x: Math.round(tp.x + tp.w * 0.5),
           y: tp.y - 18,
           eaten: false,
-          respawnTimer: 0,
-          phase: i * 0.7
+          phase: i * 0.7 + treatIdx * 1.4
         });
-      }
-      // Optional second treat on a separate unclaimed perch on alternating trees
-      if (i % 2 === 1) {
-        const tp2 = claimPlat([lowPlat, topPlat, highPlat, midPlat]);
-        if (tp2) {
-          this.treats.push({
-            x: Math.round(tp2.x + tp2.w * 0.5),
-            y: tp2.y - 18,
-            eaten: false,
-            respawnTimer: 0,
-            phase: i * 1.1 + 2.0
-          });
-        }
+        treatIdx++;
+        tp = claimPlat([lowPlat, topPlat, highPlat, midPlat]);
       }
     }
   }
@@ -413,11 +404,13 @@ class Level2Controller {
 
     this.score = 0;
     this.windowShards = [];
+    this.sleepAnimT = 0;
+    this.sleepReason = null;
     this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
     for (const m of this.mouseTraps) { m.cooldown = 0; m.ringT = 0; }
     for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
     for (const wb of this.waterBowls) { wb.cooldown = 0; wb.ringT = 0; }
-    for (const t of this.treats) { t.eaten = false; t.respawnTimer = 0; }
+    for (const t of this.treats) { t.eaten = false; }
     for (const lb of this.litterBoxes) { lb.cooldown = 0; }
     this._syncHud();
 
@@ -530,7 +523,7 @@ class Level2Controller {
       } else if (this.cat.weight >= 26) {
         hintEl.textContent = 'Almost too fat! Use a litter box before hitting 30 lbs!';
       } else {
-        hintEl.textContent = 'Eat treats for 1,000 pts • Stay awake & under 30 lbs!';
+        hintEl.textContent = `Eat treats for ${this.targetScore.toLocaleString()} pts • Stay awake & under 30 lbs!`;
       }
     }
   }
@@ -560,8 +553,26 @@ class Level2Controller {
     this.popups.push({ x, y, vy: -52, text, color, size, life: 1.15, maxLife: 1.15 });
   }
 
-  _triggerFail(title, sub) {
+  _startSleepFail(reason) {
     if (this.phase !== 'play') return;
+    this.phase = 'fallingAsleep';
+    this.sleepAnimT = 0;
+    this.sleepReason = reason;
+    this.cat.vx = 0;
+    this.cat.vy = 0;
+    this.cat.hidden = false;
+    this.cat.crawling = false;
+    this.sound.setMusicPaused(true);
+    if (reason === 'fat') {
+      this.addPopup(this.cat.x, this.cat.y - 54, 'SO FULL... FOOD COMA!', '#ff8fab', 21);
+    } else {
+      this.addPopup(this.cat.x, this.cat.y - 54, 'YAAAWN... SO SLEEPY...', '#a5d8ff', 21);
+    }
+    this._syncHud();
+  }
+
+  _triggerFail(title, sub) {
+    if (this.phase !== 'play' && this.phase !== 'fallingAsleep') return;
     this.phase = 'failed';
     this.sound.setMusicPaused(true);
     this.sound.hurt();
@@ -918,6 +929,38 @@ class Level2Controller {
       return;
     }
 
+    // --- Falling Asleep Animation (too tired OR too fat!) ---
+    if (this.phase === 'fallingAsleep') {
+      this.sleepAnimT += dt;
+      const cat = this.cat;
+      // Gently settle onto the perch if triggered mid-hop
+      if (!cat.onGround) {
+        cat.vy += 1400 * dt;
+        const prevY = cat.y;
+        cat.y += cat.vy * dt;
+        for (const p of this.platforms) {
+          if (cat.x >= p.x - 14 && cat.x <= p.x + p.w + 14 && prevY <= p.y + 14 && cat.y >= p.y) {
+            cat.y = p.y;
+            cat.vy = 0;
+            cat.onGround = true;
+            break;
+          }
+        }
+        if (cat.y >= this.floorY) { cat.y = this.floorY; cat.vy = 0; cat.onGround = true; }
+      }
+      if (this.sleepReason === 'fat') {
+        cat.displayFatness += (1.18 - cat.displayFatness) * Math.min(1, dt * 4);
+      }
+      if (this.sleepAnimT >= 2.2) {
+        if (this.sleepReason === 'fat') {
+          this._triggerFail('FOOD COMA! TOO FAT!', 'Mabel ate too many treats (30 lbs) and fell asleep! Use a litter box to lose weight.');
+        } else {
+          this._triggerFail('MABEL FELL ASLEEP!', 'You ran out of stamina! Eat cat treats on the cat trees to stay awake.');
+        }
+      }
+      return;
+    }
+
     if (this.phase !== 'play') return;
 
     const cat = this.cat;
@@ -1010,32 +1053,26 @@ class Level2Controller {
     if (cat.bonkCooldown > 0) cat.bonkCooldown = Math.max(0, cat.bonkCooldown - dt);
 
     const moving = Math.abs(cat.vx) > 25 || !cat.onGround;
-    const drainRate = moving ? 3.5 : 1.9;
+    const drainRate = moving ? 6.4 : 3.6;
     cat.stamina = Math.max(0, cat.stamina - drainRate * dt);
     if (cat.stamina <= 0) {
-      this._triggerFail('MABEL FELL ASLEEP!', 'You ran out of stamina! Eat cat treats on the cat trees to stay awake.');
+      this._startSleepFail('tired');
       return;
     }
 
-    // Update & eat Cat Treats (+100 pts, +34 stamina, +4 lbs!)
+    // Update & eat non-respawning Cat Treats (+100 pts, +28 stamina, +2 lbs!)
     for (const tr of this.treats) {
-      if (tr.eaten) {
-        tr.respawnTimer -= dt;
-        if (tr.respawnTimer <= 0) tr.eaten = false;
-        continue;
-      }
+      if (tr.eaten) continue;
       if (Math.abs(cat.x - tr.x) < 26 && Math.abs((cat.y - 16) - tr.y) < 28) {
         tr.eaten = true;
-        tr.respawnTimer = 15.0;
         this.score += 100;
-        cat.stamina = Math.min(100, cat.stamina + 34);
-        cat.weight += 4;
+        cat.stamina = Math.min(100, cat.stamina + 28);
+        cat.weight += 2;
         this.sound.collectTreat();
-        this.addPopup(tr.x, tr.y - 18, '+100 🐟 +4 LBS', '#ffe066', 18);
+        this.addPopup(tr.x, tr.y - 18, '+100 🐟 +2 LBS', '#ffe066', 18);
 
         if (cat.weight >= this.maxWeight) {
-          this._syncHud();
-          this._triggerFail('FOOD COMA! TOO FAT!', 'Mabel ate too many treats (30 lbs) and fell asleep! Use a litter box to lose weight.');
+          this._startSleepFail('fat');
           return;
         }
         if (this.score >= this.targetScore && !this.crackedWindow.unlocked) {
@@ -2188,12 +2225,23 @@ class Level2Controller {
       ctx.fillText(r.alert ? '!' : (r.trackingTrail ? '🐾' : '?'), r.x, r.y - 38);
     }
 
-    // Draw Mabel (or equipped cat!) comfortably scaled (0.52x) — translucent & invisible when crouched in a plush cat!
+    // Draw Mabel (or equipped cat!) comfortably scaled (0.52x) — with cozy falling-asleep animation when tired or too fat!
     const cat = this.cat;
+    const isSleeping = this.phase === 'fallingAsleep' || (this.phase === 'failed' && this.sleepReason != null);
+    const sp = isSleeping ? Math.min(1, this.sleepAnimT / 0.85) : 0;
+    const sleepSX = isSleeping
+      ? (this.sleepReason === 'fat' ? (1 + sp * 0.28 + Math.sin(this.time * 4) * 0.03) : (1 + sp * 0.18))
+      : 1;
+    const sleepSY = isSleeping
+      ? (this.sleepReason === 'fat' ? (1 + sp * 0.12 - Math.sin(this.time * 4) * 0.03) : (1 - sp * 0.34))
+      : 1;
+    const sleepRot = isSleeping && this.sleepReason === 'fat' ? sp * 0.22 * cat.facing : 0;
+
     ctx.save();
     if (cat.hidden) ctx.globalAlpha = 0.34;
     ctx.translate(cat.x, cat.y);
-    ctx.scale(cat.facing * 0.52 * (cat.crawling ? 1.12 : 1), 0.52 * (cat.crawling ? 0.62 : 1));
+    if (sleepRot) ctx.rotate(sleepRot);
+    ctx.scale(cat.facing * 0.52 * (cat.crawling ? 1.12 : 1) * sleepSX, 0.52 * (cat.crawling ? 0.62 : 1) * sleepSY);
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     this.renderer._drawCatBody(
       ctx,
@@ -2202,10 +2250,10 @@ class Level2Controller {
         y: 0,
         vy: cat.vy,
         onGround: cat.onGround,
-        runPhase: cat.runPhase,
+        runPhase: isSleeping ? 0 : cat.runPhase,
         scaleX: cat.scaleX,
         scaleY: cat.scaleY,
-        displayFatness: Math.min(0.85, 0.08 + cat.displayFatness * 0.72),
+        displayFatness: Math.min(1.15, 0.08 + cat.displayFatness * 0.78),
         chompTimer: 0,
         hurtTimer: 0,
         invulnTimer: 0,
@@ -2216,7 +2264,22 @@ class Level2Controller {
     );
     ctx.restore();
 
-    if (cat.hidden) {
+    // Floating Zzz sleep bubbles when Mabel falls asleep from exhaustion or food coma!
+    if (isSleeping) {
+      const zColors = this.sleepReason === 'fat' ? '#ffb3c6' : '#a5d8ff';
+      ctx.save();
+      ctx.font = "700 16px 'Fredoka', sans-serif";
+      ctx.textAlign = 'center';
+      for (let k = 0; k < 3; k++) {
+        const phase = (this.sleepAnimT * 0.9 + k * 0.33) % 1;
+        const zx = cat.x + cat.facing * 14 + Math.sin(phase * 5 + k) * 9 + k * 6;
+        const zy = cat.y - 26 - phase * 48;
+        ctx.fillStyle = zColors;
+        ctx.globalAlpha = Math.sin(phase * Math.PI);
+        ctx.fillText(k % 2 === 0 ? 'Z' : 'z', zx, zy);
+      }
+      ctx.restore();
+    } else if (cat.hidden) {
       ctx.fillStyle = 'rgba(110, 247, 183, 0.92)';
       ctx.font = "700 13px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
