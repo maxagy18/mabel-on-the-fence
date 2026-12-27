@@ -43,82 +43,25 @@ class Level2Controller {
       scaleY: 1
     };
 
-    // Dense, multi-layered 14-Tree Cat Tree Mansion with high, mid, and low routes & extra bridges!
-    this.platforms = [
-      // Section 1: Entry Porch Trees (0 - 1150)
-      { id: 0, x: 50, y: 500, w: 230, h: 18, color: '#d8b892', postX: 225, tree: 1 },
-      { id: 1, x: 190, y: 380, w: 185, h: 18, color: '#e5c9a8', postX: 225, tree: 1 },
-      { id: 2, x: 425, y: 455, w: 245, h: 18, color: '#c8a686', postX: 545, tree: 2 },
-      { id: 3, x: 465, y: 325, w: 185, h: 18, color: '#dfb99a', postX: 545, tree: 2 },
-      { id: 4, x: 720, y: 395, w: 160, h: 14, color: '#b58458', bridge: true },
-      { id: 5, x: 920, y: 480, w: 260, h: 18, color: '#d6b28f', postX: 1050, tree: 3 },
-      { id: 6, x: 960, y: 350, w: 215, h: 18, color: '#e5c6a8', postX: 1050, tree: 3 },
-
-      // Section 2: Living Room Towers (1200 - 2350)
-      { id: 7, x: 1235, y: 455, w: 265, h: 18, color: '#cfa984', postX: 1365, tree: 4 },
-      { id: 8, x: 1270, y: 315, w: 205, h: 18, color: '#e0be9c', postX: 1365, tree: 4 },
-      { id: 9, x: 1550, y: 390, w: 165, h: 14, color: '#b58458', bridge: true },
-      { id: 10, x: 1765, y: 470, w: 255, h: 18, color: '#d9b794', postX: 1890, tree: 5 },
-      { id: 11, x: 1805, y: 330, w: 210, h: 18, color: '#e6c9aa', postX: 1890, tree: 5 },
-      { id: 12, x: 2080, y: 415, w: 235, h: 18, color: '#d1ac88', postX: 2195, tree: 6 },
-      { id: 13, x: 2125, y: 280, w: 190, h: 18, color: '#ecd1b4', postX: 2195, tree: 6 },
-
-      // Section 3: Sunroom Rope Bridges & High Perches (2370 - 3650)
-      { id: 14, x: 2375, y: 365, w: 165, h: 14, color: '#b58458', bridge: true },
-      { id: 15, x: 2590, y: 460, w: 270, h: 18, color: '#d8b490', postX: 2725, tree: 7 },
-      { id: 16, x: 2625, y: 320, w: 215, h: 18, color: '#e8cbb0', postX: 2725, tree: 7 },
-      { id: 17, x: 2915, y: 410, w: 250, h: 18, color: '#cca581', postX: 3040, tree: 8 },
-      { id: 18, x: 2960, y: 270, w: 195, h: 18, color: '#e4c4a4', postX: 3040, tree: 8 },
-      { id: 19, x: 3220, y: 360, w: 160, h: 14, color: '#b58458', bridge: true },
-      { id: 20, x: 3430, y: 460, w: 265, h: 18, color: '#d9b794', postX: 3560, tree: 9 },
-      { id: 21, x: 3470, y: 320, w: 210, h: 18, color: '#ebd0b3', postX: 3560, tree: 9 },
-
-      // Section 4: Grand Cat-Tree Hall & Penthouse Exit (3750 - 5400)
-      { id: 22, x: 3755, y: 405, w: 255, h: 18, color: '#cfa883', postX: 3880, tree: 10 },
-      { id: 23, x: 3795, y: 265, w: 200, h: 18, color: '#e5c7a9', postX: 3880, tree: 10 },
-      { id: 24, x: 4065, y: 360, w: 165, h: 14, color: '#b58458', bridge: true },
-      { id: 25, x: 4280, y: 465, w: 265, h: 18, color: '#d8b693', postX: 4410, tree: 11 },
-      { id: 26, x: 4320, y: 325, w: 210, h: 18, color: '#e8ccb0', postX: 4410, tree: 11 },
-      { id: 27, x: 4605, y: 410, w: 245, h: 18, color: '#d0aa85', postX: 4725, tree: 12 },
-      { id: 28, x: 4650, y: 280, w: 195, h: 18, color: '#ecd2b6', postX: 4725, tree: 12 },
-      { id: 29, x: 4915, y: 360, w: 165, h: 14, color: '#b58458', bridge: true },
-      { id: 30, x: 5120, y: 275, w: 260, h: 18, color: '#f2d9be', postX: 5250, tree: 13 },
-
-      // --- Extra Dense Upper-Canopy Perches, Stepping Shelves & Sky Bridges! ---
-      { id: 31, x: 110, y: 255, w: 155, h: 16, color: '#f0d7bd', postX: 225, tree: 1 },
-      { id: 32, x: 325, y: 210, w: 150, h: 14, color: '#b58458', bridge: true },
-      { id: 33, x: 690, y: 235, w: 175, h: 16, color: '#e9cfb2', wallShelf: true },
-      { id: 34, x: 985, y: 215, w: 175, h: 16, color: '#f2dac1', postX: 1050, tree: 3 },
-      { id: 35, x: 1240, y: 585, w: 195, h: 16, color: '#c49d77', postX: 1365, tree: 4 },
-      { id: 36, x: 1515, y: 225, w: 180, h: 14, color: '#b58458', bridge: true },
-      { id: 37, x: 1825, y: 195, w: 175, h: 16, color: '#f0d8be', postX: 1890, tree: 5 },
-      { id: 38, x: 2045, y: 545, w: 205, h: 16, color: '#c7a17c', postX: 2195, tree: 6 },
-      { id: 39, x: 2365, y: 210, w: 170, h: 14, color: '#b58458', bridge: true },
-      { id: 40, x: 2655, y: 185, w: 175, h: 16, color: '#f2dac1', postX: 2725, tree: 7 },
-      { id: 41, x: 2890, y: 550, w: 210, h: 16, color: '#c49d77', postX: 3040, tree: 8 },
-      { id: 42, x: 3205, y: 210, w: 175, h: 14, color: '#b58458', bridge: true },
-      { id: 43, x: 3495, y: 185, w: 175, h: 16, color: '#f0d8be', postX: 3560, tree: 9 },
-      { id: 44, x: 3735, y: 545, w: 215, h: 16, color: '#c7a17c', postX: 3880, tree: 10 },
-      { id: 45, x: 4050, y: 210, w: 175, h: 14, color: '#b58458', bridge: true },
-      { id: 46, x: 4345, y: 190, w: 175, h: 16, color: '#f2dac1', postX: 4410, tree: 11 },
-      { id: 47, x: 4585, y: 545, w: 210, h: 16, color: '#c49d77', postX: 4725, tree: 12 },
-      { id: 48, x: 4895, y: 205, w: 170, h: 14, color: '#b58458', bridge: true }
-    ];
-
-    // Ordered chain of real cat-tree platforms that the raccoon patrols when searching!
-    this.racPlatformRoute = [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29];
+    // Build 20 sleek, non-overlapping Cat Trees + Rope Bridges + Wall Shelves across the 5440px house!
+    this.platforms = [];
+    this.racPlatformRoute = [];
+    this._buildCatTreePlatforms();
 
     // Exit window at the top of the final cat tree!
-    this.exitZone = { x: 5265, y: 185, w: 74, h: 90 };
+    const lastTop = this.platforms[this.platforms.length - 1];
+    this.exitZone = { x: lastTop.x + Math.round(lastTop.w * 0.5) - 34, y: lastTop.y - 88, w: 68, h: 86 };
 
+    const initRacPlatId = this.racPlatformRoute[Math.min(6, this.racPlatformRoute.length - 1)];
+    const initRacPlat = this.platforms[initRacPlatId];
     this.raccoon = {
       active: false,
-      routeIdx: 4, // Starts on Tree 4 (different entry spot from Mabel!)
-      platId: 7,
-      nextPlatId: 7,
+      routeIdx: Math.min(6, this.racPlatformRoute.length - 1),
+      platId: initRacPlatId,
+      nextPlatId: initRacPlatId,
       routeDir: 1,
-      x: 1365,
-      y: 425,
+      x: initRacPlat.x + initRacPlat.w * 0.5,
+      y: initRacPlat.y,
       vx: 0,
       vy: 0,
       facing: -1,
@@ -137,6 +80,120 @@ class Level2Controller {
     };
 
     this._bindInputs();
+  }
+
+  _buildCatTreePlatforms() {
+    let nextId = 0;
+    const addPlat = (p) => {
+      const plat = { id: nextId++, ...p };
+      this.platforms.push(plat);
+      return plat;
+    };
+
+    const palettes = [
+      ['#d8b892', '#e7cca9', '#f2dcc2', '#c49d78'],
+      ['#cca682', '#e0be9c', '#edd3b7', '#bd9672'],
+      ['#d6b28f', '#e5c6a8', '#f2dac1', '#c6a07b'],
+      ['#cfa984', '#e3c3a2', '#f0d7bd', '#bf9874']
+    ];
+
+    const numTrees = 20;
+    const startX = 145;
+    const stepX = 268; // 20 sleek trees spanning x=145..5237 with zero overlapping stems!
+    const midYs = [495, 450, 480, 440, 470, 425, 465, 435, 475, 430, 465, 420, 460, 435, 475, 430, 465, 425, 450, 410];
+
+    for (let i = 0; i < numTrees; i++) {
+      const cx = startX + i * stepX;
+      const pal = palettes[i % palettes.length];
+      const midY = midYs[i];
+      const isLast = i === numTrees - 1;
+
+      // 1) Main mid-tier perch (forms the core raccoon patrol highway)
+      const midW = isLast ? 185 : (152 + ((i * 19) % 28));
+      const midPlat = addPlat({
+        x: Math.round(cx - midW * 0.5),
+        y: midY,
+        w: midW,
+        h: 14,
+        color: pal[0],
+        postX: cx,
+        tree: i + 1
+      });
+      this.racPlatformRoute.push(midPlat.id);
+
+      // 2) Upper perch on every tree (106px above mid — super comfortable jump!)
+      const highW = isLast ? 175 : (136 + ((i * 13) % 24));
+      const highY = midY - 106;
+      const highOff = (i % 2 === 0 ? 12 : -12);
+      addPlat({
+        x: Math.round(cx - highW * 0.5 + (isLast ? 0 : highOff)),
+        y: highY,
+        w: highW,
+        h: 14,
+        color: pal[1],
+        postX: cx,
+        tree: i + 1
+      });
+
+      // 3) Top canopy perch on most trees (104px above high -> y ~ 200-275)
+      if (isLast || i % 2 === 0 || i % 3 === 1) {
+        const topW = isLast ? 190 : (126 + ((i * 11) % 20));
+        const topY = Math.max(198, highY - 104);
+        addPlat({
+          x: Math.round(cx - topW * 0.5 + (isLast ? 0 : -highOff * 0.6)),
+          y: topY,
+          w: topW,
+          h: 13,
+          color: pal[2],
+          postX: cx,
+          tree: i + 1
+        });
+      }
+
+      // 4) Low under-route perch on alternating trees (above the floor at y ~ 560-595)
+      if (!isLast && i > 0 && i % 2 === 1 && midY <= 485) {
+        const lowW = 140 + ((i * 17) % 22);
+        const lowY = Math.min(595, midY + 104);
+        addPlat({
+          x: Math.round(cx - lowW * 0.5 - highOff * 0.5),
+          y: lowY,
+          w: lowW,
+          h: 13,
+          color: pal[3],
+          postX: cx,
+          tree: i + 1
+        });
+      }
+
+      // 5) Sleek Rope Bridges & Wall-Mounted Shelves between adjacent trees (zero floor stems!)
+      if (!isLast) {
+        const gapMidX = cx + Math.round(stepX * 0.5);
+        const nextMidY = midYs[i + 1];
+        if (i % 2 === 0) {
+          const bW = 112;
+          const bPlat = addPlat({
+            x: gapMidX - Math.round(bW * 0.5),
+            y: Math.round((midY + nextMidY) * 0.5) - 24,
+            w: bW,
+            h: 11,
+            color: '#b58458',
+            bridge: true
+          });
+          this.racPlatformRoute.push(bPlat.id);
+        }
+        if (i % 3 === 1) {
+          const sW = 118;
+          addPlat({
+            x: gapMidX - Math.round(sW * 0.5),
+            y: Math.max(210, Math.round((midY + nextMidY) * 0.5) - 188),
+            w: sW,
+            h: 13,
+            color: '#ebd0b3',
+            wallShelf: true
+          });
+        }
+      }
+    }
   }
 
   _bindInputs() {
@@ -203,9 +260,10 @@ class Level2Controller {
     this.jumpQueued = false;
     this.popups = [];
 
+    const firstPlat = this.platforms[0];
     this.cat = {
-      x: 150,
-      y: 500,
+      x: firstPlat.x + firstPlat.w * 0.5,
+      y: firstPlat.y,
       vx: 0,
       vy: 0,
       facing: 1,
@@ -218,10 +276,11 @@ class Level2Controller {
       scaleY: 1
     };
 
-    const startPlat = this.platforms[this.racPlatformRoute[4]];
+    const startRouteIdx = Math.min(6, this.racPlatformRoute.length - 1);
+    const startPlat = this.platforms[this.racPlatformRoute[startRouteIdx]];
     this.raccoon = {
       active: !playIntro,
-      routeIdx: 4,
+      routeIdx: startRouteIdx,
       platId: startPlat.id,
       nextPlatId: startPlat.id,
       routeDir: -1,
@@ -1118,19 +1177,19 @@ class Level2Controller {
     }
     for (const [postX, topY] of trunkTopByX.entries()) {
       ctx.fillStyle = '#c29b6c';
-      ctx.fillRect(postX - 13, topY, 26, this.floorY - topY);
+      ctx.fillRect(postX - 9, topY, 18, this.floorY - topY);
       ctx.strokeStyle = 'rgba(110, 76, 40, 0.42)';
-      ctx.lineWidth = 2;
-      for (let ry = topY + 8; ry < this.floorY; ry += 10) {
+      ctx.lineWidth = 1.8;
+      for (let ry = topY + 7; ry < this.floorY; ry += 9) {
         ctx.beginPath();
-        ctx.moveTo(postX - 13, ry);
-        ctx.lineTo(postX + 13, ry);
+        ctx.moveTo(postX - 9, ry);
+        ctx.lineTo(postX + 9, ry);
         ctx.stroke();
       }
       // Cozy wooden floor base plinth under each cat tree trunk
       ctx.fillStyle = '#8b5e3c';
       ctx.beginPath();
-      ctx.roundRect(postX - 28, this.floorY - 8, 56, 10, 4);
+      ctx.roundRect(postX - 21, this.floorY - 7, 42, 9, 4);
       ctx.fill();
     }
 
@@ -1162,55 +1221,55 @@ class Level2Controller {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
       ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 4);
 
-      if (p.tree && p.w >= 180) {
-        const swing = Math.sin(this.time * 2.5 + p.x * 0.01) * 5;
+      if (p.tree && p.w >= 145) {
+        const swing = Math.sin(this.time * 2.5 + p.x * 0.01) * 4;
         ctx.strokeStyle = 'rgba(255, 240, 220, 0.55)';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.moveTo(p.x + 26, p.y + p.h);
-        ctx.lineTo(p.x + 26 + swing, p.y + p.h + 26);
+        ctx.moveTo(p.x + 20, p.y + p.h);
+        ctx.lineTo(p.x + 20 + swing, p.y + p.h + 21);
         ctx.stroke();
         ctx.fillStyle = '#ff8fab';
         ctx.beginPath();
-        ctx.arc(p.x + 26 + swing, p.y + p.h + 29, 6.5, 0, Math.PI * 2);
+        ctx.arc(p.x + 20 + swing, p.y + p.h + 24, 5.2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // Draw Raccoon walking/jumping on the cat trees + vision cone (scaled to 0.64x!)
+    // Draw Raccoon walking/jumping on the cat trees + vision cone (scaled to 0.52x!)
     if (this.raccoon.active) {
       const r = this.raccoon;
       ctx.save();
-      const coneLen = 175;
-      const coneGrad = ctx.createLinearGradient(r.x, r.y - 22, r.x + r.facing * coneLen, r.y - 22);
+      const coneLen = 158;
+      const coneGrad = ctx.createLinearGradient(r.x, r.y - 18, r.x + r.facing * coneLen, r.y - 18);
       coneGrad.addColorStop(0, r.alert ? 'rgba(255, 70, 90, 0.45)' : 'rgba(255, 232, 128, 0.34)');
       coneGrad.addColorStop(1, 'rgba(255, 232, 128, 0)');
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
-      ctx.moveTo(r.x + r.facing * 14, r.y - 24);
-      ctx.lineTo(r.x + r.facing * coneLen, r.y - 56);
-      ctx.lineTo(r.x + r.facing * coneLen, r.y + 6);
+      ctx.moveTo(r.x + r.facing * 12, r.y - 20);
+      ctx.lineTo(r.x + r.facing * coneLen, r.y - 48);
+      ctx.lineTo(r.x + r.facing * coneLen, r.y + 5);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
       ctx.save();
       ctx.translate(r.x, r.y);
-      ctx.scale(r.facing * 0.64, 0.64);
+      ctx.scale(r.facing * 0.52, 0.52);
       this.renderer.drawDog(ctx, { x: 0, y: 0, groundY: 0, runPhase: r.runPhase, stunTimer: 0 }, { fenceY: 0 }, this.time);
       ctx.restore();
 
       ctx.fillStyle = r.alert ? '#ff4757' : '#ffe066';
-      ctx.font = "700 20px 'Fredoka', sans-serif";
+      ctx.font = "700 18px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 44);
+      ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 38);
     }
 
-    // Draw Mabel (or equipped cat!) clearly smaller (0.64x) inside the Cat Tree House!
+    // Draw Mabel (or equipped cat!) comfortably scaled (0.52x) to match the sleeker cat trees!
     const cat = this.cat;
     ctx.save();
     ctx.translate(cat.x, cat.y);
-    ctx.scale(cat.facing * 0.64 * (cat.crawling ? 1.12 : 1), 0.64 * (cat.crawling ? 0.62 : 1));
+    ctx.scale(cat.facing * 0.52 * (cat.crawling ? 1.12 : 1), 0.52 * (cat.crawling ? 0.62 : 1));
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     this.renderer._drawCatBody(
       ctx,
