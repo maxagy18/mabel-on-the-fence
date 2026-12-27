@@ -895,16 +895,20 @@ class Level2Controller {
     this.renderer.drawNeighborhood(ctx, w, fy, 0, this.time, pal);
     this.renderer.drawGardenBackyard(ctx, w, fy, 0, this.time, pal);
 
-    // Varying fence heights just like Level 1 — with a wide flat center section so the couch sits 100% flat!
+    // Varying fence heights just like Level 1 — spanning 100% edge-to-edge on any screen width, with a wide flat center under the couch!
     const plankW = 54;
     const midStart = Math.floor((cx - 216) / plankW) * plankW;
     const midW = 8 * plankW; // 432px wide flat section under couch & raccoon
-    const leftStart = midStart - 12 * plankW;
+    const leftPlanks = Math.max(16, Math.ceil((midStart + 600) / plankW));
+    const leftW = leftPlanks * plankW;
+    const leftStart = midStart - leftW;
     const rightStart = midStart + midW;
+    const rightPlanks = Math.max(16, Math.ceil((w - rightStart + 600) / plankW));
+    const rightW = rightPlanks * plankW;
     const segs = [
-      { x: leftStart, w: 12 * plankW, y: fy - 36, seed: 1 },
+      { x: leftStart, w: leftW, y: fy - 36, seed: 1 },
       { x: midStart, w: midW, y: fy, seed: 2 },
-      { x: rightStart, w: 14 * plankW, y: fy + 34, seed: 3 }
+      { x: rightStart, w: rightW, y: fy + 34, seed: 3 }
     ];
     this.renderer.drawFence(ctx, w, h, segs, fy, 0);
 
