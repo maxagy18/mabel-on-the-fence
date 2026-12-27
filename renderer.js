@@ -324,6 +324,14 @@ class GameRenderer {
     const pal = this.getPalette(phaseFloat);
 
     ctx.save();
+    // Apply cinematic camera zoom (close-up on couch -> slow zoom out -> slight zoom in when centered!)
+    const cam = state.camera;
+    if (cam && Math.abs(cam.zoom - 1) > 0.002) {
+      ctx.translate(cam.screenX, cam.screenY);
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.worldX, -cam.worldY);
+    }
+
     // Apply subtle screen shake
     if (state.shake > 0.2) {
       const sx = (Math.random() - 0.5) * state.shake * 2;
@@ -429,12 +437,12 @@ class GameRenderer {
   }
 
   drawSky(ctx, w, h, fenceY, time, pal) {
-    const grad = ctx.createLinearGradient(0, 0, 0, fenceY + 60);
+    const grad = ctx.createLinearGradient(0, -120, 0, fenceY + 140);
     grad.addColorStop(0, pal.top);
     grad.addColorStop(0.55, pal.mid);
     grad.addColorStop(1, pal.bot);
     ctx.fillStyle = grad;
-    ctx.fillRect(-20, -20, w + 40, h + 40);
+    ctx.fillRect(-260, -240, w + 520, h + 480);
 
     // Stars
     if (pal.starAlpha > 0.02) {
@@ -1319,11 +1327,12 @@ class GameRenderer {
   }
 
   drawDog(ctx, dog, state, time) {
+    // Chasing Mischievous Raccoon!
     const x = dog.x;
     const y = dog.y;
     const stunned = dog.stunTimer > 0;
     const run = dog.runPhase;
-    const bounce = Math.sin(run * 2) * (stunned ? 1.5 : 4.5);
+    const bounce = Math.sin(run * 2) * (stunned ? 1.5 : 4.2);
 
     ctx.save();
     const groundY = dog.groundY != null ? dog.groundY : state.fenceY;
@@ -1331,127 +1340,144 @@ class GameRenderer {
     const sScale = Math.max(0.3, 1 - hAbove / 220);
     ctx.fillStyle = `rgba(18, 10, 8, ${0.34 * sScale})`;
     ctx.beginPath();
-    ctx.ellipse(x, groundY + 2, 34 * sScale, 6 * sScale, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, groundY + 2, 33 * sScale, 6 * sScale, 0, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.translate(x, y + bounce);
     ctx.rotate(stunned ? -0.12 : Math.sin(run) * 0.06);
 
     if (stunned) {
-      ctx.fillStyle = 'rgba(139, 232, 102, 0.34)';
+      ctx.fillStyle = 'rgba(139, 232, 102, 0.36)';
       ctx.beginPath();
-      ctx.arc(24, -44 + Math.sin(time * 9) * 4, 24, 0, Math.PI * 2);
-      ctx.arc(38, -32 + Math.cos(time * 8) * 4, 16, 0, Math.PI * 2);
+      ctx.arc(24, -40 + Math.sin(time * 9) * 4, 24, 0, Math.PI * 2);
+      ctx.arc(38, -28 + Math.cos(time * 8) * 4, 16, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const tailWag = Math.sin(time * 18) * 8;
-    ctx.strokeStyle = '#b86d2a';
-    ctx.lineWidth = 9;
+    // Fluffy ringed raccoon tail streaming behind!
+    const tailWag = Math.sin(time * 16) * 7;
+    ctx.strokeStyle = '#737a85';
+    ctx.lineWidth = 13;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(-28, -28);
-    ctx.quadraticCurveTo(-48, -36 + tailWag, -44, -52 + tailWag);
+    ctx.moveTo(-26, -24);
+    ctx.quadraticCurveTo(-50, -30 + tailWag, -56, -42 + tailWag);
     ctx.stroke();
-
-    const legA = Math.sin(run) * 16;
-    const legB = Math.sin(run + Math.PI) * 16;
-    ctx.strokeStyle = '#9e5920';
-    ctx.lineWidth = 9;
+    ctx.strokeStyle = '#1e2229';
+    ctx.lineWidth = 13;
+    ctx.setLineDash([6, 7]);
     ctx.beginPath();
-    ctx.moveTo(-18, -18); ctx.lineTo(-22 + legB, -2);
-    ctx.moveTo(16, -18); ctx.lineTo(20 + legA, -2);
+    ctx.moveTo(-30, -25);
+    ctx.quadraticCurveTo(-50, -30 + tailWag, -55, -41 + tailWag);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Back legs (dark charcoal raccoon feet)
+    const legA = Math.sin(run) * 15;
+    const legB = Math.sin(run + Math.PI) * 15;
+    ctx.strokeStyle = '#383e47';
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(-16, -15); ctx.lineTo(-20 + legB, -2);
+    ctx.moveTo(14, -15); ctx.lineTo(18 + legA, -2);
     ctx.stroke();
 
-    const bodyGrad = ctx.createRadialGradient(4, -34, 6, 0, -26, 38);
-    bodyGrad.addColorStop(0, '#eaa257');
-    bodyGrad.addColorStop(0.6, '#d4853b');
-    bodyGrad.addColorStop(1, '#a35c1e');
+    // Plump fuzzy charcoal-grey raccoon body
+    const bodyGrad = ctx.createRadialGradient(4, -30, 6, 0, -24, 36);
+    bodyGrad.addColorStop(0, '#969ea8');
+    bodyGrad.addColorStop(0.55, '#686f7a');
+    bodyGrad.addColorStop(1, '#3f454f');
     ctx.fillStyle = bodyGrad;
     ctx.beginPath();
-    ctx.ellipse(0, -28, 34, 19, -0.04, 0, Math.PI * 2);
+    ctx.ellipse(0, -25, 32, 19, -0.05, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = '#fae1bd';
+    // Silvery-white belly trim
+    ctx.fillStyle = '#c8cfd8';
     ctx.beginPath();
-    ctx.ellipse(10, -20, 20, 11, -0.08, 0, Math.PI * 2);
+    ctx.ellipse(8, -17, 19, 9.5, -0.06, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.strokeStyle = '#d4853b';
-    ctx.lineWidth = 9;
+    // Front legs & little bandit paws
+    ctx.strokeStyle = '#282d36';
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(-14, -16); ctx.lineTo(-14 + legA, -1);
-    ctx.moveTo(20, -16); ctx.lineTo(24 + legB, -1);
+    ctx.moveTo(-12, -14); ctx.lineTo(-12 + legA, -1);
+    ctx.moveTo(18, -14); ctx.lineTo(22 + legB, -1);
     ctx.stroke();
 
-    ctx.strokeStyle = '#e63946';
-    ctx.lineWidth = 6.5;
-    ctx.beginPath();
-    ctx.moveTo(16, -42);
-    ctx.lineTo(28, -26);
-    ctx.stroke();
-    ctx.fillStyle = '#ffd166';
-    ctx.beginPath();
-    ctx.arc(28, -24, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
+    // Raccoon head leaning forward in hot pursuit!
     ctx.save();
-    ctx.translate(30, -44);
+    ctx.translate(28, -38);
 
-    const earFlap = Math.sin(run * 2) * 0.16;
-    ctx.save();
-    ctx.rotate(-0.35 + earFlap);
-    ctx.fillStyle = '#8a4818';
+    // Pointed white-rimmed ears
+    ctx.fillStyle = '#555c66';
     ctx.beginPath();
-    ctx.ellipse(-12, 4, 8.5, 16, 0.25, 0, Math.PI * 2);
+    ctx.moveTo(-12, -8); ctx.lineTo(-9, -24); ctx.lineTo(1, -12);
+    ctx.closePath();
     ctx.fill();
-    ctx.restore();
-
-    ctx.fillStyle = '#dc8d42';
     ctx.beginPath();
-    ctx.ellipse(0, 0, 19, 16, 0, 0, Math.PI * 2);
+    ctx.moveTo(4, -12); ctx.lineTo(12, -24); ctx.lineTo(16, -8);
+    ctx.closePath();
     ctx.fill();
-
-    ctx.fillStyle = '#f2c894';
+    ctx.fillStyle = '#e4e9ef';
     ctx.beginPath();
-    ctx.ellipse(16, 3, 12.5, 8.5, 0, 0, Math.PI * 2);
+    ctx.moveTo(-10, -10); ctx.lineTo(-8, -19); ctx.lineTo(-2, -12);
+    ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#1b1716';
+    // Fuzzy round head
+    ctx.fillStyle = '#7a818c';
     ctx.beginPath();
-    ctx.ellipse(26, -0.5, 5.2, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 18, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // White cheek & pointed snout fur
+    ctx.fillStyle = '#eef2f6';
+    ctx.beginPath();
+    ctx.ellipse(12, 3, 12.5, 8.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Iconic black bandit mask!
+    ctx.fillStyle = '#1a1d24';
+    ctx.beginPath();
+    ctx.ellipse(5, -3, 12.5, 6.8, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Glossy black nose
+    ctx.fillStyle = '#111418';
+    ctx.beginPath();
+    ctx.arc(24, 1, 3.8, 0, Math.PI * 2);
     ctx.fill();
 
     if (stunned) {
-      ctx.strokeStyle = '#1b1716';
-      ctx.lineWidth = 2.4;
+      // Dizzy X_X fart-stunned eyes & coughing mouth!
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(2, -8); ctx.lineTo(9, -2);
-      ctx.moveTo(9, -8); ctx.lineTo(2, -2);
+      ctx.moveTo(4, -6); ctx.lineTo(10, 0);
+      ctx.moveTo(10, -6); ctx.lineTo(4, 0);
       ctx.stroke();
       ctx.fillStyle = '#8b2635';
       ctx.beginPath();
-      ctx.ellipse(16, 9, 6, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(15, 8, 5.5, 4, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.fillStyle = '#1b1716';
+      // Determined glowing raccoon eye inside mask
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(6, -5, 3.3, 0, Math.PI * 2);
+      ctx.arc(8, -3.5, 3.3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = '#111418';
       ctx.beginPath();
-      ctx.arc(5, -6, 1.2, 0, Math.PI * 2);
+      ctx.arc(9.2, -3.5, 1.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#5c2e0e';
-      ctx.lineWidth = 2.4;
+      // Cheeky chittering grin
+      ctx.strokeStyle = '#2c3038';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(1, -10);
-      ctx.lineTo(11, -8);
+      ctx.arc(14, 6, 5.5, 0.1, Math.PI * 0.78);
       ctx.stroke();
-      ctx.fillStyle = '#ff6b8b';
-      ctx.beginPath();
-      ctx.ellipse(17, 11 + Math.sin(time * 16) * 1.5, 4.5, 6.2, 0.2, 0, Math.PI * 2);
-      ctx.fill();
     }
 
     ctx.restore();
@@ -1594,23 +1620,31 @@ class GameRenderer {
         tilt = -2.39;
       }
 
-      // Draw the dog standing on hind legs behind the couch with short bent arms holding the bucket!
+      // Draw the mischievous RACCOON standing on hind legs behind the couch holding the bucket!
       ctx.save();
       ctx.translate(dogX, dogY);
 
-      // Wagging tail
-      const wag = Math.sin(time * 18) * 8;
-      ctx.strokeStyle = '#b86d2a';
-      ctx.lineWidth = 7.5;
+      // Fluffy ringed raccoon tail!
+      const wag = Math.sin(time * 16) * 8;
+      ctx.strokeStyle = '#6c737d';
+      ctx.lineWidth = 11;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-18, 28);
-      ctx.quadraticCurveTo(-34, 22 + wag, -30, 8 + wag);
+      ctx.quadraticCurveTo(-38, 22 + wag, -34, 4 + wag);
       ctx.stroke();
+      ctx.strokeStyle = '#1f2329';
+      ctx.lineWidth = 11;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      ctx.moveTo(-21, 27);
+      ctx.quadraticCurveTo(-38, 21 + wag, -34, 5 + wag);
+      ctx.stroke();
+      ctx.setLineDash([]);
 
-      // Hind legs & paws standing upright
-      ctx.strokeStyle = '#b56a28';
-      ctx.lineWidth = 9.5;
+      // Hind legs & dark raccoon paws standing upright
+      ctx.strokeStyle = '#585f69';
+      ctx.lineWidth = 9;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(-10, 28);
@@ -1618,94 +1652,102 @@ class GameRenderer {
       ctx.moveTo(8, 28);
       ctx.lineTo(12, 58);
       ctx.stroke();
-      ctx.fillStyle = '#e8a25a';
+      ctx.fillStyle = '#242830';
       ctx.beginPath();
-      ctx.ellipse(-12, 60, 8.5, 5, 0, 0, Math.PI * 2);
-      ctx.ellipse(14, 60, 8.5, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(-12, 60, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, 60, 8, 4.5, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Upper torso peeking behind sofa
-      ctx.fillStyle = '#d98e45';
+      // Fluffy grey raccoon torso
+      ctx.fillStyle = '#6c737d';
       ctx.beginPath();
-      ctx.ellipse(0, 12, 21, 24, 0.12, 0, Math.PI * 2);
+      ctx.ellipse(0, 12, 22, 24, 0.12, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fae1bd';
+      ctx.fillStyle = '#b9c0ca';
       ctx.beginPath();
       ctx.ellipse(6, 15, 11, 16, 0.12, 0, Math.PI * 2);
       ctx.fill();
 
-      // Red collar + gold tag
-      ctx.strokeStyle = '#e63946';
-      ctx.lineWidth = 5.5;
-      ctx.beginPath();
-      ctx.moveTo(-10, -4);
-      ctx.lineTo(13, -1);
-      ctx.stroke();
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath();
-      ctx.arc(8, 2, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Dog head with cheeky grin
+      // Raccoon head with iconic black bandit mask!
       ctx.save();
       ctx.translate(4, -20);
-      ctx.fillStyle = '#d98e45';
+      // Pointy white-rimmed ears
+      ctx.fillStyle = '#5b616b';
+      ctx.beginPath();
+      ctx.moveTo(-14, -8); ctx.lineTo(-11, -24); ctx.lineTo(-1, -12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(4, -12); ctx.lineTo(12, -25); ctx.lineTo(17, -9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#e6ebf0';
+      ctx.beginPath();
+      ctx.moveTo(-12, -10); ctx.lineTo(-10, -20); ctx.lineTo(-4, -12);
+      ctx.closePath();
+      ctx.fill();
+
+      // Round fuzzy head
+      ctx.fillStyle = '#7b828c';
       ctx.beginPath();
       ctx.ellipse(0, 0, 18, 15, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#f2c894';
+
+      // White cheek & eyebrow trim
+      ctx.fillStyle = '#eef2f6';
       ctx.beginPath();
-      ctx.ellipse(15, 3, 11.5, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(12, 3, 12, 8.5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#8f4d1e';
+
+      // Iconic black bandit eye mask!
+      ctx.fillStyle = '#1b1e24';
       ctx.beginPath();
-      ctx.ellipse(-11, 5, 7.5, 14, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(5, -3, 12, 6.5, -0.08, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#1f1b1a';
+
+      // Glossy black button nose at tip of pointed snout
+      ctx.fillStyle = '#14171c';
       ctx.beginPath();
-      ctx.ellipse(24, 0, 4.8, 3.8, 0, 0, Math.PI * 2);
+      ctx.arc(23, 1, 3.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#1f1b1a';
+
+      // Mischievous bright eyes peeking out of the bandit mask
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(6, -5, 3, 0, Math.PI * 2);
+      ctx.arc(8, -3.5, 3.2, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = '#14171c';
       ctx.beginPath();
-      ctx.arc(5, -6, 1.1, 0, Math.PI * 2);
+      ctx.arc(9, -3.5, 1.8, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#3b2416';
+
+      // Cheeky snickering grin
+      ctx.strokeStyle = '#2b2f38';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(13, 5, 6.5, 0.1, Math.PI * 0.75);
+      ctx.arc(13, 5, 5.5, 0.1, Math.PI * 0.78);
       ctx.stroke();
-      ctx.fillStyle = '#ff6b8b';
-      ctx.beginPath();
-      ctx.ellipse(15, 11, 3.8, 5, 0.15, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
 
-      // Short proportional bent arms gripping the sides of the bucket!
+      // Short proportional bent arms with dark raccoon paws gripping the bucket!
       const relBx = bx - dogX;
       const relBy = by - dogY;
-      ctx.strokeStyle = '#c97c35';
-      ctx.lineWidth = 8;
+      ctx.strokeStyle = '#5b616b';
+      ctx.lineWidth = 7.5;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      // Back arm
       ctx.beginPath();
       ctx.moveTo(10, 0);
       ctx.quadraticCurveTo(relBx + 8, relBy + 18, relBx + 14, relBy + 4);
       ctx.stroke();
-      // Front arm
       ctx.beginPath();
       ctx.moveTo(2, 2);
       ctx.quadraticCurveTo(relBx - 12, relBy + 18, relBx - 14, relBy + 6);
       ctx.stroke();
-      // Cute paw mitts holding bucket rim
-      ctx.fillStyle = '#e8a25a';
+      ctx.fillStyle = '#22262e';
       ctx.beginPath();
-      ctx.arc(relBx - 14, relBy + 6, 5.5, 0, Math.PI * 2);
-      ctx.arc(relBx + 14, relBy + 4, 5.5, 0, Math.PI * 2);
+      ctx.arc(relBx - 14, relBy + 6, 5.2, 0, Math.PI * 2);
+      ctx.arc(relBx + 14, relBy + 4, 5.2, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.restore();
