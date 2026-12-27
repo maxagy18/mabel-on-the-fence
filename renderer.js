@@ -389,17 +389,24 @@ class GameRenderer {
       }
     }
 
-    // Draw cozy couch & water bucket on title screen, shop (from title), and wake-up intro
+    // Draw cozy couch & water bucket on title screen, shop (from title), wake-up intro, and 100k outro!
     const isSleepingOnTitle = state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch);
-    if (isSleepingOnTitle || (state.intro && state.intro.couchAlpha > 0.01)) {
+    const isOutro = state.mode === 'outro' && state.outro;
+    if (isSleepingOnTitle || isOutro || (state.intro && state.intro.couchAlpha > 0.01)) {
       this.drawIntroCouchAndBucket(ctx, state, time);
     }
 
-    // Draw the equipped cat (curled up sleeping on the couch on title screen & before splash!)
-    if (isSleepingOnTitle || (state.mode === 'intro' && state.intro && state.intro.t < 1.35)) {
+    // Draw the equipped cat (curled up sleeping on the couch on title screen, before splash, or after landing on couch in 100k outro!)
+    const isSleepingInOutro = isOutro && state.outro.t >= 0.95;
+    if (isSleepingOnTitle || isSleepingInOutro || (state.mode === 'intro' && state.intro && state.intro.t < 1.35)) {
       this.drawSleepingCatOnCouch(ctx, state, time);
     } else {
       this.drawCat(ctx, state.cat, state, time);
+    }
+
+    // Draw sitting raccoon saying "Just you wait..." during the 100k couch outro!
+    if (isOutro) {
+      this.drawSittingRaccoonOutro(ctx, state, time);
     }
 
     // Draw carrying hawk right on top of the cat's shoulders so its talons clutch the cat!
@@ -1637,7 +1644,10 @@ class GameRenderer {
   }
 
   drawIntroCouchAndBucket(ctx, state, time) {
-    const intro = state.intro || { t: 0, couchX: state.cat.x, couchAlpha: 1 };
+    const isOutro = state.mode === 'outro' && state.outro;
+    const intro = isOutro
+      ? { t: 99, couchX: state.outro.couchX, couchAlpha: 1 }
+      : (state.intro || { t: 0, couchX: state.cat.x, couchAlpha: 1 });
     const cx = intro.couchX != null ? intro.couchX : state.cat.x;
     const cy = state.catFenceY != null ? state.catFenceY : state.fenceY;
 
@@ -1949,8 +1959,9 @@ class GameRenderer {
 
   drawSleepingCatOnCouch(ctx, state, time) {
     const skin = getSkinById(state.skinId || 'mabel');
-    const intro = state.intro || { couchX: state.cat.x };
-    const cx = (intro.couchX != null ? intro.couchX : state.cat.x) + 4;
+    const isOutro = state.mode === 'outro' && state.outro;
+    const refX = isOutro ? state.outro.couchX : (state.intro && state.intro.couchX != null ? state.intro.couchX : state.cat.x);
+    const cx = refX + 4;
     const cy = (state.catFenceY != null ? state.catFenceY : state.fenceY) - 42;
     const breathe = Math.sin(time * 3.4) * 2.2;
 
@@ -2061,6 +2072,157 @@ class GameRenderer {
     ctx.fillText('z', 34, -30 - zRise * 0.7);
     ctx.font = "700 22px 'Fredoka', sans-serif";
     ctx.fillText('Z', 46, -42 - ((zRise + 16) % 34) * 0.8);
+
+    ctx.restore();
+  }
+
+  drawSittingRaccoonOutro(ctx, state, time) {
+    const outro = state.outro;
+    if (!outro) return;
+    const rx = outro.racX;
+    const ry = state.catFenceY != null ? state.catFenceY : state.fenceY;
+    const wag = Math.sin(time * 5) * 4;
+
+    ctx.save();
+    ctx.translate(rx, ry);
+
+    // Shadow
+    ctx.fillStyle = 'rgba(18, 10, 8, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 26, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fluffy ringed tail curled beside sitting raccoon
+    ctx.strokeStyle = '#737a85';
+    ctx.lineWidth = 11;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-14, -8);
+    ctx.quadraticCurveTo(-36, -6 + wag, -40, -24 + wag);
+    ctx.stroke();
+    ctx.strokeStyle = '#1e2229';
+    ctx.lineWidth = 11;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.moveTo(-18, -8);
+    ctx.quadraticCurveTo(-36, -6 + wag, -40, -23 + wag);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Sitting plump grey body
+    ctx.fillStyle = '#686f7a';
+    ctx.beginPath();
+    ctx.ellipse(0, -24, 22, 24, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c4cbd4';
+    ctx.beginPath();
+    ctx.ellipse(6, -22, 12, 16, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sitting hind paws & crossed front paws
+    ctx.fillStyle = '#242830';
+    ctx.beginPath();
+    ctx.ellipse(8, -3, 10, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-6, -3, 9, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Crossed grumpy front arms
+    ctx.strokeStyle = '#323741';
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.moveTo(-4, -28); ctx.lineTo(14, -22);
+    ctx.moveTo(14, -28); ctx.lineTo(-2, -22);
+    ctx.stroke();
+
+    // Head glaring toward sleeping Mabel on the couch!
+    ctx.save();
+    ctx.translate(4, -56);
+    // Ears
+    ctx.fillStyle = '#555c66';
+    ctx.beginPath();
+    ctx.moveTo(-12, -8); ctx.lineTo(-9, -23); ctx.lineTo(1, -11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(4, -11); ctx.lineTo(11, -23); ctx.lineTo(15, -8);
+    ctx.closePath();
+    ctx.fill();
+    // Head
+    ctx.fillStyle = '#7a818c';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 17, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // White snout & cheek
+    ctx.fillStyle = '#eef2f6';
+    ctx.beginPath();
+    ctx.ellipse(11, 3, 11.5, 7.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Black bandit mask
+    ctx.fillStyle = '#1a1d24';
+    ctx.beginPath();
+    ctx.ellipse(5, -3, 12, 6.2, -0.05, 0, Math.PI * 2);
+    ctx.fill();
+    // Nose
+    ctx.fillStyle = '#111418';
+    ctx.beginPath();
+    ctx.arc(22, 1, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    // Determined narrowed eyes + furrowed brow
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(8, -3, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111418';
+    ctx.beginPath();
+    ctx.arc(9.2, -3, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#3b404a';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(3, -8); ctx.lineTo(13, -5.5);
+    ctx.stroke();
+    // Grumpy smirk
+    ctx.strokeStyle = '#2c3038';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(10, 6); ctx.quadraticCurveTo(15, 4, 19, 7);
+    ctx.stroke();
+    ctx.restore();
+
+    // Comic speech bubble: "Just you wait..."
+    if (outro.t >= 1.35) {
+      const pop = Math.min(1, (outro.t - 1.35) / 0.22);
+      const s = 0.75 + 0.25 * pop;
+      ctx.save();
+      ctx.translate(-8, -108);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#221c35';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.roundRect(-84, -24, 168, 42, 16);
+      ctx.fill();
+      ctx.stroke();
+      // Speech bubble pointer tail
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(-4, 17);
+      ctx.lineTo(8, 29);
+      ctx.lineTo(14, 17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-4, 18);
+      ctx.lineTo(8, 29);
+      ctx.lineTo(14, 18);
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = "700 18px 'Fredoka', sans-serif";
+      ctx.fillStyle = '#1d162e';
+      ctx.fillText('Just you wait...', 0, -2);
+      ctx.restore();
+    }
 
     ctx.restore();
   }
