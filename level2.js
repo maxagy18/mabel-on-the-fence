@@ -28,8 +28,10 @@ class Level2Controller {
     this.cam = { x: 0, y: 0 };
     this.popups = [];
     this.pawprints = [];
+    this.nextPawId = 1;
     this.lastPawX = 150;
     this.lastPawY = 500;
+    this.hiddenNearTimer = 0;
 
     this.cat = {
       x: 150,
@@ -43,6 +45,7 @@ class Level2Controller {
       hidden: false,
       distractedTimer: 0,
       distractTarget: null,
+      wetTimer: 0,
       stamina: 100,
       weight: 10,
       displayFatness: 0,
@@ -59,11 +62,12 @@ class Level2Controller {
     this.maxWeight = 30;
     this.windowShards = [];
 
-    // Build 21 sleek, non-overlapping Cat Trees + Traps + Plush Cats + Cat Treats + Litter Boxes!
+    // Build 21 sleek, non-overlapping Cat Trees + Traps + Water Bowls + Plush Cats + Cat Treats + Litter Boxes!
     this.platforms = [];
     this.racPlatformRoute = [];
     this.mouseTraps = [];
     this.stringTraps = [];
+    this.waterBowls = [];
     this.plushCats = [];
     this.treats = [];
     this.litterBoxes = [];
@@ -99,7 +103,9 @@ class Level2Controller {
       chasing: false,
       chaseTimer: 0,
       investigateTarget: null,
-      investigateTimer: 0
+      investigateTimer: 0,
+      leaveAreaTimer: 0,
+      visitedPaws: new Set()
     };
 
     this._bindInputs();
@@ -220,6 +226,16 @@ class Level2Controller {
           });
         }
 
+        // Water Bowls (walking through splashes loudly, slows Mabel & leaves wet paw-print footsteps briefly!)
+        if (i % 3 === 2) {
+          this.waterBowls.push({
+            x: Math.round(midPlat.x + midPlat.w * 0.74),
+            y: midPlat.y,
+            cooldown: 0,
+            ringT: 0
+          });
+        }
+
         // Squeaky Mouse / Rat Cat-Toy Traps (make loud noise & draw raccoon to the toy!)
         if (i % 2 === 1) {
           const targetP = (i % 4 === 1) ? midPlat : this.platforms[this.platforms.length - 2];
@@ -333,8 +349,10 @@ class Level2Controller {
     this.jumpQueued = false;
     this.popups = [];
     this.pawprints = [];
+    this.nextPawId = 1;
     this.lastPawX = 150;
     this.lastPawY = 500;
+    this.hiddenNearTimer = 0;
 
     const firstPlat = this.platforms[0];
     this.cat = {
@@ -349,6 +367,7 @@ class Level2Controller {
       hidden: false,
       distractedTimer: 0,
       distractTarget: null,
+      wetTimer: 0,
       stamina: 100,
       weight: 10,
       displayFatness: 0,
@@ -363,6 +382,7 @@ class Level2Controller {
     this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
     for (const m of this.mouseTraps) { m.cooldown = 0; m.ringT = 0; }
     for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
+    for (const wb of this.waterBowls) { wb.cooldown = 0; wb.ringT = 0; }
     for (const t of this.treats) { t.eaten = false; t.respawnTimer = 0; }
     for (const lb of this.litterBoxes) { lb.cooldown = 0; }
     this._syncHud();
@@ -393,7 +413,9 @@ class Level2Controller {
       chasing: false,
       chaseTimer: 0,
       investigateTarget: null,
-      investigateTimer: 0
+      investigateTimer: 0,
+      leaveAreaTimer: 0,
+      visitedPaws: new Set()
     };
 
     // Camera starts locked at the left edge (x=0) until Mabel reaches the middle of the screen!
@@ -613,16 +635,28 @@ class Level2Controller {
       }
     }
 
-    // If not chasing or investigating a noisy toy, check if the raccoon sees Mabel's fresh paw-print footsteps!
+    if (rac.leaveAreaTimer > 0) {
+      rac.leaveAreaTimer = Math.max(0, rac.leaveAreaTimer - dt);
+    }
+
+    // Mark any paw prints the raccoon walks right over as visited so he NEVER bounces back and forth between two prints!
+    for (const fp of this.pawprints) {
+      if (Math.hypot(fp.x - rac.x, fp.y - rac.y) < 34) {
+        rac.visitedPaws.add(fp.id);
+      }
+    }
+
+    // If not chasing, not leaving the hiding area, and not investigating a splash/toy, follow unvisited WET footsteps forward!
     let trailTarget = null;
-    if (!rac.chasing && !rac.investigateTarget && this.pawprints.length > 0) {
-      // Pick the freshest visible paw print that isn't already right under the raccoon's feet
-      for (let i = this.pawprints.length - 1; i >= 0; i--) {
+    if (!rac.chasing && !rac.investigateTarget && rac.leaveAreaTimer <= 0 && this.pawprints.length > 0) {
+      // Pick the oldest unvisited visible paw print first so he follows the trail step-by-step forward (never bouncing!)
+      for (let i = 0; i < this.pawprints.length; i++) {
         const fp = this.pawprints[i];
+        if (rac.visitedPaws.has(fp.id)) continue;
         if (fp.x < minVisX || fp.x > maxVisX) continue;
         const d = Math.hypot(fp.x - rac.x, fp.y - rac.y);
-        if (d > 28 && d < 360) {
-          trailTarget = { x: fp.x, y: fp.y };
+        if (d < 360) {
+          trailTarget = { x: fp.x, y: fp.y, pawId: fp.id };
           break;
         }
       }
@@ -879,7 +913,8 @@ class Level2Controller {
       cat.hidden = false;
 
       const moveDir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
-      const maxSpeed = cat.crawling ? 145 : 255;
+      const wetMult = cat.wetTimer > 0 ? 0.74 : 1.0;
+      const maxSpeed = (cat.crawling ? 145 : 255) * wetMult;
       if (moveDir !== 0) {
         cat.facing = moveDir;
         cat.vx += (moveDir * maxSpeed - cat.vx) * Math.min(1, dt * 14);
@@ -961,7 +996,7 @@ class Level2Controller {
         this.score += 100;
         cat.stamina = Math.min(100, cat.stamina + 34);
         cat.weight += 4;
-        this.sound.eatLizard();
+        this.sound.collectTreat();
         this.addPopup(tr.x, tr.y - 18, '+100 🐟 +4 LBS', '#ffe066', 18);
 
         if (cat.weight >= this.maxWeight) {
@@ -1021,7 +1056,7 @@ class Level2Controller {
         } else if (cat.bonkCooldown <= 0) {
           cat.bonkCooldown = 0.9;
           cat.vx = -150;
-          this.sound.fenceBonk();
+          this.sound.cantAfford();
           this.addPopup(cw.x + cw.w * 0.5, cw.y - 16, `NEED ${this.requiredBreakWeight}+ LBS! (${cat.weight} LBS)`, '#ff8585', 19);
         }
       }
@@ -1029,14 +1064,15 @@ class Level2Controller {
 
     this._syncHud();
 
-    // Drop soft paw-print footsteps on cat-tree perches as Mabel walks/lands so the raccoon can slowly follow her trail!
+    // Only leave WET paw-print footsteps while Mabel has wet paws from stepping in a water bowl!
+    if (cat.wetTimer > 0) cat.wetTimer = Math.max(0, cat.wetTimer - dt);
     for (let i = this.pawprints.length - 1; i >= 0; i--) {
       this.pawprints[i].life -= dt;
       if (this.pawprints[i].life <= 0) this.pawprints.splice(i, 1);
     }
-    if (cat.onGround && !cat.hidden && Math.hypot(cat.x - this.lastPawX, cat.y - this.lastPawY) >= 52) {
-      this.pawprints.push({ x: cat.x, y: cat.y, facing: cat.facing, life: 7.5, maxLife: 7.5 });
-      if (this.pawprints.length > 26) this.pawprints.shift();
+    if (cat.wetTimer > 0 && cat.onGround && !cat.hidden && Math.hypot(cat.x - this.lastPawX, cat.y - this.lastPawY) >= 46) {
+      this.pawprints.push({ id: this.nextPawId++, x: cat.x, y: cat.y, facing: cat.facing, life: 6.5, maxLife: 6.5 });
+      if (this.pawprints.length > 20) this.pawprints.shift();
       this.lastPawX = cat.x;
       this.lastPawY = cat.y;
     }
@@ -1070,6 +1106,23 @@ class Level2Controller {
         this.sound.toySqueak();
         this.addPopup(m.x, m.y - 32, 'SQUEAK!! 🐭', '#ff8fab', 19);
         alertRaccoonToToy(m.x, m.y, '? HEARD SQUEAK!');
+      }
+    }
+
+    // Update Water Bowls (walking through makes splash + meow noise, slows Mabel, leaves wet footsteps & draws raccoon to the bowl!)
+    for (const wb of this.waterBowls) {
+      if (wb.cooldown > 0) wb.cooldown = Math.max(0, wb.cooldown - dt);
+      if (wb.ringT > 0) wb.ringT = Math.max(0, wb.ringT - dt);
+      if (wb.cooldown <= 0 && Math.abs(cat.x - wb.x) < 24 && Math.abs(cat.y - wb.y) < 22) {
+        wb.cooldown = 4.5;
+        wb.ringT = 0.9;
+        cat.wetTimer = 4.5;
+        this.lastPawX = wb.x;
+        this.lastPawY = wb.y;
+        this.sound.splash();
+        this.sound.hurt();
+        this.addPopup(wb.x, wb.y - 34, 'SPLASH!! WET PAWS!', '#7ce8ff', 19);
+        alertRaccoonToToy(wb.x, wb.y, '? HEARD SPLASH!');
       }
     }
 
@@ -1134,6 +1187,33 @@ class Level2Controller {
           rac.alert = false;
           this.addPopup(rac.x, rac.y - 68, 'HUH?!', '#ffe066', 20);
         }
+      }
+
+      // If Mabel stays hidden in a plush cat while the raccoon is near her area for 2 seconds, he gives up & leaves the area!
+      if (cat.hidden && Math.abs(rac.x - cat.x) < 230) {
+        this.hiddenNearTimer += dt;
+        if (this.hiddenNearTimer >= 2.0) {
+          this.hiddenNearTimer = 0;
+          rac.chasing = false;
+          rac.alert = false;
+          rac.chaseTimer = 0;
+          rac.investigateTarget = null;
+          rac.investigateTimer = 0;
+          rac.leaveAreaTimer = 3.2;
+          // Mark all nearby paw prints as visited so he doesn't turn back to them!
+          for (const fp of this.pawprints) {
+            if (Math.abs(fp.x - cat.x) < 260) rac.visitedPaws.add(fp.id);
+          }
+          // Head away from Mabel's hiding spot (preferring whichever side has room inside the viewport!)
+          const spaceRight = (this.cam.x + effW) - rac.x;
+          const spaceLeft = rac.x - this.cam.x;
+          rac.routeDir = (rac.x >= cat.x && spaceRight > 140) || spaceLeft < 140 ? 1 : -1;
+          rac.state = 'pause';
+          rac.pauseTimer = 0.05;
+          this.addPopup(rac.x, rac.y - 52, 'GUESS SHE’S GONE...', '#ffe066', 17);
+        }
+      } else {
+        this.hiddenNearTimer = 0;
       }
 
       // Only actually touching the cat (while not hidden inside a plush cat) ends Level 2!
@@ -1652,20 +1732,55 @@ class Level2Controller {
       ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 4);
     }
 
-    // Draw Mabel's fading paw-print footsteps along the cat-tree perches!
+    // Draw Mabel's fading WET paw-print footsteps along the cat-tree perches!
     for (const fp of this.pawprints) {
-      const a = Math.max(0, Math.min(1, fp.life / fp.maxLife)) * 0.72;
+      const a = Math.max(0, Math.min(1, fp.life / fp.maxLife)) * 0.8;
       ctx.save();
       ctx.translate(fp.x, fp.y + 5);
-      ctx.fillStyle = `rgba(92, 56, 36, ${a})`;
-      // Main paw pad + 3 tiny toe beans
+      ctx.fillStyle = `rgba(92, 200, 255, ${a})`;
+      // Main wet paw pad + 3 tiny toe beans
       ctx.beginPath();
-      ctx.ellipse(0, 0, 4.2, 2.8, 0, 0, Math.PI * 2);
-      ctx.arc(-4.2, -3.4, 1.5, 0, Math.PI * 2);
-      ctx.arc(0, -4.4, 1.5, 0, Math.PI * 2);
-      ctx.arc(4.2, -3.4, 1.5, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 4.4, 2.9, 0, 0, Math.PI * 2);
+      ctx.arc(-4.2, -3.5, 1.55, 0, Math.PI * 2);
+      ctx.arc(0, -4.5, 1.55, 0, Math.PI * 2);
+      ctx.arc(4.2, -3.5, 1.55, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    // Draw Water Bowls on cat-tree perches (splashes, slows Mabel & leaves wet footsteps!)
+    for (const wb of this.waterBowls) {
+      ctx.save();
+      ctx.translate(wb.x, wb.y);
+      // Ceramic blue water bowl
+      ctx.fillStyle = '#2b8cbe';
+      ctx.strokeStyle = '#1b4965';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-16, -10); ctx.lineTo(16, -10);
+      ctx.lineTo(13, 0); ctx.lineTo(-13, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Shimmering water surface inside bowl
+      ctx.fillStyle = '#7ce8ff';
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 14, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      ctx.beginPath();
+      ctx.ellipse(-4, -10.4, 4.5, 1.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (wb.ringT > 0) {
+        const p = 1 - wb.ringT / 0.9;
+        ctx.strokeStyle = `rgba(124, 232, 255, ${1 - p})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(wb.x, wb.y - 10, 10 + p * 52, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
 
     // Draw Litter Boxes on cat-tree perches (use to drop weight back to 10 lbs!)
