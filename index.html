@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=43" />
+  <link rel="stylesheet" href="styles.css?v=44" />
 </head>
 <body>
   <div id="game-shell">
@@ -219,6 +219,50 @@
       </div>
     </section>
 
+    <!-- Level 1 Victory Overlay -->
+    <section id="victory-screen" class="overlay hidden">
+      <div class="card gameover-card">
+        <div class="eyebrow">LEVEL 1 COMPLETE!</div>
+        <h2 id="victory-title">MABEL ESCAPED!</h2>
+        <div class="final-score-wrap">
+          <span class="final-score-label">FINAL SCORE</span>
+          <span class="final-score-num" id="victory-score">100,000</span>
+          <span class="new-best-tag">🏆 LEVEL 1 CLEARED!</span>
+          <span class="treats-earned-tag" id="victory-treats-tag">+100 🐟 Fish Tokens Earned</span>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-box">
+            <span class="summary-val" id="victory-lizards">0</span>
+            <span class="summary-lbl">Lizards Eaten</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-val" id="victory-birds">0</span>
+            <span class="summary-lbl">Birds Snatched</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-val" id="victory-weight">10 lbs</span>
+            <span class="summary-lbl">Final Chonk</span>
+          </div>
+          <div class="summary-box">
+            <span class="summary-val" id="victory-distance">0m</span>
+            <span class="summary-lbl">Fence Run</span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button id="victory-menu-btn" class="primary-btn" type="button">
+            <span>BACK TO TITLE</span>
+            <kbd>ENTER</kbd>
+          </button>
+          <button id="open-shop-victory-btn" class="secondary-btn" type="button">
+            <span>🐱 CAT SHOP</span>
+            <span class="shop-pill-count" id="shop-count-victory">🐟 0</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- Cat Shop Overlay -->
     <section id="shop-screen" class="overlay hidden">
       <div class="card shop-card">
@@ -239,8 +283,8 @@
     </section>
   </div>
 
-  <script src="audio.js?v=43"></script>
-  <script src="renderer.js?v=43"></script>
-  <script src="game.js?v=43"></script>
+  <script src="audio.js?v=44"></script>
+  <script src="renderer.js?v=44"></script>
+  <script src="game.js?v=44"></script>
 </body>
 </html>
