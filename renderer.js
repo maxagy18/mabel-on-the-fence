@@ -389,15 +389,15 @@ class GameRenderer {
       }
     }
 
-    // Draw cozy couch & water bucket on title screen, shop (from title), wake-up intro, and 100k outro!
+    // Draw cozy couch & water bucket on title screen, shop (from title), wake-up intro, distant goal couch, and 50k outro!
     const isSleepingOnTitle = state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch);
     const isOutro = state.mode === 'outro' && state.outro;
-    if (isSleepingOnTitle || isOutro || (state.intro && state.intro.couchAlpha > 0.01)) {
+    if (isSleepingOnTitle || isOutro || state.goalCouch || (state.intro && state.intro.couchAlpha > 0.01)) {
       this.drawIntroCouchAndBucket(ctx, state, time);
     }
 
-    // Draw the equipped cat (curled up sleeping on the couch on title screen, before splash, or after landing on couch in 100k outro!)
-    const isSleepingInOutro = isOutro && state.outro.t >= 0.95;
+    // Draw the equipped cat (curled up sleeping on the couch on title screen, before splash, or after landing on couch in 50k outro!)
+    const isSleepingInOutro = isOutro && state.outro.t >= 1.15;
     if (isSleepingOnTitle || isSleepingInOutro || (state.mode === 'intro' && state.intro && state.intro.t < 1.35)) {
       this.drawSleepingCatOnCouch(ctx, state, time);
     } else {
@@ -1645,11 +1645,30 @@ class GameRenderer {
 
   drawIntroCouchAndBucket(ctx, state, time) {
     const isOutro = state.mode === 'outro' && state.outro;
+    const isGoal = !isOutro && Boolean(state.goalCouch);
     const intro = isOutro
       ? { t: 99, couchX: state.outro.couchX, couchAlpha: 1 }
-      : (state.intro || { t: 0, couchX: state.cat.x, couchAlpha: 1 });
+      : isGoal
+        ? { t: 99, couchX: state.goalCouch.x, couchAlpha: 1 }
+        : (state.intro || { t: 0, couchX: state.cat.x, couchAlpha: 1 });
     const cx = intro.couchX != null ? intro.couchX : state.cat.x;
-    const cy = state.catFenceY != null ? state.catFenceY : state.fenceY;
+    const cy = isGoal
+      ? (state.goalCouch.baseY != null ? state.goalCouch.baseY : state.fenceY)
+      : (state.catFenceY != null ? state.catFenceY : state.fenceY);
+
+    // Subtle warm welcoming glow behind the distant goal couch at 50,000!
+    if (isGoal) {
+      ctx.save();
+      const pulse = 0.75 + 0.25 * Math.sin(time * 4.5);
+      const glow = ctx.createRadialGradient(cx, cy - 48, 12, cx, cy - 48, 115);
+      glow.addColorStop(0, `rgba(255, 224, 110, ${0.42 * pulse})`);
+      glow.addColorStop(1, 'rgba(255, 224, 110, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 48, 115, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, intro.couchAlpha));
@@ -2189,8 +2208,8 @@ class GameRenderer {
     ctx.restore();
 
     // Comic speech bubble: "Just you wait..."
-    if (outro.t >= 1.35) {
-      const pop = Math.min(1, (outro.t - 1.35) / 0.22);
+    if (outro.t >= 2.0) {
+      const pop = Math.min(1, (outro.t - 2.0) / 0.28);
       const s = 0.75 + 0.25 * pop;
       ctx.save();
       ctx.translate(-8, -108);
