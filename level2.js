@@ -588,26 +588,29 @@ class Level2Controller {
       }
     }
 
-    // Panned-out camera (0.78x): stays still until Mabel reaches the middle of the screen, then smoothly follows her!
+    // Panned-out camera (0.78x): stays still horizontally until Mabel reaches screen center,
+    // and anchors vertically so the Cat Tree House fills the screen cleanly with zero empty space at the bottom!
     const effW = viewW / this.zoom;
     const effH = viewH / this.zoom;
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
-    const targetCamY = Math.max(0, Math.min(Math.max(0, this.worldH - effH), cat.y - effH * 0.58));
+    const targetCamY = effH >= this.worldH
+      ? (this.worldH - effH)
+      : Math.max(0, Math.min(this.worldH - effH, cat.y - effH * 0.58));
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
     this.cam.y += (targetCamY - this.cam.y) * (1 - Math.exp(-7 * dt));
   }
 
   _drawCatThemedWalls(ctx) {
-    // Cozy warm cat-house wallpaper stripes
+    // Cozy warm cat-house wallpaper stripes (extended upward for tall screens!)
     ctx.fillStyle = 'rgba(255, 240, 220, 0.035)';
     for (let wx = 0; wx < this.worldW; wx += 96) {
-      ctx.fillRect(wx, 0, 44, this.floorY);
+      ctx.fillRect(wx, -400, 44, this.floorY + 400);
     }
 
-    // Repeating subtle paw-print & fish-bone wallpaper pattern!
+    // Repeating subtle paw-print wallpaper pattern!
     ctx.fillStyle = 'rgba(255, 224, 178, 0.07)';
     for (let wx = 48; wx < this.worldW; wx += 140) {
-      for (let wy = 75; wy < this.floorY - 80; wy += 125) {
+      for (let wy = -175; wy < this.floorY - 80; wy += 125) {
         const px = wx + ((Math.floor(wy / 125) % 2) * 70);
         // Cute paw print motif
         ctx.beginPath();
@@ -728,7 +731,11 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply panned-out camera zoom (0.78x) so more cat trees & paths are visible at once!
+    // Apply panned-out camera zoom (0.78x) with bottom anchored cleanly so there is never empty space below the floor!
+    const effH = viewH / this.zoom;
+    if (this.phase === 'intro' && effH >= this.worldH) {
+      this.cam.y = this.worldH - effH;
+    }
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
@@ -763,9 +770,9 @@ class Level2Controller {
     ctx.textAlign = 'center';
     ctx.fillText('EXIT → LVL 3', ex.x + ex.w / 2, ex.y - 12);
 
-    // Hardwood floor (danger zone — don't fall!)
+    // Hardwood floor (danger zone — extended downward so bottom is always solid!)
     ctx.fillStyle = '#5c3824';
-    ctx.fillRect(0, this.floorY, this.worldW, 120);
+    ctx.fillRect(0, this.floorY, this.worldW, 420);
     ctx.fillStyle = 'rgba(255, 82, 102, 0.35)';
     ctx.fillRect(0, this.floorY, this.worldW, 6);
 
