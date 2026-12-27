@@ -203,53 +203,58 @@
   };
 
   function getTierOffset(tier) {
-    // 0: low fence, 1: standard, 2: medium-tall, 3: tall privacy fence
-    const offsets = [46, 0, -48, -90];
+    // 3 clean, natural fence heights (never double-height!): low, standard, raised
+    const offsets = [34, 0, -36];
     return offsets[Math.max(0, Math.min(offsets.length - 1, tier))];
   }
 
   function initFenceSegments() {
     state.fenceSegments = [];
     state.lastFenceTier = 1;
-    // Start with a wide flat opening fence extending well off-screen left for zoomed close-up!
-    const startW = Math.max(state.width * 1.25, 1180);
+    // Start with a wide flat opening fence snapped to plank width (54px) for clean dividers
+    const plankW = 54;
+    const rawW = Math.max(state.width * 1.25, 1180) + 420;
+    const snappedW = Math.ceil(rawW / plankW) * plankW;
     state.fenceSegments.push({
       x: -420,
-      w: startW + 420,
+      w: snappedW,
       tier: 1,
+      seed: 1,
       y: state.fenceY + getTierOffset(1)
     });
     ensureFenceCoverage();
   }
 
   function ensureFenceCoverage() {
+    const plankW = 54;
     while (state.fenceSegments.length > 0 && state.fenceSegments[0].x + state.fenceSegments[0].w < -460) {
       state.fenceSegments.shift();
     }
     let rightEdge = state.fenceSegments.length > 0
       ? state.fenceSegments[state.fenceSegments.length - 1].x + state.fenceSegments[state.fenceSegments.length - 1].w
-      : -80;
+      : -420;
 
     while (rightEdge < state.width + 600) {
       let nextTier = state.lastFenceTier;
       if (state.mode === 'playing') {
-        // Step up or down by 1 tier (or occasionally 2 tiers down) so heights vary dynamically
+        // Always step by strictly 1 tier up or 1 tier down — never double-height jumps or drops!
         const options = [];
-        for (let t = 0; t <= 3; t++) {
-          if (t === state.lastFenceTier) continue;
-          if (t - state.lastFenceTier <= 1) options.push(t);
+        for (let t = 0; t <= 2; t++) {
+          if (Math.abs(t - state.lastFenceTier) === 1) options.push(t);
         }
         nextTier = options[Math.floor(Math.random() * options.length)];
       } else {
-        // Gentle variety on title screen
         nextTier = 1;
       }
 
-      const segW = 680 + Math.random() * 540;
+      // Snap segment width to exact multiple of plankW (54px) so dividers fit cleanly!
+      const planks = 13 + Math.floor(Math.random() * 10); // 702px to 1188px
+      const segW = planks * plankW;
       state.fenceSegments.push({
         x: rightEdge,
         w: segW,
         tier: nextTier,
+        seed: Math.random() * 100,
         y: state.fenceY + getTierOffset(nextTier)
       });
       state.lastFenceTier = nextTier;
