@@ -811,6 +811,22 @@ class SoundEngine {
       this._tone({ type: 'triangle', freqStart: f, freqEnd: f * 0.96, duration: 0.26, gain: 0.34, delay: i * 0.12 });
     });
   }
+
+  hazardAlert() {
+    // Dramatic warning chime when 50,000 moving hazards unlock!
+    this._tone({ type: 'sawtooth', freqStart: 440, freqEnd: 660, duration: 0.14, gain: 0.22 });
+    this._tone({ type: 'sawtooth', freqStart: 587.33, freqEnd: 880, duration: 0.18, gain: 0.24, delay: 0.15 });
+  }
+
+  victory() {
+    // Triumphant Level 1 Clear fanfare!
+    const notes = [523.25, 659.25, 783.99, 1046.5, 987.77, 1046.5, 1318.5];
+    const delays = [0, 0.1, 0.2, 0.32, 0.48, 0.58, 0.72];
+    notes.forEach((f, i) => {
+      this._tone({ type: 'triangle', freqStart: f, freqEnd: f, duration: i === notes.length - 1 ? 0.55 : 0.18, gain: 0.34, delay: delays[i] });
+      this._tone({ type: 'sine', freqStart: f * 2, freqEnd: f * 2, duration: 0.15, gain: 0.12, delay: delays[i] + 0.02 });
+    });
+  }
 }
 
 window.SoundEngine = SoundEngine;
