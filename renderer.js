@@ -511,29 +511,29 @@ class GameRenderer {
   }
 
   drawHills(ctx, w, fenceY, scroll, pal) {
-    // Far hill wave
+    // Far hill wave (extended past viewport edges for smooth camera zoom)
     ctx.fillStyle = pal.hillFar;
     ctx.beginPath();
-    ctx.moveTo(0, fenceY);
-    for (let x = 0; x <= w + 40; x += 40) {
+    ctx.moveTo(-420, fenceY + 60);
+    for (let x = -420; x <= w + 460; x += 40) {
       const worldX = x + scroll * 0.08;
       const y = fenceY - 125 - Math.sin(worldX * 0.0028) * 34 - Math.cos(worldX * 0.0013) * 22;
       ctx.lineTo(x, y);
     }
-    ctx.lineTo(w + 40, fenceY);
+    ctx.lineTo(w + 460, fenceY + 60);
     ctx.closePath();
     ctx.fill();
 
     // Near hill wave
     ctx.fillStyle = pal.hillNear;
     ctx.beginPath();
-    ctx.moveTo(0, fenceY);
-    for (let x = 0; x <= w + 40; x += 36) {
+    ctx.moveTo(-420, fenceY + 60);
+    for (let x = -420; x <= w + 460; x += 36) {
       const worldX = x + scroll * 0.14;
       const y = fenceY - 82 - Math.sin(worldX * 0.0042 + 1.4) * 24 - Math.cos(worldX * 0.002) * 14;
       ctx.lineTo(x, y);
     }
-    ctx.lineTo(w + 40, fenceY);
+    ctx.lineTo(w + 460, fenceY + 60);
     ctx.closePath();
     ctx.fill();
   }
@@ -596,20 +596,20 @@ class GameRenderer {
   }
 
   drawGardenBackyard(ctx, w, fenceY, scroll, time, pal) {
-    // Lush scrolling bushes behind the fence
+    // Lush scrolling bushes behind the fence (extended for camera zoom)
     ctx.fillStyle = pal.bush;
     const step = 64;
     const shift = (scroll * 0.48) % step;
     ctx.beginPath();
-    ctx.moveTo(-step, fenceY + 10);
-    for (let x = -step; x <= w + step * 2; x += step) {
+    ctx.moveTo(-420, fenceY + 60);
+    for (let x = -420; x <= w + 460; x += step) {
       const idx = Math.floor((x + scroll * 0.48) / step);
       const r = 28 + Math.abs(Math.sin(idx * 2.1)) * 20;
       const bx = x - shift;
       const sway = Math.sin(time * 1.8 + idx) * 2;
       ctx.arc(bx + sway, fenceY - 4, r, Math.PI, 0);
     }
-    ctx.lineTo(w + step * 2, fenceY + 20);
+    ctx.lineTo(w + 460, fenceY + 60);
     ctx.closePath();
     ctx.fill();
   }
@@ -617,11 +617,11 @@ class GameRenderer {
   drawFence(ctx, w, h, segments, fallbackFenceY, scroll) {
     const segs = segments && segments.length > 0
       ? segments
-      : [{ x: -60, w: w + 120, y: fallbackFenceY }];
+      : [{ x: -420, w: w + 840, y: fallbackFenceY }];
     const plankW = 54;
 
     for (const seg of segs) {
-      if (seg.x + seg.w < -80 || seg.x > w + 80) continue;
+      if (seg.x + seg.w < -440 || seg.x > w + 440) continue;
       const sx = Math.floor(seg.x);
       const sw = Math.ceil(seg.w) + 2;
       const fy = Math.round(seg.y);
