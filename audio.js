@@ -449,18 +449,17 @@ class SoundEngine {
   }
 
   carpetJump() {
-    // Soft, fluffy plush cat-tree spring-off!
+    // Extra-soft, velvety plush cat-tree spring-off!
     if (!this._ensureReady()) return;
-    this._noise({ duration: 0.085, gain: 0.16, filterFreq: 680 });
-    this._tone({ type: 'sine', freqStart: 175, freqEnd: 340, duration: 0.13, gain: 0.28 });
-    this._tone({ type: 'triangle', freqStart: 240, freqEnd: 410, duration: 0.09, gain: 0.1, delay: 0.015 });
+    this._noise({ duration: 0.055, gain: 0.065, filterFreq: 340 });
+    this._tone({ type: 'sine', freqStart: 135, freqEnd: 225, duration: 0.095, gain: 0.1 });
   }
 
   carpetLand() {
-    // Muffled, pillowy carpet landing thump!
+    // Ultra-soft, muffled pillowy paw landing on carpet!
     if (!this._ensureReady()) return;
-    this._noise({ duration: 0.075, gain: 0.18, filterFreq: 420 });
-    this._tone({ type: 'sine', freqStart: 105, freqEnd: 48, duration: 0.09, gain: 0.3 });
+    this._noise({ duration: 0.05, gain: 0.07, filterFreq: 240 });
+    this._tone({ type: 'sine', freqStart: 86, freqEnd: 46, duration: 0.07, gain: 0.1 });
   }
 
   doubleJump() {
@@ -937,6 +936,23 @@ class SoundEngine {
     // Dramatic stealth "!" alert chime when raccoon spots you!
     this._tone({ type: 'sawtooth', freqStart: 587.33, freqEnd: 880, duration: 0.11, gain: 0.3 });
     this._tone({ type: 'sawtooth', freqStart: 880, freqEnd: 1174.66, duration: 0.18, gain: 0.32, delay: 0.09 });
+  }
+
+  toySqueak() {
+    // High-pitched squeaky mouse cat-toy double squeak!
+    if (!this._ensureReady()) return;
+    this._tone({ type: 'sine', freqStart: 1620, freqEnd: 2480, duration: 0.075, gain: 0.24 });
+    this._tone({ type: 'sine', freqStart: 2350, freqEnd: 1460, duration: 0.07, gain: 0.2, delay: 0.065 });
+    this._tone({ type: 'sine', freqStart: 1720, freqEnd: 2560, duration: 0.07, gain: 0.22, delay: 0.16 });
+  }
+
+  stringJingle() {
+    // Playful dangling cat-toy bell jingle when Mabel gets distracted batting the string!
+    if (!this._ensureReady()) return;
+    const notes = [1567.98, 2093.0, 2637.02, 2093.0];
+    notes.forEach((f, idx) => {
+      this._tone({ type: 'triangle', freqStart: f, freqEnd: f * 1.02, duration: 0.11, gain: 0.18, delay: idx * 0.055 });
+    });
   }
 }
 
