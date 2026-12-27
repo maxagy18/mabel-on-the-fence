@@ -30,6 +30,17 @@
   const pauseScreen = document.getElementById('pause-screen');
   const pauseTitleEl = document.getElementById('pause-title');
   const gameoverScreen = document.getElementById('gameover-screen');
+  const victoryScreen = document.getElementById('victory-screen');
+  const victoryTitleEl = document.getElementById('victory-title');
+  const victoryScoreEl = document.getElementById('victory-score');
+  const victoryTreatsTag = document.getElementById('victory-treats-tag');
+  const victoryLizardsEl = document.getElementById('victory-lizards');
+  const victoryBirdsEl = document.getElementById('victory-birds');
+  const victoryWeightEl = document.getElementById('victory-weight');
+  const victoryDistanceEl = document.getElementById('victory-distance');
+  const victoryMenuBtn = document.getElementById('victory-menu-btn');
+  const openShopVictoryBtn = document.getElementById('open-shop-victory-btn');
+  const shopCountVictoryEl = document.getElementById('shop-count-victory');
   const shopScreen = document.getElementById('shop-screen');
   const skinGridEl = document.getElementById('skin-grid');
   const shopBalanceEl = document.getElementById('shop-balance');
@@ -99,6 +110,7 @@
     if (shopBalanceEl) shopBalanceEl.textContent = shop.treats.toLocaleString();
     if (shopCountTitleEl) shopCountTitleEl.textContent = `🐟 ${shop.treats.toLocaleString()}`;
     if (shopCountOverEl) shopCountOverEl.textContent = `🐟 ${shop.treats.toLocaleString()}`;
+    if (shopCountVictoryEl) shopCountVictoryEl.textContent = `🐟 ${shop.treats.toLocaleString()}`;
   }
 
   const state = {
@@ -182,6 +194,7 @@
     birds: [],
     hawks: [],
     litterBoxes: [],
+    hazards: [],
     hawkCarry: null,
     particles: [],
     popups: [],
@@ -190,7 +203,9 @@
     nextLizardDist: 560,
     nextBirdDist: 520,
     nextHawkDist: 12000,
-    nextLitterDist: 8500
+    nextLitterDist: 8500,
+    nextHazardDist: 700,
+    movingHazardsAnnounced: false
   };
 
   bestValEl.textContent = state.bestScore.toLocaleString();
@@ -580,6 +595,7 @@
     state.birds = [];
     state.hawks = [];
     state.litterBoxes = [];
+    state.hazards = [];
     state.hawkCarry = null;
     state.particles = [];
     state.popups = [];
@@ -590,6 +606,8 @@
     state.nextBirdDist = 520;
     state.nextHawkDist = 11000 + Math.random() * 9000;
     state.nextLitterDist = 7500 + Math.random() * 5500;
+    state.nextHazardDist = 650;
+    state.movingHazardsAnnounced = false;
 
     initFenceSegments();
     state.playTime = 0;
@@ -654,6 +672,7 @@
     titleScreen.classList.add('hidden');
     pauseScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
+    if (victoryScreen) victoryScreen.classList.add('hidden');
     shopScreen.classList.add('hidden');
     hudEl.classList.remove('hidden');
   }
@@ -699,6 +718,7 @@
     hudEl.classList.add('hidden');
     pauseScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
+    if (victoryScreen) victoryScreen.classList.add('hidden');
     shopScreen.classList.add('hidden');
     titleScreen.classList.remove('hidden');
     syncSkinLabels();
@@ -801,6 +821,7 @@
     }
     titleScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
+    if (victoryScreen) victoryScreen.classList.add('hidden');
     shopScreen.classList.remove('hidden');
     syncSkinLabels();
     renderShopGrid();
@@ -811,6 +832,9 @@
     if (shopReturnTarget === 'gameover') {
       state.mode = 'gameover';
       gameoverScreen.classList.remove('hidden');
+    } else if (shopReturnTarget === 'victory' && victoryScreen) {
+      state.mode = 'victory';
+      victoryScreen.classList.remove('hidden');
     } else {
       state.mode = 'title';
       titleScreen.classList.remove('hidden');
@@ -875,6 +899,55 @@
     summaryBirds.textContent = state.birdsEaten;
     summaryWeight.textContent = `${getCatWeightLbs()} lbs`;
     summaryDistance.textContent = `${Math.floor(state.distance / 18)}m`;
+  }
+
+  function triggerLevelComplete() {
+    state.mode = 'victory';
+    state.gameOverAt = performance.now();
+    sound.setMusicPaused(true);
+    sound.victory();
+    hudEl.classList.add('hidden');
+    if (victoryScreen) victoryScreen.classList.remove('hidden');
+
+    const final = Math.floor(state.score);
+    if (final > state.bestScore) {
+      state.bestScore = final;
+      localStorage.setItem(BEST_KEY, String(final));
+    }
+
+    const earnedTokens = Math.floor(final / 1000);
+    state.runTreats = earnedTokens;
+    if (earnedTokens > 0) {
+      shop.treats += earnedTokens;
+    }
+    saveShopData();
+    syncSkinLabels();
+
+    const skin = getEquippedSkin();
+    if (victoryTitleEl) victoryTitleEl.textContent = `${skin.name.toUpperCase()} BEAT LEVEL 1!`;
+    if (victoryScoreEl) victoryScoreEl.textContent = final.toLocaleString();
+    if (victoryTreatsTag) {
+      victoryTreatsTag.textContent = `+${earnedTokens} 🐟 Fish Token${earnedTokens === 1 ? '' : 's'} Earned`;
+    }
+    if (victoryLizardsEl) victoryLizardsEl.textContent = state.lizardsEaten;
+    if (victoryBirdsEl) victoryBirdsEl.textContent = state.birdsEaten;
+    if (victoryWeightEl) victoryWeightEl.textContent = `${getCatWeightLbs()} lbs`;
+    if (victoryDistanceEl) victoryDistanceEl.textContent = `${Math.floor(state.distance / 18)}m`;
+
+    spawnParticles({
+      x: state.cat.x,
+      y: state.cat.y - 40,
+      count: 42,
+      colors: ['#ffe066', '#6ef7b7', '#5cc8ff', '#ff6b8b', '#ffffff'],
+      shape: 'star',
+      speedMin: 120,
+      speedMax: 380,
+      sizeMin: 5,
+      sizeMax: 10,
+      gravity: 260,
+      lifeMin: 0.9,
+      lifeMax: 1.6
+    });
   }
 
   // Spawners
@@ -953,6 +1026,34 @@
       used: false
     });
     return true;
+  }
+
+  function spawnMovingHazard() {
+    const spawnX = state.width + 90;
+    const localFenceY = getFenceYAt(spawnX);
+    const kind = Math.random() < 0.55 ? 'tumbleweed' : 'wasp';
+    if (kind === 'tumbleweed') {
+      state.hazards.push({
+        kind,
+        x: spawnX,
+        y: localFenceY - 18,
+        speedExtra: 155 + Math.random() * 55,
+        rot: 0,
+        phase: Math.random() * Math.PI * 2,
+        hit: false
+      });
+    } else {
+      const baseY = Math.max(95, localFenceY - (58 + Math.random() * 88));
+      state.hazards.push({
+        kind,
+        x: spawnX,
+        y: baseY,
+        baseY,
+        speedExtra: 125 + Math.random() * 65,
+        phase: Math.random() * Math.PI * 2,
+        hit: false
+      });
+    }
   }
 
   function spawnHawk() {
@@ -1376,6 +1477,20 @@
     state.score += dx * 0.045;
     state.phaseFloat = (state.distance / 5200) % 4;
 
+    // 100,000 Score Milestone: Beat Level 1!
+    if (state.score >= 100000) {
+      triggerLevelComplete();
+      return;
+    }
+
+    // 50,000 Score Milestone: Moving Hazards Begin!
+    if (state.score >= 50000 && !state.movingHazardsAnnounced) {
+      state.movingHazardsAnnounced = true;
+      sound.hazardAlert();
+      state.shake = Math.max(state.shake, 7);
+      addPopup(state.cat.x + 20, state.cat.y - 108, '50,000! MOVING HAZARDS!', '#ff6b6b', 25);
+    }
+
     // Scroll couch off-screen smoothly right after the intro finishes
     if (state.intro && state.intro.couchAlpha > 0) {
       state.intro.couchX -= dx;
@@ -1578,6 +1693,15 @@
       }
     }
 
+    // Spawn moving obstacles once the player reaches 50,000+ score!
+    if (state.score >= 50000) {
+      state.nextHazardDist -= dx;
+      if (state.nextHazardDist <= 0) {
+        spawnMovingHazard();
+        state.nextHazardDist = 760 + Math.random() * 580;
+      }
+    }
+
     // Cat collision boxes — both grow bigger as the cat gets fatter!
     const fat = cat.fatness;
     const hurtLeft = cat.x - (22 + fat * 24);
@@ -1659,6 +1783,33 @@
             lifeMin: 0.35,
             lifeMax: 0.75
           });
+        }
+      }
+    }
+
+    // Update moving hazards (50,000+ score!)
+    for (let i = state.hazards.length - 1; i >= 0; i--) {
+      const hz = state.hazards[i];
+      hz.x -= (state.speed + hz.speedExtra) * dt;
+      if (hz.kind === 'tumbleweed') {
+        const fy = getFenceYAt(hz.x);
+        const hop = Math.abs(Math.sin(state.time * 7.5 + hz.phase)) * 22;
+        hz.y = fy - 18 - hop;
+        hz.rot -= dt * 9;
+      } else {
+        hz.y = hz.baseY + Math.sin(state.time * 6.2 + hz.phase) * 16;
+      }
+      if (hz.x < -100) {
+        state.hazards.splice(i, 1);
+        continue;
+      }
+      if (!hz.hit && !state.hawkCarry && cat.invulnTimer <= 0) {
+        const cx = (hurtLeft + hurtRight) * 0.5;
+        const cy = (hurtTop + hurtBot) * 0.5;
+        const hitR = 24 + fat * 16;
+        if ((hz.x - cx) ** 2 + (hz.y - cy) ** 2 < hitR * hitR) {
+          hz.hit = true;
+          handlePlantHit({ x: hz.x - 16, w: 32, h: 32, baseY: hz.y + 16, hit: false });
         }
       }
     }
@@ -1897,7 +2048,7 @@
         togglePause();
       }
     } else if (e.code === 'Enter' || e.code === 'KeyR') {
-      if (state.mode === 'gameover' && performance.now() - state.gameOverAt > 350) {
+      if ((state.mode === 'gameover' || state.mode === 'victory') && performance.now() - state.gameOverAt > 350) {
         e.preventDefault();
         returnToTitle();
       }
@@ -1970,8 +2121,10 @@
   resumeBtn.addEventListener('click', togglePause);
   if (pauseMenuBtn) pauseMenuBtn.addEventListener('click', returnToTitle);
   restartBtn.addEventListener('click', returnToTitle);
+  if (victoryMenuBtn) victoryMenuBtn.addEventListener('click', returnToTitle);
   openShopTitleBtn.addEventListener('click', () => openShop('title'));
   openShopOverBtn.addEventListener('click', () => openShop('gameover'));
+  if (openShopVictoryBtn) openShopVictoryBtn.addEventListener('click', () => openShop('victory'));
   closeShopBtn.addEventListener('click', closeShop);
 
   function toggleMuteUI() {
