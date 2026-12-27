@@ -19,13 +19,14 @@ class SoundEngine {
 
     // Auto-unlock audio on any user gesture (including iOS Safari touchend)
     const autoUnlock = () => {
-      const wasUnlocked = Boolean(this.ctx && this.ctx.state === 'running');
+      const wasRunning = Boolean(this.ctx && this.ctx.state === 'running');
       this.unlock();
-      if (!wasUnlocked && this.onFirstUnlock) {
+      if (!wasRunning && this.onFirstUnlock) {
         this.onFirstUnlock();
       }
     };
     window.addEventListener('pointerdown', autoUnlock, { passive: true });
+    window.addEventListener('click', autoUnlock, { passive: true });
     window.addEventListener('keydown', autoUnlock, { passive: true });
     window.addEventListener('touchstart', autoUnlock, { passive: true });
     window.addEventListener('touchend', autoUnlock, { passive: true });
