@@ -1770,14 +1770,15 @@
         addPopup(cat.x + 12, cat.y - 88, '+200 SOAR!', '#ffe066', 21);
       }
 
-      if (carry.timer <= 0) {
+      const couchInView = Boolean(state.goalCouch && state.goalCouch.x <= state.width + 80);
+      if (carry.timer <= 0 || couchInView) {
         hawk.carrying = false;
         hawk.leaving = true;
         state.hawkCarry = null;
-        cat.vy = -120;
+        cat.vy = couchInView ? 120 : -120;
         cat.jumpsLeft = 1;
         cat.invulnTimer = 1.4;
-        addPopup(cat.x, cat.y - 60, 'SAFE DROP!', '#7ce8ff', 23);
+        addPopup(cat.x, cat.y - 60, couchInView ? 'COUCH AHEAD!' : 'SAFE DROP!', '#7ce8ff', 23);
       }
     } else if (cat.onGround) {
       cat.runPhase += dt * (state.speed * 0.036);
@@ -2103,7 +2104,7 @@
       }
 
       // Catching the rare hawk starts a high-flying Hawk Ride!
-      if (!state.hawkCarry) {
+      if (!state.hawkCarry && !state.goalCouch) {
         const grabR = 64 + fat * 24;
         const hdSq = (h.x - cat.x) ** 2 + (h.y - (cat.y - 36)) ** 2;
         if (hdSq < grabR * grabR) {
