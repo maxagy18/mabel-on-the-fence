@@ -625,15 +625,16 @@ class GameRenderer {
       const sx = Math.floor(seg.x);
       const sw = Math.ceil(seg.w) + 2;
       const fy = Math.round(seg.y);
+      const fenceDepth = h - fy + 520;
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(sx, fy - 12, sw, h - fy + 40);
+      ctx.rect(sx, fy - 12, sw, fenceDepth + 20);
       ctx.clip();
 
       // Base backdrop behind gaps
       ctx.fillStyle = '#241614';
-      ctx.fillRect(sx, fy, sw, h - fy + 24);
+      ctx.fillRect(sx, fy, sw, fenceDepth);
 
       // Vertical wooden planks aligned to world scroll
       const shift = scroll % plankW;
@@ -649,16 +650,16 @@ class GameRenderer {
         const g = Math.round(86 + shade * 20);
         const b = Math.round(56 + shade * 14);
         ctx.fillStyle = `rgb(${r},${g},${b})`;
-        ctx.fillRect(x + 2, fy + 14, plankW - 4, h - fy + 20);
+        ctx.fillRect(x + 2, fy + 14, plankW - 4, fenceDepth);
 
         // Subtle wood grain streaks
         ctx.fillStyle = 'rgba(64, 34, 18, 0.16)';
-        ctx.fillRect(x + 11 + (Math.abs(idx) % 3) * 4, fy + 18, 3, h - fy + 20);
-        ctx.fillRect(x + 32, fy + 24, 2, h - fy + 20);
+        ctx.fillRect(x + 11 + (Math.abs(idx) % 3) * 4, fy + 18, 3, fenceDepth);
+        ctx.fillRect(x + 32, fy + 24, 2, fenceDepth);
 
         // Highlight edge
         ctx.fillStyle = 'rgba(255, 218, 178, 0.14)';
-        ctx.fillRect(x + 3, fy + 16, 2, h - fy + 20);
+        ctx.fillRect(x + 3, fy + 16, 2, fenceDepth);
 
         // Nail heads
         ctx.fillStyle = '#3d251b';
@@ -693,13 +694,13 @@ class GameRenderer {
       ctx.restore();
 
       // Sturdy wooden fence post with pyramid cap at the start of each segment
-      if (sx > -30 && sx < w + 30) {
+      if (sx > -420 && sx < w + 420) {
         const postW = 16;
         const postX = sx - postW / 2;
         ctx.fillStyle = '#6b3e24';
-        ctx.fillRect(postX, fy - 6, postW, h - fy + 20);
+        ctx.fillRect(postX, fy - 6, postW, fenceDepth);
         ctx.fillStyle = '#9e623c';
-        ctx.fillRect(postX + 2, fy - 6, 4, h - fy + 20);
+        ctx.fillRect(postX + 2, fy - 6, 4, fenceDepth);
         // Post cap
         ctx.fillStyle = '#d19766';
         ctx.fillRect(postX - 3, fy - 9, postW + 6, 6);
