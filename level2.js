@@ -38,14 +38,19 @@ class Level2Controller {
       coyote: 0,
       crawling: false,
       hidden: false,
+      distractedTimer: 0,
+      distractTarget: null,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
     };
 
-    // Build 20 sleek, non-overlapping Cat Trees + Rope Bridges + Wall Shelves across the 5440px house!
+    // Build 21 sleek, non-overlapping Cat Trees + Traps (squeaky mice, hanging strings) + Plush Cat Hiding Spots!
     this.platforms = [];
     this.racPlatformRoute = [];
+    this.mouseTraps = [];
+    this.stringTraps = [];
+    this.plushCats = [];
     this._buildCatTreePlatforms();
 
     // Exit window at the top of the final cat tree!
@@ -165,6 +170,55 @@ class Level2Controller {
           tree: i + 1
         });
       }
+
+      // 5) Stealth Traps & Plush Cat Disguises on select cat-tree perches!
+      if (i >= 1 && !isLast) {
+        // Squeaky Mouse / Rat Cat-Toy Traps (make loud noise & alert raccoon when stepped through!)
+        if (i % 2 === 1) {
+          const targetP = (i % 4 === 1) ? midPlat : this.platforms[this.platforms.length - 2];
+          this.mouseTraps.push({
+            x: Math.round(targetP.x + targetP.w * (i % 4 === 1 ? 0.68 : 0.34)),
+            y: targetP.y,
+            facing: (i % 4 === 1) ? -1 : 1,
+            cooldown: 0,
+            ringT: 0
+          });
+        }
+
+        // Hanging Cat-String Toys (distract Mabel into playing for 2s & alert the raccoon!)
+        if (i % 3 === 2) {
+          const sx = Math.round(midPlat.x + midPlat.w * 0.52);
+          this.stringTraps.push({
+            x: sx,
+            topY: highY + 14,
+            bottomY: midY - 22,
+            platY: midY,
+            color: i % 2 === 0 ? '#ff6b9d' : '#ffd166',
+            cooldown: 0,
+            ringT: 0,
+            swingBoost: 0
+          });
+        }
+
+        // Plush Cat Disguises (hold S / Down to crouch inside them and become invisible!)
+        if (i % 2 === 0) {
+          const plushColors = [
+            ['#f4a261', '#e76f51'],
+            ['#c9b6e4', '#9b7ec4'],
+            ['#95d5b2', '#52b788'],
+            ['#f7cad0', '#ff8fab']
+          ];
+          const [bodyC, earC] = plushColors[(i / 2) % plushColors.length];
+          const hostP = (i % 4 === 0) ? midPlat : this.platforms[this.platforms.length - 1];
+          this.plushCats.push({
+            x: Math.round(hostP.x + hostP.w * 0.3),
+            y: hostP.y,
+            color: bodyC,
+            earColor: earC,
+            facing: (i % 4 === 0) ? 1 : -1
+          });
+        }
+      }
     }
   }
 
@@ -243,10 +297,15 @@ class Level2Controller {
       coyote: 0,
       crawling: false,
       hidden: false,
+      distractedTimer: 0,
+      distractTarget: null,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
     };
+
+    for (const m of this.mouseTraps) { m.cooldown = 0; m.ringT = 0; }
+    for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
 
     const startRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
     const startPlat = this.platforms[this.racPlatformRoute[startRouteIdx]];
@@ -629,32 +688,52 @@ class Level2Controller {
     cat.scaleX += (1 - cat.scaleX) * Math.min(1, dt * 12);
     cat.scaleY += (1 - cat.scaleY) * Math.min(1, dt * 12);
 
-    cat.crawling = Boolean(this.keys.down);
-    cat.hidden = false;
-
-    const moveDir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
-    const maxSpeed = cat.crawling ? 145 : 255;
-    if (moveDir !== 0) {
-      cat.facing = moveDir;
-      cat.vx += (moveDir * maxSpeed - cat.vx) * Math.min(1, dt * 14);
-      if (cat.onGround) cat.runPhase += dt * (cat.crawling ? 8 : 13.5);
-    } else {
-      cat.vx *= Math.pow(0.001, dt);
-      if (Math.abs(cat.vx) < 4) cat.vx = 0;
-    }
-
-    if (cat.onGround) cat.coyote = 0.11;
-    else cat.coyote = Math.max(0, cat.coyote - dt);
-
-    if (this.jumpQueued) {
+    // If distracted by a hanging cat-string toy, Mabel playfully bats at it for ~2s!
+    if (cat.distractedTimer > 0) {
+      cat.distractedTimer = Math.max(0, cat.distractedTimer - dt);
+      cat.crawling = false;
+      cat.hidden = false;
       this.jumpQueued = false;
-      if (cat.onGround || cat.coyote > 0) {
-        cat.vy = -665;
-        cat.onGround = false;
-        cat.coyote = 0;
-        cat.scaleX = 0.84;
-        cat.scaleY = 1.22;
-        this.sound.carpetJump();
+      if (cat.distractTarget) {
+        const pullX = cat.distractTarget.x - 10;
+        cat.x += (pullX - cat.x) * Math.min(1, dt * 8);
+        cat.facing = cat.distractTarget.x >= cat.x ? 1 : -1;
+        cat.distractTarget.swingBoost = 1.0;
+      }
+      cat.vx = 0;
+      cat.runPhase += dt * 20;
+      cat.scaleY = 1 + Math.sin(this.time * 20) * 0.08;
+      if (cat.distractedTimer <= 0) {
+        cat.distractTarget = null;
+      }
+    } else {
+      cat.crawling = Boolean(this.keys.down);
+      cat.hidden = false;
+
+      const moveDir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
+      const maxSpeed = cat.crawling ? 145 : 255;
+      if (moveDir !== 0) {
+        cat.facing = moveDir;
+        cat.vx += (moveDir * maxSpeed - cat.vx) * Math.min(1, dt * 14);
+        if (cat.onGround) cat.runPhase += dt * (cat.crawling ? 8 : 13.5);
+      } else {
+        cat.vx *= Math.pow(0.001, dt);
+        if (Math.abs(cat.vx) < 4) cat.vx = 0;
+      }
+
+      if (cat.onGround) cat.coyote = 0.11;
+      else cat.coyote = Math.max(0, cat.coyote - dt);
+
+      if (this.jumpQueued) {
+        this.jumpQueued = false;
+        if (cat.onGround || cat.coyote > 0) {
+          cat.vy = -665;
+          cat.onGround = false;
+          cat.coyote = 0;
+          cat.scaleX = 0.84;
+          cat.scaleY = 1.22;
+          this.sound.carpetJump();
+        }
       }
     }
 
@@ -694,6 +773,65 @@ class Level2Controller {
       return;
     }
 
+    // Check Plush Cat Disguises: Mabel becomes INVISIBLE when overlapping a plush cat AND crouching (S / Down)!
+    if (cat.crawling && cat.distractedTimer <= 0) {
+      for (const pc of this.plushCats) {
+        if (Math.abs(cat.x - pc.x) < 28 && Math.abs(cat.y - pc.y) < 24) {
+          cat.hidden = true;
+          break;
+        }
+      }
+    }
+
+    // Update Squeaky Mouse Traps (stepping through makes noise & alerts the raccoon!)
+    const alertRaccoonNoise = (label) => {
+      const rac = this.raccoon;
+      if (!rac.active) return;
+      if (!rac.chasing) {
+        this.sound.spottedAlert();
+        this.addPopup(rac.x, rac.y - 54, label, '#ff5c7a', 20);
+      }
+      rac.chasing = true;
+      rac.alert = true;
+      rac.pauseTimer = 0;
+      rac.chaseTimer = Math.max(rac.chaseTimer, 3.2);
+    };
+
+    for (const m of this.mouseTraps) {
+      if (m.cooldown > 0) m.cooldown = Math.max(0, m.cooldown - dt);
+      if (m.ringT > 0) m.ringT = Math.max(0, m.ringT - dt);
+      if (m.cooldown <= 0 && Math.abs(cat.x - m.x) < 24 && Math.abs(cat.y - m.y) < 22) {
+        m.cooldown = 4.2;
+        m.ringT = 0.85;
+        this.sound.toySqueak();
+        this.addPopup(m.x, m.y - 32, 'SQUEAK!! 🐭', '#ff8fab', 19);
+        alertRaccoonNoise('! HEARD SQUEAK!');
+      }
+    }
+
+    // Update Hanging Cat-String Traps (passing through distracts Mabel for 2s & alerts the raccoon!)
+    for (const s of this.stringTraps) {
+      if (s.cooldown > 0) s.cooldown = Math.max(0, s.cooldown - dt);
+      if (s.ringT > 0) s.ringT = Math.max(0, s.ringT - dt);
+      if (s.swingBoost > 0) s.swingBoost = Math.max(0, s.swingBoost - dt * 0.9);
+      if (
+        s.cooldown <= 0 &&
+        cat.distractedTimer <= 0 &&
+        Math.abs(cat.x - s.x) < 22 &&
+        cat.y >= s.topY + 14 &&
+        cat.y <= s.platY + 12
+      ) {
+        s.cooldown = 6.0;
+        s.ringT = 1.1;
+        s.swingBoost = 1.0;
+        cat.distractedTimer = 2.0;
+        cat.distractTarget = s;
+        this.sound.stringJingle();
+        this.addPopup(s.x, s.bottomY - 22, 'OOOOH STRING!! 🧶', '#ffd166', 19);
+        alertRaccoonNoise('! HEARD TOY!');
+      }
+    }
+
     // Update camera first so the raccoon always knows the exact visible viewport bounds!
     const z = this._getZoom(viewH);
     const effW = viewW / z;
@@ -715,7 +853,7 @@ class Level2Controller {
       const dy = cat.y - rac.y;
       const dist = Math.hypot(dx, dy);
       const inFront = Math.sign(dx) === rac.facing;
-      const spottedInCone = inFront && Math.abs(dx) < 185 && Math.abs(dy) < 62;
+      const spottedInCone = !cat.hidden && inFront && Math.abs(dx) < 185 && Math.abs(dy) < 62;
 
       if (spottedInCone) {
         if (!rac.chasing) {
@@ -736,8 +874,8 @@ class Level2Controller {
         }
       }
 
-      // Only actually touching the cat ends Level 2!
-      if (dist < 30) {
+      // Only actually touching the cat (while not hidden inside a plush cat) ends Level 2!
+      if (!cat.hidden && dist < 30) {
         rac.alert = true;
         this.sound.dogBark(true);
         this._triggerFail('THE RACCOON CAUGHT YOU!', 'Outrun him across the upper and lower cat-tree perches to reach the exit window!');
@@ -1217,6 +1355,115 @@ class Level2Controller {
       }
     }
 
+    // Draw Plush Cat Disguises (crouch inside them to turn invisible!)
+    for (const pc of this.plushCats) {
+      ctx.save();
+      ctx.translate(pc.x, pc.y);
+      ctx.scale(pc.facing, 1);
+      // Soft plush body
+      ctx.fillStyle = pc.color;
+      ctx.beginPath();
+      ctx.ellipse(0, -13, 18, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Plush head + pointed ears
+      ctx.beginPath();
+      ctx.arc(10, -24, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pc.earColor;
+      ctx.beginPath();
+      ctx.moveTo(4, -31); ctx.lineTo(7, -39); ctx.lineTo(12, -32);
+      ctx.moveTo(12, -32); ctx.lineTo(17, -39); ctx.lineTo(19, -30);
+      ctx.fill();
+      // Cute button eyes & stitched nose
+      ctx.fillStyle = '#241c30';
+      ctx.beginPath();
+      ctx.arc(13, -25, 1.8, 0, Math.PI * 2);
+      ctx.arc(18, -25, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff6b8b';
+      ctx.beginPath();
+      ctx.arc(15.5, -22.5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      // Little white fabric plush tag on the back
+      ctx.fillStyle = '#fff5e4';
+      ctx.fillRect(-19, -12, 6, 4);
+      ctx.restore();
+    }
+
+    // Draw Squeaky Toy Mouse / Rat Traps
+    for (const m of this.mouseTraps) {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.scale(m.facing, 1);
+      // Curly tail
+      ctx.strokeStyle = '#ff9eb5';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-11, -5);
+      ctx.quadraticCurveTo(-20, -12, -16, -2);
+      ctx.stroke();
+      // Plush mouse body
+      ctx.fillStyle = '#9aa5b4';
+      ctx.beginPath();
+      ctx.ellipse(0, -6, 12, 6.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Round pink ears + bead eye + pink nose
+      ctx.fillStyle = '#ff9eb5';
+      ctx.beginPath();
+      ctx.arc(5, -12, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e1b2e';
+      ctx.beginPath();
+      ctx.arc(8, -7, 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff5c8a';
+      ctx.beginPath();
+      ctx.arc(12, -5.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (m.ringT > 0) {
+        const p = 1 - m.ringT / 0.85;
+        ctx.strokeStyle = `rgba(255, 143, 171, ${1 - p})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y - 8, 10 + p * 48, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // Draw Hanging Cat-String Toys (distract Mabel into playing & alert raccoon!)
+    for (const s of this.stringTraps) {
+      const swayAmp = 7 + s.swingBoost * 16;
+      const sway = Math.sin(this.time * (s.swingBoost > 0 ? 14 : 2.6) + s.x * 0.02) * swayAmp;
+      const tipX = s.x + sway;
+      const tipY = s.bottomY;
+      ctx.strokeStyle = '#f5e6cc';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.topY);
+      ctx.quadraticCurveTo(s.x + sway * 0.45, (s.topY + tipY) * 0.5, tipX, tipY);
+      ctx.stroke();
+      // Fluffy colorful pom-pom + tiny golden bell
+      ctx.fillStyle = s.color;
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath();
+      ctx.arc(tipX, tipY + 7, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (s.ringT > 0) {
+        const p = 1 - s.ringT / 1.1;
+        ctx.strokeStyle = `rgba(255, 209, 102, ${1 - p})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 12 + p * 54, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
     // Draw Raccoon walking/jumping on the cat trees + vision cone (scaled to 0.52x!)
     if (this.raccoon.active) {
       const r = this.raccoon;
@@ -1246,9 +1493,10 @@ class Level2Controller {
       ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 38);
     }
 
-    // Draw Mabel (or equipped cat!) comfortably scaled (0.52x) to match the sleeker cat trees!
+    // Draw Mabel (or equipped cat!) comfortably scaled (0.52x) — translucent & invisible when crouched in a plush cat!
     const cat = this.cat;
     ctx.save();
+    if (cat.hidden) ctx.globalAlpha = 0.34;
     ctx.translate(cat.x, cat.y);
     ctx.scale(cat.facing * 0.52 * (cat.crawling ? 1.12 : 1), 0.52 * (cat.crawling ? 0.62 : 1));
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
@@ -1272,6 +1520,18 @@ class Level2Controller {
       this.time
     );
     ctx.restore();
+
+    if (cat.hidden) {
+      ctx.fillStyle = 'rgba(110, 247, 183, 0.92)';
+      ctx.font = "700 13px 'Fredoka', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText('HIDDEN', cat.x, cat.y - 34);
+    } else if (cat.distractedTimer > 0) {
+      ctx.fillStyle = '#ffd166';
+      ctx.font = "700 13px 'Fredoka', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText('PLAYING!', cat.x, cat.y - 42);
+    }
 
     if (this.phase === 'intro') {
       const effW = viewW / z;
