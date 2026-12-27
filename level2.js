@@ -482,9 +482,9 @@ class Level2Controller {
 
     if (rac.state === 'walk') {
       // Walk strictly on top of the current cat-tree perch!
-      const walkSpeed = rac.chasing ? 255 : 165;
+      const walkSpeed = rac.chasing ? 205 : 132;
       rac.y = currPlat.y;
-      rac.runPhase += dt * (rac.chasing ? 20 : 13);
+      rac.runPhase += dt * (rac.chasing ? 16 : 11);
 
       // If chasing on the EXACT same vertical level & platform as Mabel, sprint straight at her!
       const onSameLevel = Math.abs(this.cat.y - currPlat.y) <= 28;
@@ -549,7 +549,7 @@ class Level2Controller {
         rac.facing = rac.jumpEndX >= rac.jumpStartX ? 1 : -1;
         rac.jumpT = 0;
         const dist = Math.hypot(rac.jumpEndX - rac.jumpStartX, rac.jumpEndY - rac.jumpStartY);
-        rac.jumpDur = Math.max(0.28, Math.min(0.58, dist / (rac.chasing ? 460 : 340)));
+        rac.jumpDur = Math.max(0.32, Math.min(0.66, dist / (rac.chasing ? 375 : 285)));
       } else {
         rac.facing = dxToEdge >= 0 ? 1 : -1;
         rac.x += rac.facing * walkSpeed * dt;
@@ -633,11 +633,11 @@ class Level2Controller {
     cat.hidden = false;
 
     const moveDir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
-    const maxSpeed = cat.crawling ? 175 : 315;
+    const maxSpeed = cat.crawling ? 145 : 255;
     if (moveDir !== 0) {
       cat.facing = moveDir;
       cat.vx += (moveDir * maxSpeed - cat.vx) * Math.min(1, dt * 14);
-      if (cat.onGround) cat.runPhase += dt * (cat.crawling ? 9 : 16);
+      if (cat.onGround) cat.runPhase += dt * (cat.crawling ? 8 : 13.5);
     } else {
       cat.vx *= Math.pow(0.001, dt);
       if (Math.abs(cat.vx) < 4) cat.vx = 0;
