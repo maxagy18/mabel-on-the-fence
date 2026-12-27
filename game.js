@@ -211,11 +211,11 @@
   function initFenceSegments() {
     state.fenceSegments = [];
     state.lastFenceTier = 1;
-    // Start with a comfortable flat opening fence
-    const startW = Math.max(state.width * 0.9, 820);
+    // Start with a wide flat opening fence extending well off-screen left for zoomed close-up!
+    const startW = Math.max(state.width * 1.25, 1180);
     state.fenceSegments.push({
-      x: -80,
-      w: startW,
+      x: -420,
+      w: startW + 420,
       tier: 1,
       y: state.fenceY + getTierOffset(1)
     });
@@ -223,7 +223,7 @@
   }
 
   function ensureFenceCoverage() {
-    while (state.fenceSegments.length > 0 && state.fenceSegments[0].x + state.fenceSegments[0].w < -160) {
+    while (state.fenceSegments.length > 0 && state.fenceSegments[0].x + state.fenceSegments[0].w < -460) {
       state.fenceSegments.shift();
     }
     let rightEdge = state.fenceSegments.length > 0
@@ -281,13 +281,29 @@
   }
 
   function getCatStartX() {
-    return state.width < 560
-      ? Math.max(76, Math.round(state.width * 0.21))
-      : Math.max(115, Math.min(240, state.width * 0.22));
+    // Position couch & cat slightly left of center so the close-up & transition into center is one clean motion!
+    return Math.round(state.width * (state.width < 560 ? 0.34 : 0.36));
   }
 
   function getCatCenterX() {
-    return Math.round(state.width * (state.width < 560 ? 0.38 : 0.44));
+    return Math.round(state.width * (state.width < 560 ? 0.42 : 0.46));
+  }
+
+  function setCameraImmediate(zoom, worldX, worldY) {
+    state.camera.zoom = zoom;
+    state.camera.worldX = worldX;
+    state.camera.worldY = worldY;
+    state.camera.screenX = state.width * 0.5;
+    state.camera.screenY = state.height * 0.58;
+  }
+
+  function lerpCamera(targetZoom, targetWorldX, targetWorldY, rate, dt) {
+    const k = 1 - Math.exp(-rate * dt);
+    state.camera.zoom += (targetZoom - state.camera.zoom) * k;
+    state.camera.worldX += (targetWorldX - state.camera.worldX) * k;
+    state.camera.worldY += (targetWorldY - state.camera.worldY) * k;
+    state.camera.screenX = state.width * 0.5;
+    state.camera.screenY = state.height * 0.58;
   }
 
   function resize() {
@@ -306,7 +322,7 @@
 
     if (state.mode !== 'playing') {
       state.cat.x = getCatStartX();
-    } else if (state.playTime > 1.4) {
+    } else if (state.playTime > 1.2) {
       state.cat.x = getCatCenterX();
     }
     state.catFenceY = getFenceYAt(state.cat.x);
@@ -320,11 +336,7 @@
         couchX: state.cat.x,
         couchAlpha: 1
       };
-      state.camera.zoom = 1.58;
-      state.camera.worldX = state.cat.x + 8;
-      state.camera.worldY = state.catFenceY - 62;
-      state.camera.screenX = state.width * 0.5;
-      state.camera.screenY = state.height * 0.62;
+      setCameraImmediate(1.52, state.cat.x, state.catFenceY - 72);
     }
     if (state.cat.onGround || state.mode === 'title') {
       state.cat.y = state.catFenceY;
@@ -636,11 +648,7 @@
     };
     state.cat.y = state.catFenceY - 40;
     state.cat.onGround = false;
-    state.camera.zoom = 1.62;
-    state.camera.worldX = state.cat.x + 8;
-    state.camera.worldY = state.catFenceY - 72;
-    state.camera.screenX = state.width * 0.5;
-    state.camera.screenY = state.height * 0.62;
+    setCameraImmediate(1.52, state.cat.x, state.catFenceY - 72);
     titleScreen.classList.add('hidden');
     pauseScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
@@ -1192,19 +1200,13 @@
       state.catFenceY = getFenceYAt(state.cat.x);
       const cat = state.cat;
 
-      // Smooth cinematic camera: close-up (1.62x) on couch & raccoon, then slowly zoom out to 1.0x!
-      const zoomOutProg = Math.min(1, Math.max(0, (intro.t - 0.55) / 1.75));
-      const easeOut = 1 - Math.pow(1 - zoomOutProg, 2);
-      const targetZoom = 1.62 - easeOut * 0.62;
-      const targetWorldX = (intro.couchX + 8) * (1 - easeOut) + (state.width * 0.5) * easeOut;
-      const targetWorldY = (state.catFenceY - 72) * (1 - easeOut) + (state.height * 0.5) * easeOut;
-      const targetScreenX = state.width * 0.5;
-      const targetScreenY = (state.height * 0.62) * (1 - easeOut) + (state.height * 0.5) * easeOut;
-      state.camera.zoom += (targetZoom - state.camera.zoom) * Math.min(1, dt * 6);
-      state.camera.worldX += (targetWorldX - state.camera.worldX) * Math.min(1, dt * 6);
-      state.camera.worldY += (targetWorldY - state.camera.worldY) * Math.min(1, dt * 6);
-      state.camera.screenX += (targetScreenX - state.camera.screenX) * Math.min(1, dt * 6);
-      state.camera.screenY += (targetScreenY - state.camera.screenY) * Math.min(1, dt * 6);
+      // One clean, continuous zoom-out from close-up (1.52x) on the couch down to 1.0x!
+      const zoomOutProg = Math.min(1, Math.max(0, (intro.t - 0.35) / 1.85));
+      const smooth = zoomOutProg * zoomOutProg * (3 - 2 * zoomOutProg);
+      const targetZoom = 1.52 - smooth * 0.52;
+      const targetWorldX = intro.couchX + smooth * (getCatCenterX() - intro.couchX + 24);
+      const targetWorldY = state.catFenceY - 72;
+      lerpCamera(targetZoom, targetWorldX, targetWorldY, 6, dt);
 
       if (intro.t >= 1.35 && !intro.splashed) {
         intro.splashed = true;
@@ -1303,11 +1305,7 @@
         state.intro.couchX = state.cat.x;
         state.intro.couchAlpha = 1;
       }
-      state.camera.zoom += (1.58 - state.camera.zoom) * Math.min(1, dt * 5);
-      state.camera.worldX += ((state.cat.x + 8) - state.camera.worldX) * Math.min(1, dt * 5);
-      state.camera.worldY += ((state.catFenceY - 62) - state.camera.worldY) * Math.min(1, dt * 5);
-      state.camera.screenX = state.width * 0.5;
-      state.camera.screenY = state.height * 0.62;
+      lerpCamera(1.52, state.cat.x, state.catFenceY - 72, 5, dt);
       state.phaseFloat += dt * 0.02;
       updateParticles(dt);
       updatePopups(dt);
@@ -1316,11 +1314,7 @@
 
     // Background idle run on gameover / shop-from-gameover
     if (state.mode !== 'playing') {
-      state.camera.zoom += (1.0 - state.camera.zoom) * Math.min(1, dt * 4);
-      state.camera.worldX += (state.width * 0.5 - state.camera.worldX) * Math.min(1, dt * 4);
-      state.camera.worldY += (state.height * 0.5 - state.camera.worldY) * Math.min(1, dt * 4);
-      state.camera.screenX = state.width * 0.5;
-      state.camera.screenY = state.height * 0.5;
+      lerpCamera(1.0, state.width * 0.5, state.fenceY - 72, 4, dt);
       const idleSpeed = 165;
       const idx = idleSpeed * dt;
       state.scroll += idx;
@@ -1340,17 +1334,12 @@
 
     // Active gameplay speed ramps up smoothly (slowed when hurt; boosted from litter box or hawk!)
     state.playTime += dt;
-    // Smoothly glide cat to the horizontal center of the screen at the start of the run,
-    // then gently zoom in slightly once centered!
+    // One clean motion: glide cat into center, then gently zoom in slightly (1.0 -> 1.08)!
     const centerCatX = getCatCenterX();
-    state.cat.x += (centerCatX - state.cat.x) * Math.min(1, dt * 2.8);
-    const centered = Math.abs(state.cat.x - centerCatX) < 18 || state.playTime > 1.25;
-    const targetPlayZoom = centered ? 1.1 : 1.0;
-    state.camera.zoom += (targetPlayZoom - state.camera.zoom) * Math.min(1, dt * 2.2);
-    state.camera.worldX += ((state.cat.x + 30) - state.camera.worldX) * Math.min(1, dt * 3);
-    state.camera.worldY += ((state.fenceY - 55) - state.camera.worldY) * Math.min(1, dt * 3);
-    state.camera.screenX += (state.width * 0.5 - state.camera.screenX) * Math.min(1, dt * 3);
-    state.camera.screenY += (state.height * 0.58 - state.camera.screenY) * Math.min(1, dt * 3);
+    state.cat.x += (centerCatX - state.cat.x) * (1 - Math.exp(-3.2 * dt));
+    const centered = Math.abs(state.cat.x - centerCatX) < 12 || state.playTime > 0.9;
+    const targetPlayZoom = centered ? 1.08 : 1.0;
+    lerpCamera(targetPlayZoom, centerCatX + 24, state.fenceY - 72, 2.4, dt);
 
     const baseSpeed = Math.min(720, 385 + state.distance * 0.0085);
     const slowMult = state.cat.slowTimer > 0 ? 0.68 : 1.0;
