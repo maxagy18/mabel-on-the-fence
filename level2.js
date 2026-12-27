@@ -828,10 +828,9 @@ class Level2Controller {
       }
     }
 
-    // Update Hanging Cat-String Traps (passing through distracts Mabel for 2s & draws the raccoon to the TOY!)
+    // Update Hanging Cat-String Traps (passing through silently distracts Mabel for 2s — no noise, does NOT alert raccoon!)
     for (const s of this.stringTraps) {
       if (s.cooldown > 0) s.cooldown = Math.max(0, s.cooldown - dt);
-      if (s.ringT > 0) s.ringT = Math.max(0, s.ringT - dt);
       if (s.swingBoost > 0) s.swingBoost = Math.max(0, s.swingBoost - dt * 0.9);
       if (
         s.cooldown <= 0 &&
@@ -841,13 +840,10 @@ class Level2Controller {
         cat.y <= s.platY + 12
       ) {
         s.cooldown = 6.0;
-        s.ringT = 1.1;
         s.swingBoost = 1.0;
         cat.distractedTimer = 2.0;
         cat.distractTarget = s;
-        this.sound.stringJingle();
         this.addPopup(s.x, s.bottomY - 22, 'OOOOH STRING!! 🧶', '#ffd166', 19);
-        alertRaccoonToToy(s.x, s.platY, '? HEARD TOY!');
       }
     }
 
@@ -1352,7 +1348,7 @@ class Level2Controller {
       }
     }
 
-    // Draw Cat-Tree Perches & Rope Bridges
+    // Draw Cat-Tree Perches
     for (const p of this.platforms) {
       ctx.fillStyle = p.color;
       ctx.beginPath();
@@ -1360,20 +1356,6 @@ class Level2Controller {
       ctx.fill();
       ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
       ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 4);
-
-      if (p.tree && p.w >= 145) {
-        const swing = Math.sin(this.time * 2.5 + p.x * 0.01) * 4;
-        ctx.strokeStyle = 'rgba(255, 240, 220, 0.55)';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(p.x + 20, p.y + p.h);
-        ctx.lineTo(p.x + 20 + swing, p.y + p.h + 21);
-        ctx.stroke();
-        ctx.fillStyle = '#ff8fab';
-        ctx.beginPath();
-        ctx.arc(p.x + 20 + swing, p.y + p.h + 24, 5.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
 
     // Draw Plush Cat Disguises (crouch inside them to turn invisible!)
@@ -1453,7 +1435,7 @@ class Level2Controller {
       }
     }
 
-    // Draw Hanging Cat-String Toys (distract Mabel into playing & alert raccoon!)
+    // Draw Hanging Cat-String Toys (silently distract Mabel into playing!)
     for (const s of this.stringTraps) {
       const swayAmp = 7 + s.swingBoost * 16;
       const sway = Math.sin(this.time * (s.swingBoost > 0 ? 14 : 2.6) + s.x * 0.02) * swayAmp;
@@ -1465,24 +1447,11 @@ class Level2Controller {
       ctx.moveTo(s.x, s.topY);
       ctx.quadraticCurveTo(s.x + sway * 0.45, (s.topY + tipY) * 0.5, tipX, tipY);
       ctx.stroke();
-      // Fluffy colorful pom-pom + tiny golden bell
+      // Fluffy colorful pom-pom at the tip
       ctx.fillStyle = s.color;
       ctx.beginPath();
       ctx.arc(tipX, tipY, 7.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ffe066';
-      ctx.beginPath();
-      ctx.arc(tipX, tipY + 7, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      if (s.ringT > 0) {
-        const p = 1 - s.ringT / 1.1;
-        ctx.strokeStyle = `rgba(255, 209, 102, ${1 - p})`;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(tipX, tipY, 12 + p * 54, 0, Math.PI * 2);
-        ctx.stroke();
-      }
     }
 
     // Draw Raccoon walking/jumping on the cat trees + vision cone (scaled to 0.52x!)
