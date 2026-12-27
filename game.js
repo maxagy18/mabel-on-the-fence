@@ -85,9 +85,10 @@
       const owned = Array.isArray(raw.owned) && raw.owned.includes('mabel') ? raw.owned : ['mabel'];
       const equipped = owned.includes(raw.equipped) ? raw.equipped : 'mabel';
       const treats = Number.isFinite(raw.treats) && raw.treats >= 0 ? Math.floor(raw.treats) : 0;
-      return { treats, owned, equipped };
+      const level2Unlocked = Boolean(raw.level2Unlocked);
+      return { treats, owned, equipped, level2Unlocked };
     } catch {
-      return { treats: 0, owned: ['mabel'], equipped: 'mabel' };
+      return { treats: 0, owned: ['mabel'], equipped: 'mabel', level2Unlocked: false };
     }
   }
 
@@ -117,6 +118,13 @@
     if (shopCountTitleEl) shopCountTitleEl.textContent = `🐟 ${shop.treats.toLocaleString()}`;
     if (shopCountOverEl) shopCountOverEl.textContent = `🐟 ${shop.treats.toLocaleString()}`;
     if (shopCountVictoryEl) shopCountVictoryEl.textContent = `🐟 ${shop.treats.toLocaleString()}`;
+    if (startLevel2Btn) {
+      const unlocked = Boolean(shop.level2Unlocked);
+      startLevel2Btn.classList.toggle('locked', !unlocked);
+      startLevel2Btn.innerHTML = unlocked
+        ? '<span>🏠 LEVEL 2: CAT TREES</span>'
+        : '<span>🔒 LEVEL 2 (BEAT LVL 1)</span>';
+    }
   }
 
   const state = {
@@ -999,6 +1007,7 @@
     if (earnedTokens > 0) {
       shop.treats += earnedTokens;
     }
+    shop.level2Unlocked = true;
     saveShopData();
     syncSkinLabels();
 
@@ -2293,7 +2302,19 @@
   }
 
   startBtn.addEventListener('click', () => startGame('story'));
-  if (startLevel2Btn) startLevel2Btn.addEventListener('click', () => startLevel2(true));
+  if (startLevel2Btn) {
+    startLevel2Btn.addEventListener('click', () => {
+      if (!shop.level2Unlocked) {
+        sound.unlock();
+        sound.cantAfford();
+        startLevel2Btn.classList.remove('shake-no');
+        void startLevel2Btn.offsetWidth;
+        startLevel2Btn.classList.add('shake-no');
+        return;
+      }
+      startLevel2(true);
+    });
+  }
   if (startEndlessBtn) startEndlessBtn.addEventListener('click', () => startGame('endless'));
   if (victoryLevel2Btn) victoryLevel2Btn.addEventListener('click', () => startLevel2(true));
   if (l2MenuBtn) l2MenuBtn.addEventListener('click', returnToTitle);
