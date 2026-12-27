@@ -14,13 +14,13 @@ class Level2Controller {
     this.clanged = false;
     this.racEntered = false;
 
-    // Panned-out camera zoom (0.78x) so much more of the Cat Tree House fits on screen at once!
-    this.zoom = 0.78;
+    // Balanced camera zoom (0.90x) so ceiling, cat trees, and floor frame the room cleanly with zero empty gaps!
+    this.zoom = 0.9;
 
     // Much longer multi-room Cat Tree House!
     this.worldW = 5440;
-    this.worldH = 820;
-    this.floorY = 760;
+    this.worldH = 740;
+    this.floorY = 690;
 
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
@@ -588,31 +588,29 @@ class Level2Controller {
       }
     }
 
-    // Panned-out camera (0.78x): stays still horizontally until Mabel reaches screen center,
-    // and anchors vertically so the Cat Tree House fills the screen cleanly with zero empty space at the bottom!
+    // Balanced camera (0.90x): centers the room cleanly between ceiling and floor with zero empty space!
     const effW = viewW / this.zoom;
     const effH = viewH / this.zoom;
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
     const targetCamY = effH >= this.worldH
-      ? (this.worldH - effH)
-      : Math.max(0, Math.min(this.worldH - effH, cat.y - effH * 0.58));
+      ? (this.worldH - effH) * 0.5
+      : Math.max(0, Math.min(this.worldH - effH, cat.y - effH * 0.55));
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
     this.cam.y += (targetCamY - this.cam.y) * (1 - Math.exp(-7 * dt));
   }
 
   _drawCatThemedWalls(ctx) {
-    // Cozy warm cat-house wallpaper stripes (extended upward for tall screens!)
+    // Cozy warm cat-house wallpaper stripes
     ctx.fillStyle = 'rgba(255, 240, 220, 0.035)';
     for (let wx = 0; wx < this.worldW; wx += 96) {
-      ctx.fillRect(wx, -400, 44, this.floorY + 400);
+      ctx.fillRect(wx, 48, 44, this.floorY - 48);
     }
 
     // Repeating subtle paw-print wallpaper pattern!
     ctx.fillStyle = 'rgba(255, 224, 178, 0.07)';
     for (let wx = 48; wx < this.worldW; wx += 140) {
-      for (let wy = -175; wy < this.floorY - 80; wy += 125) {
+      for (let wy = 95; wy < this.floorY - 80; wy += 125) {
         const px = wx + ((Math.floor(wy / 125) % 2) * 70);
-        // Cute paw print motif
         ctx.beginPath();
         ctx.arc(px, wy, 7, 0, Math.PI * 2);
         ctx.arc(px - 8, wy - 8, 3.2, 0, Math.PI * 2);
@@ -622,14 +620,103 @@ class Level2Controller {
       }
     }
 
+    // Cozy wooden ceiling with exposed rafters, crown molding & warm hanging pendant lights!
+    ctx.fillStyle = '#3b2419';
+    ctx.fillRect(0, -300, this.worldW, 344);
+    // Crown molding trim
+    ctx.fillStyle = '#6b4228';
+    ctx.fillRect(0, 40, this.worldW, 12);
+    ctx.fillStyle = 'rgba(255, 232, 198, 0.22)';
+    ctx.fillRect(0, 50, this.worldW, 3);
+    // Vertical ceiling beams & glowing warm pendant lamps
+    for (let bx = 180; bx < this.worldW; bx += 380) {
+      ctx.fillStyle = '#52321e';
+      ctx.fillRect(bx - 12, 0, 24, 54);
+      // Warm hanging lamp
+      const lx = bx + 190;
+      ctx.strokeStyle = '#241816';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(lx, 52);
+      ctx.lineTo(lx, 96);
+      ctx.stroke();
+      // Soft lamp glow cone
+      const lg = ctx.createRadialGradient(lx, 108, 6, lx, 120, 120);
+      lg.addColorStop(0, 'rgba(255, 230, 150, 0.24)');
+      lg.addColorStop(1, 'rgba(255, 230, 150, 0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.arc(lx, 120, 120, 0, Math.PI * 2);
+      ctx.fill();
+      // Lampshade
+      ctx.fillStyle = '#f2c166';
+      ctx.beginPath();
+      ctx.moveTo(lx - 18, 106);
+      ctx.lineTo(lx + 18, 106);
+      ctx.lineTo(lx + 10, 92);
+      ctx.lineTo(lx - 10, 92);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     // Cozy wooden wainscot / baseboard trim along bottom of wall
     ctx.fillStyle = '#47314a';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 64);
     ctx.fillStyle = 'rgba(255, 230, 200, 0.14)';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 4);
 
-    // Framed cat-art portraits & cat-ear wall clocks spaced throughout the long house!
-    for (let fx = 340; fx < this.worldW - 260; fx += 460) {
+    // Bright cozy house windows showing twilight sky, curtains & diagonal sunbeams!
+    for (let wx = 440; wx < this.worldW - 360; wx += 580) {
+      // Soft window sunbeam shaft
+      ctx.fillStyle = 'rgba(255, 236, 178, 0.05)';
+      ctx.beginPath();
+      ctx.moveTo(wx, 105);
+      ctx.lineTo(wx + 150, 105);
+      ctx.lineTo(wx + 240, this.floorY);
+      ctx.lineTo(wx + 70, this.floorY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Twilight sky glass pane
+      const wGrad = ctx.createLinearGradient(wx, 105, wx, 295);
+      wGrad.addColorStop(0, '#3c4f8c');
+      wGrad.addColorStop(0.6, '#b06a8a');
+      wGrad.addColorStop(1, '#f4b07e');
+      ctx.fillStyle = wGrad;
+      ctx.fillRect(wx, 105, 150, 190);
+
+      // Cute curtains framing left & right of window
+      ctx.fillStyle = '#8c3b55';
+      ctx.beginPath();
+      ctx.moveTo(wx - 8, 98);
+      ctx.lineTo(wx + 28, 98);
+      ctx.quadraticCurveTo(wx + 18, 195, wx + 2, 298);
+      ctx.lineTo(wx - 8, 298);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(wx + 158, 98);
+      ctx.lineTo(wx + 122, 98);
+      ctx.quadraticCurveTo(wx + 132, 195, wx + 148, 298);
+      ctx.lineTo(wx + 158, 298);
+      ctx.closePath();
+      ctx.fill();
+
+      // Wooden window frame & mullions + windowsill
+      ctx.strokeStyle = '#efe2cc';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(wx, 105, 150, 190);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(wx + 75, 105); ctx.lineTo(wx + 75, 295);
+      ctx.moveTo(wx, 200); ctx.lineTo(wx + 150, 200);
+      ctx.stroke();
+      ctx.fillStyle = '#dfd0b8';
+      ctx.fillRect(wx - 10, 295, 170, 10);
+    }
+
+    // Framed cat-art portraits & cat-ear wall clocks spaced nicely between windows!
+    for (let fx = 280; fx < this.worldW - 260; fx += 580) {
       const idx = Math.floor(fx / 460);
       if (idx % 3 === 0) {
         // Framed Cat Portrait Painting
@@ -700,19 +787,6 @@ class Level2Controller {
         ctx.fill();
       }
     }
-
-    // Large glowing backyard windows spaced nicely along the wall
-    for (let wx = 560; wx < this.worldW - 420; wx += 920) {
-      ctx.fillStyle = 'rgba(130, 195, 255, 0.13)';
-      ctx.fillRect(wx, 105, 145, 200);
-      ctx.strokeStyle = 'rgba(255, 240, 220, 0.22)';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(wx, 105, 145, 200);
-      ctx.beginPath();
-      ctx.moveTo(wx + 72.5, 105); ctx.lineTo(wx + 72.5, 305);
-      ctx.moveTo(wx, 205); ctx.lineTo(wx + 145, 205);
-      ctx.stroke();
-    }
   }
 
   render(ctx, viewW, viewH) {
@@ -731,10 +805,10 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply panned-out camera zoom (0.78x) with bottom anchored cleanly so there is never empty space below the floor!
+    // Apply balanced camera zoom (0.90x) cleanly centered between ceiling and floor!
     const effH = viewH / this.zoom;
     if (this.phase === 'intro' && effH >= this.worldH) {
-      this.cam.y = this.worldH - effH;
+      this.cam.y = (this.worldH - effH) * 0.5;
     }
     ctx.scale(this.zoom, this.zoom);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
@@ -918,6 +992,23 @@ class Level2Controller {
       { x: rightStart, w: rightW, y: fy + 34, seed: 3 }
     ];
     this.renderer.drawFence(ctx, w, h, segs, fy, 0);
+
+    // Level 1 cameos on the left side of the couch: potted cactus, thorny rose, scurrying lizard & flying birds!
+    const leftY = fy - 36;
+    this.renderer.drawPlant(ctx, { x: midStart - 135, w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
+    this.renderer.drawPlant(ctx, { x: midStart - 290, w: 56, h: 58, kind: 'rose', phase: 1.8 }, leftY, this.time);
+    const lizX = midStart - 205 + Math.sin(this.time * 1.4) * 24;
+    this.renderer.drawLizard(ctx, { x: lizX, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }, leftY, this.time);
+    this.renderer.drawBird(
+      ctx,
+      { x: ((midStart - 90 - this.time * 55) % (w + 180) + (w + 180)) % (w + 180) - 90, y: leftY - 145 + Math.sin(this.time * 3) * 14, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false },
+      this.time
+    );
+    this.renderer.drawBird(
+      ctx,
+      { x: ((midStart - 260 - this.time * 72) % (w + 180) + (w + 180)) % (w + 180) - 90, y: leftY - 210 + Math.cos(this.time * 3.4) * 16, flapSpeed: 18, phase: 2.1, species: 'cardinal', isGolden: false },
+      this.time
+    );
 
     // Draw couch sitting completely flat on the middle fence section
     this.renderer.drawIntroCouchAndBucket(ctx, { mode: 'title', cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx, couchAlpha: 1 } }, this.time);
