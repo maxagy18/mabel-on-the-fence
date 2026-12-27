@@ -1594,9 +1594,35 @@ class GameRenderer {
         tilt = -2.39;
       }
 
-      // Draw the dog peeking over the couch backrest with short, natural bent arms holding the bucket!
+      // Draw the dog standing on hind legs behind the couch with short bent arms holding the bucket!
       ctx.save();
       ctx.translate(dogX, dogY);
+
+      // Wagging tail
+      const wag = Math.sin(time * 18) * 8;
+      ctx.strokeStyle = '#b86d2a';
+      ctx.lineWidth = 7.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-18, 28);
+      ctx.quadraticCurveTo(-34, 22 + wag, -30, 8 + wag);
+      ctx.stroke();
+
+      // Hind legs & paws standing upright
+      ctx.strokeStyle = '#b56a28';
+      ctx.lineWidth = 9.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-10, 28);
+      ctx.lineTo(-14, 58);
+      ctx.moveTo(8, 28);
+      ctx.lineTo(12, 58);
+      ctx.stroke();
+      ctx.fillStyle = '#e8a25a';
+      ctx.beginPath();
+      ctx.ellipse(-12, 60, 8.5, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(14, 60, 8.5, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
 
       // Upper torso peeking behind sofa
       ctx.fillStyle = '#d98e45';
