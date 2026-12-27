@@ -1616,12 +1616,10 @@
       sound.dogBark(true);
       addPopup(Math.max(90, state.dog.x + 25), state.dog.y - 84, 'RACCOON SPEEDS UP!', '#ff8585', 21);
     }
-    // One clean motion: glide cat into center, then gently zoom in slightly (1.0 -> 1.16)!
+    // One single smooth pan & zoom directly from 1.55x (couch) to 1.16x (running) — no second zoom!
     const centerCatX = getCatCenterX();
     state.cat.x += (centerCatX - state.cat.x) * (1 - Math.exp(-3.2 * dt));
-    const centered = Math.abs(state.cat.x - centerCatX) < 12 || state.playTime > 0.9;
-    const targetPlayZoom = centered ? 1.16 : 1.0;
-    lerpCamera(targetPlayZoom, centerCatX + 24, state.fenceY - 68, 2.4, dt);
+    lerpCamera(1.16, centerCatX + 24, state.fenceY - 68, 2.6, dt);
 
     const baseSpeed = Math.min(720, 385 + state.distance * 0.0085);
     let slowStrength = 0;
