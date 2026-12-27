@@ -295,21 +295,21 @@ class Level2Controller {
       if (p.life <= 0) this.popups.splice(i, 1);
     }
 
-    // --- Intro Cutscene: Raccoon wakes cat with trash-can lids, cat jumps off fence into Cat Tree House, raccoon follows later! ---
+    // --- Intro Cutscene: Raccoon sneaks up, waits ~1s holding trash-can lids, CLANGS!, cat jumps off fence into Cat Tree House! ---
     if (this.phase === 'intro') {
       this.introT += dt;
-      if (this.introT >= 0.85 && !this.clanged) {
+      if (this.introT >= 1.75 && !this.clanged) {
         this.clanged = true;
         this.sound.trashClang();
         setTimeout(() => this.sound.hurt(), 120);
       }
-      if (this.introT >= 3.55 && !this.racEntered) {
+      if (this.introT >= 4.4 && !this.racEntered) {
         this.racEntered = true;
         this.raccoon.active = true;
         this.sound.dogBark(true);
         this.addPopup(1330, 360, 'WHERE ARE YOU?!', '#ffcf56', 22);
       }
-      if (this.introT >= 4.45) {
+      if (this.introT >= 5.25) {
         this.phase = 'play';
         this.sound.startMusic();
       }
@@ -457,7 +457,7 @@ class Level2Controller {
   render(ctx, viewW, viewH) {
     if (!this.active) return;
 
-    if (this.phase === 'intro' && this.introT < 2.35) {
+    if (this.phase === 'intro' && this.introT < 3.15) {
       this._renderFenceWakeupScene(ctx, viewW, viewH);
       return;
     }
@@ -666,7 +666,7 @@ class Level2Controller {
       ctx.fillStyle = '#ffe066';
       ctx.font = "700 19px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      const msg = this.introT < 3.4 ? 'Mabel jumped into the Cat Tree House!' : 'The raccoon climbed in elsewhere — DON’T GET CAUGHT!';
+      const msg = this.introT < 4.25 ? 'Mabel jumped into the Cat Tree House!' : 'The raccoon climbed in elsewhere — DON’T GET CAUGHT!';
       ctx.fillText(msg, this.cam.x + viewW * 0.5, this.cam.y + 114);
     }
 
@@ -676,31 +676,31 @@ class Level2Controller {
   }
 
   _renderFenceWakeupScene(ctx, w, h) {
-    // Scene A of Level 2 Intro: Raccoon bangs trash-can lids on the couch -> Mabel jumps down off the fence!
-    const fy = Math.round(h * 0.72);
+    // Scene A of Level 2 Intro: Full backyard background stays! Raccoon waits ~1s, then bangs trash-can lids -> Mabel jumps off fence!
+    const fy = Math.round(h * 0.74);
     const cx = Math.round(w * 0.48);
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
+    const pal = this.renderer.getPalette(1.35);
 
-    // Twilight sky + fence
-    const grad = ctx.createLinearGradient(0, 0, 0, h);
-    grad.addColorStop(0, '#2a2054');
-    grad.addColorStop(0.6, '#7a3e76');
-    grad.addColorStop(1, '#241614');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
-    this.renderer.drawFence(ctx, w, h, [{ x: -40, w: w + 80, y: fy, seed: 2 }], fy, 0);
+    // Keep the exact full layered backyard background (sky, clouds, hills, neighborhood, bushes, fence)!
+    this.renderer.drawSky(ctx, w, h, fy, this.time, pal);
+    this.renderer.drawClouds(ctx, w, h, this.time, 0, pal);
+    this.renderer.drawHills(ctx, w, fy, 0, pal);
+    this.renderer.drawNeighborhood(ctx, w, fy, 0, this.time, pal);
+    this.renderer.drawGardenBackyard(ctx, w, fy, 0, this.time, pal);
+    this.renderer.drawFence(ctx, w, h, [{ x: -420, w: w + 840, y: fy, seed: 2 }], fy, 0);
 
     // Draw couch
     this.renderer.drawIntroCouchAndBucket(ctx, { mode: 'title', cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx, couchAlpha: 1 } }, this.time);
 
-    // Raccoon behind couch banging TWO SHINY TRASH-CAN LIDS!
-    const rx = cx - 95;
+    // Raccoon creeps up beside couch (0..0.6s), waits menacingly ~1.1s holding lids wide, then CLANGS at 1.75s!
+    const sneakP = Math.min(1, this.introT / 0.6);
+    const rx = (cx - 170) + sneakP * 75;
     const ry = fy - 18;
-    const lidGap = this.introT < 0.85 ? 24 : (this.introT < 1.15 ? 2 : 18);
+    const lidGap = this.introT < 1.72 ? 28 + Math.sin(this.time * 8) * 2 : (this.introT < 2.02 ? 2 : 20);
     ctx.save();
-    this.renderer.drawDog(ctx, { x: rx, y: ry, groundY: fy, runPhase: 0, stunTimer: 0 }, { fenceY: fy }, this.time);
-    // Two metal trash-can lids!
+    this.renderer.drawDog(ctx, { x: rx, y: ry, groundY: fy, runPhase: sneakP < 1 ? this.time * 12 : 0, stunTimer: 0 }, { fenceY: fy }, this.time);
+    // Two shiny metal trash-can lids!
     ctx.fillStyle = '#c8d2dc';
     ctx.strokeStyle = '#6c7785';
     ctx.lineWidth = 3;
@@ -712,11 +712,11 @@ class Level2Controller {
     ctx.fill(); ctx.stroke();
     ctx.restore();
 
-    // Sleeping cat -> startled jump DOWN off the fence into the house!
-    if (this.introT < 0.88) {
+    // Sleeping cat -> startled jump DOWN off the fence into the house after the CLANG at 1.75s!
+    if (this.introT < 1.78) {
       this.renderer.drawSleepingCatOnCouch(ctx, { skinId, cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx } }, this.time);
     } else {
-      const p = Math.min(1, (this.introT - 0.88) / 1.35);
+      const p = Math.min(1, (this.introT - 1.78) / 1.32);
       const jumpX = cx + p * 260;
       const jumpY = (fy - 40) - Math.sin(p * Math.PI) * 140 + p * p * 320;
       this.renderer._drawCatBody(
@@ -727,12 +727,12 @@ class Level2Controller {
       );
 
       // Comic CLANG!! shockwave rings
-      if (this.introT < 1.45) {
-        const rp = (this.introT - 0.88) / 0.57;
+      if (this.introT < 2.38) {
+        const rp = (this.introT - 1.78) / 0.6;
         ctx.strokeStyle = `rgba(255, 224, 102, ${1 - rp})`;
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(rx + 32, ry - 48, 20 + rp * 90, 0, Math.PI * 2);
+        ctx.arc(rx + 32, ry - 48, 20 + rp * 95, 0, Math.PI * 2);
         ctx.stroke();
 
         ctx.fillStyle = '#ffe066';
