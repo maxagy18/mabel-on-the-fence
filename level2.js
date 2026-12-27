@@ -726,10 +726,11 @@ class Level2Controller {
     ctx.fillStyle = 'rgba(255, 230, 200, 0.14)';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 4);
 
-    // Bright cozy house windows showing twilight sky, curtains & diagonal sunbeams!
+    // Bright cozy house windows showing live real-time sky (morning -> sunset -> night), curtains & sunbeams!
+    const winPal = this.renderer.getPalette(window.getDayPhase ? window.getDayPhase() : 0);
     for (let wx = 440; wx < this.worldW - 360; wx += 580) {
       // Soft window sunbeam shaft
-      ctx.fillStyle = 'rgba(255, 236, 178, 0.05)';
+      ctx.fillStyle = winPal.isNight ? 'rgba(170, 205, 255, 0.04)' : 'rgba(255, 236, 178, 0.055)';
       ctx.beginPath();
       ctx.moveTo(wx, 105);
       ctx.lineTo(wx + 150, 105);
@@ -738,11 +739,11 @@ class Level2Controller {
       ctx.closePath();
       ctx.fill();
 
-      // Twilight sky glass pane
+      // Live real-time sky glass pane
       const wGrad = ctx.createLinearGradient(wx, 105, wx, 295);
-      wGrad.addColorStop(0, '#3c4f8c');
-      wGrad.addColorStop(0.6, '#b06a8a');
-      wGrad.addColorStop(1, '#f4b07e');
+      wGrad.addColorStop(0, winPal.top);
+      wGrad.addColorStop(0.55, winPal.mid);
+      wGrad.addColorStop(1, winPal.bot);
       ctx.fillStyle = wGrad;
       ctx.fillRect(wx, 105, 150, 190);
 
@@ -1102,7 +1103,7 @@ class Level2Controller {
     const fy = Math.round(h * 0.74);
     const cx = Math.round(w * 0.48);
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
-    const pal = this.renderer.getPalette(1.35);
+    const pal = this.renderer.getPalette(window.getDayPhase ? window.getDayPhase() : 0);
 
     ctx.save();
     // Apply exact same close-up zoom as the main menu title screen (1.55x) centered on the couch & raccoon!
