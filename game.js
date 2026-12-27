@@ -1413,13 +1413,9 @@
       state.catFenceY = getFenceYAt(state.cat.x);
       const cat = state.cat;
 
-      // One clean, continuous pan to center & zoom-out from close-up on the couch down to 1.0x!
-      const zoomOutProg = Math.min(1, Math.max(0, (intro.t - 0.35) / 1.85));
-      const smooth = zoomOutProg * zoomOutProg * (3 - 2 * zoomOutProg);
-      const targetZoom = 1.75 - smooth * 0.75;
-      const targetWorldX = intro.couchX + smooth * (getCatCenterX() - intro.couchX + 24);
-      const targetWorldY = state.catFenceY - 68;
-      lerpCamera(targetZoom, targetWorldX, targetWorldY, 5.5, dt, state.width * 0.5);
+      // Keep the camera completely still right where it was on the Main Menu while the raccoon pours the water!
+      // Once Mabel lands and starts running (mode === 'playing'), the camera smoothly pans out to the normal running view!
+      lerpCamera(1.55, intro.couchX, state.catFenceY - 68, 8, dt, getTitleScreenX());
 
       if (intro.t >= 1.35 && !intro.splashed) {
         intro.splashed = true;
