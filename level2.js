@@ -46,8 +46,8 @@ class Level2Controller {
     // Dense, multi-layered 14-Tree Cat Tree Mansion with high, mid, and low routes & extra bridges!
     this.platforms = [
       // Section 1: Entry Porch Trees (0 - 1150)
-      { id: 0, x: 50, y: 500, w: 230, h: 18, color: '#d8b892', postX: 165, tree: 1 },
-      { id: 1, x: 190, y: 380, w: 185, h: 18, color: '#e5c9a8', postX: 275, tree: 1 },
+      { id: 0, x: 50, y: 500, w: 230, h: 18, color: '#d8b892', postX: 225, tree: 1 },
+      { id: 1, x: 190, y: 380, w: 185, h: 18, color: '#e5c9a8', postX: 225, tree: 1 },
       { id: 2, x: 425, y: 455, w: 245, h: 18, color: '#c8a686', postX: 545, tree: 2 },
       { id: 3, x: 465, y: 325, w: 185, h: 18, color: '#dfb99a', postX: 545, tree: 2 },
       { id: 4, x: 720, y: 395, w: 160, h: 14, color: '#b58458', bridge: true },
@@ -85,9 +85,9 @@ class Level2Controller {
       { id: 30, x: 5120, y: 275, w: 260, h: 18, color: '#f2d9be', postX: 5250, tree: 13 },
 
       // --- Extra Dense Upper-Canopy Perches, Stepping Shelves & Sky Bridges! ---
-      { id: 31, x: 110, y: 255, w: 155, h: 16, color: '#f0d7bd', postX: 185, tree: 1 },
+      { id: 31, x: 110, y: 255, w: 155, h: 16, color: '#f0d7bd', postX: 225, tree: 1 },
       { id: 32, x: 325, y: 210, w: 150, h: 14, color: '#b58458', bridge: true },
-      { id: 33, x: 690, y: 235, w: 175, h: 16, color: '#e9cfb2', postX: 775, tree: 2 },
+      { id: 33, x: 690, y: 235, w: 175, h: 16, color: '#e9cfb2', wallShelf: true },
       { id: 34, x: 985, y: 215, w: 175, h: 16, color: '#f2dac1', postX: 1050, tree: 3 },
       { id: 35, x: 1240, y: 585, w: 195, h: 16, color: '#c49d77', postX: 1365, tree: 4 },
       { id: 36, x: 1515, y: 225, w: 180, h: 14, color: '#b58458', bridge: true },
@@ -453,9 +453,11 @@ class Level2Controller {
     }
   }
 
-  _getZoom() {
-    // Tighter indoor zoom (1.42x) so Level 2's room framing feels zoomed in just like Level 1 while running!
-    return 1.42;
+  _getZoom(viewH) {
+    // Fit the full indoor room height (ceiling molding at y=40 to floor + rugs at y=724 -> 684px)
+    // so there is zero empty space above the ceiling or below the floor on any screen size!
+    const roomH = 684;
+    return Math.max(1.16, (viewH || 760) / roomH);
   }
 
   update(dt, viewW, viewH) {
@@ -602,11 +604,11 @@ class Level2Controller {
       }
     }
 
-    // Center the screen vertically on the middle of the Cat Tree House room — only scroll side-to-side with Mabel!
+    // Center the screen vertically on the exact room bounds (y=40 ceiling to y=724 rugs -> center 382)
     const z = this._getZoom(viewH);
     const effW = viewW / z;
     const effH = viewH / z;
-    const roomCenterY = (48 + this.floorY) * 0.5;
+    const roomCenterY = 382;
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
     const targetCamY = roomCenterY - effH * 0.5;
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
@@ -913,10 +915,10 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply Level 2 zoom (1.42x) and center the screen vertically right on the middle of the room!
+    // Apply Level 2 zoom fitting exact ceiling-to-floor room bounds so there is zero empty top/bottom space!
     const z = this._getZoom(viewH);
     const effH = viewH / z;
-    const roomCenterY = (48 + this.floorY) * 0.5;
+    const roomCenterY = 382;
     this.cam.y = roomCenterY - effH * 0.5;
     ctx.scale(z, z);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
@@ -1036,19 +1038,50 @@ class Level2Controller {
       }
     }
 
-    // Draw Sisal Scratching Posts underneath each cat-tree platform
+    // Draw ONE clean non-overlapping Sisal Scratching Post per unique trunk X (from highest perch down to floor)
+    const trunkTopByX = new Map();
     for (const p of this.platforms) {
       if (p.postX) {
-        ctx.fillStyle = '#c29b6c';
-        ctx.fillRect(p.postX - 13, p.y + p.h, 26, this.floorY - (p.y + p.h));
-        ctx.strokeStyle = 'rgba(110, 76, 40, 0.4)';
-        ctx.lineWidth = 2;
-        for (let ry = p.y + p.h + 8; ry < this.floorY; ry += 10) {
-          ctx.beginPath();
-          ctx.moveTo(p.postX - 13, ry);
-          ctx.lineTo(p.postX + 13, ry);
-          ctx.stroke();
+        const topY = p.y + p.h;
+        if (!trunkTopByX.has(p.postX) || topY < trunkTopByX.get(p.postX)) {
+          trunkTopByX.set(p.postX, topY);
         }
+      }
+    }
+    for (const [postX, topY] of trunkTopByX.entries()) {
+      ctx.fillStyle = '#c29b6c';
+      ctx.fillRect(postX - 13, topY, 26, this.floorY - topY);
+      ctx.strokeStyle = 'rgba(110, 76, 40, 0.42)';
+      ctx.lineWidth = 2;
+      for (let ry = topY + 8; ry < this.floorY; ry += 10) {
+        ctx.beginPath();
+        ctx.moveTo(postX - 13, ry);
+        ctx.lineTo(postX + 13, ry);
+        ctx.stroke();
+      }
+      // Cozy wooden floor base plinth under each cat tree trunk
+      ctx.fillStyle = '#8b5e3c';
+      ctx.beginPath();
+      ctx.roundRect(postX - 28, this.floorY - 8, 56, 10, 4);
+      ctx.fill();
+    }
+
+    // Draw wooden wall-brackets under wall-mounted cat shelves (no floor stem!)
+    for (const p of this.platforms) {
+      if (p.wallShelf) {
+        ctx.fillStyle = '#7c4f2e';
+        ctx.beginPath();
+        ctx.moveTo(p.x + 22, p.y + p.h);
+        ctx.lineTo(p.x + 36, p.y + p.h);
+        ctx.lineTo(p.x + 22, p.y + p.h + 24);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(p.x + p.w - 22, p.y + p.h);
+        ctx.lineTo(p.x + p.w - 36, p.y + p.h);
+        ctx.lineTo(p.x + p.w - 22, p.y + p.h + 24);
+        ctx.closePath();
+        ctx.fill();
       }
     }
 
