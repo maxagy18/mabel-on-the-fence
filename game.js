@@ -116,11 +116,12 @@
 
   const state = {
     mode: 'title', // 'title' | 'intro' | 'playing' | 'outro' | 'paused' | 'gameover' | 'victory' | 'shop'
-    gameMode: 'story', // 'story' (beat Level 1 at 100k) | 'endless' (play forever on Level 1)
+    gameMode: 'story', // 'story' (beat Level 1 at 50k) | 'endless' (play forever on Level 1)
     skinId: shop.equipped,
     runTreats: 0,
     intro: null,
     outro: null,
+    goalCouch: null,
     camera: {
       zoom: 1.55,
       worldX: 200,
@@ -614,6 +615,7 @@
     state.movingHazardsAnnounced = false;
     state.reached100k = false;
     state.outro = null;
+    state.goalCouch = null;
 
     initFenceSegments();
     state.playTime = 0;
@@ -908,25 +910,35 @@
     summaryDistance.textContent = `${Math.floor(state.distance / 18)}m`;
   }
 
-  function start100kCouchOutro() {
+  function spawnGoalCouchInDistance() {
     state.reached100k = true;
+    const spawnX = state.width + 260;
+    state.goalCouch = {
+      x: spawnX,
+      baseY: getFenceYAt(spawnX)
+    };
+    addPopup(state.cat.x + 20, state.cat.y - 106, '50,000! COUCH AHEAD!', '#ffe066', 25);
+  }
+
+  function start100kCouchOutro(couchX) {
     state.mode = 'outro';
+    state.goalCouch = null;
     state.hawkCarry = null;
     state.plants = [];
     state.hazards = [];
     state.birds = [];
     state.hawks = [];
-    state.catFenceY = getFenceYAt(state.cat.x);
+    state.catFenceY = getFenceYAt(couchX);
     state.dog.active = false;
     sound.victory();
 
-    const couchX = state.cat.x + 110;
     state.outro = {
       t: 0,
       startCatX: state.cat.x,
       startCatY: state.cat.y,
       couchX,
-      racX: state.cat.x - 165,
+      startRacX: Math.min(state.dog.x, couchX - 240),
+      racX: Math.min(state.dog.x, couchX - 240),
       targetRacX: couchX - 115,
       spoke: false
     };
@@ -940,7 +952,7 @@
     hudEl.classList.add('hidden');
     if (victoryScreen) victoryScreen.classList.remove('hidden');
 
-    const final = Math.floor(state.score);
+    const final = state.gameMode === 'story' ? Math.min(50000, Math.floor(state.score)) : Math.floor(state.score);
     if (final > state.bestScore) {
       state.bestScore = final;
       localStorage.setItem(BEST_KEY, String(final));
@@ -1138,6 +1150,9 @@
     const mult = Math.min(8, 1 + Math.floor((state.combo - 1) / 2));
     const gained = basePoints * mult;
     state.score += gained;
+    if (state.gameMode === 'story') {
+      state.score = Math.min(50000, state.score);
+    }
 
     if (!state.hasEatenFirstPrey) {
       state.hasEatenFirstPrey = true;
@@ -1441,24 +1456,24 @@
       return;
     }
 
-    // 100,000 Couch Victory / Milestone Outro (happens in BOTH modes!)
+    // 50,000 Couch Victory / Milestone Outro (happens in BOTH modes — longer cinematic pacing!)
     if (state.mode === 'outro' && state.outro) {
       const outro = state.outro;
       outro.t += dt;
       state.catFenceY = getFenceYAt(outro.couchX);
       const cat = state.cat;
 
-      // Smoothly frame the couch & sitting raccoon
-      lerpCamera(1.48, outro.couchX - 24, state.catFenceY - 68, 3.5, dt, state.width * 0.5);
+      // Smoothly zoom in close on the couch & sitting raccoon
+      lerpCamera(1.52, outro.couchX - 24, state.catFenceY - 68, 2.8, dt, state.width * 0.5);
 
-      if (outro.t < 0.95) {
+      if (outro.t < 1.15) {
         // Cat arcs gracefully through the air onto the couch cushions!
-        const p = Math.min(1, outro.t / 0.95);
-        const arc = Math.sin(p * Math.PI) * 110;
+        const p = Math.min(1, outro.t / 1.15);
+        const arc = Math.sin(p * Math.PI) * 115;
         cat.x = outro.startCatX + (outro.couchX - outro.startCatX) * p;
         cat.y = outro.startCatY * (1 - p) + (state.catFenceY - 40) * p - arc;
         cat.onGround = false;
-        cat.vy = (0.5 - p) * 500;
+        cat.vy = (0.5 - p) * 480;
         cat.runPhase += dt * 14;
       } else {
         // Curled up sleeping on the couch!
@@ -1468,12 +1483,12 @@
         cat.onGround = true;
       }
 
-      // Raccoon trots up beside the couch and sits down!
-      const rp = Math.min(1, outro.t / 1.25);
+      // Raccoon trots up beside the couch and sits down glaring!
+      const rp = Math.min(1, Math.max(0, (outro.t - 0.35) / 1.55));
       const rEase = 1 - Math.pow(1 - rp, 3);
-      outro.racX = (outro.startCatX - 165) + (outro.targetRacX - (outro.startCatX - 165)) * rEase;
+      outro.racX = outro.startRacX + (outro.targetRacX - outro.startRacX) * rEase;
 
-      if (outro.t >= 1.35 && !outro.spoke) {
+      if (outro.t >= 2.0 && !outro.spoke) {
         outro.spoke = true;
         sound.dogBark(false);
       }
@@ -1482,7 +1497,7 @@
       updatePopups(dt);
       updateHUD();
 
-      if (outro.t >= 3.85) {
+      if (outro.t >= 5.8) {
         if (state.gameMode === 'story') {
           state.outro = null;
           triggerLevelComplete();
@@ -1576,13 +1591,27 @@
     const dx = state.speed * dt;
     state.scroll += dx;
     state.distance += dx;
-    state.score += dx * 0.045;
+    // Cap score at 50,000 in Story Mode once reached!
+    if (state.gameMode === 'story') {
+      state.score = Math.min(50000, state.score + dx * 0.045);
+    } else {
+      state.score += dx * 0.045;
+    }
     state.phaseFloat = (state.distance / 5200) % 4;
 
-    // 50,000 Score Milestone: Trigger the couch sleep + raccoon "Just you wait..." cutscene in BOTH modes!
+    // 50,000 Score Milestone: Spawn the couch in the distance so you run toward it!
     if (state.score >= 50000 && !state.reached100k) {
-      start100kCouchOutro();
-      return;
+      spawnGoalCouchInDistance();
+    }
+
+    // Update distant goal couch scrolling toward Mabel (just like walking up to a litter box!)
+    if (state.goalCouch) {
+      state.goalCouch.x -= dx;
+      state.goalCouch.baseY = getFenceYAt(state.goalCouch.x);
+      if (state.goalCouch.x <= state.cat.x + 105) {
+        start100kCouchOutro(state.goalCouch.x);
+        return;
+      }
     }
 
     // 25,000 Score Milestone: Moving Hazards Begin!
@@ -1658,8 +1687,11 @@
       carry.timer -= dt;
       carry.popupTick -= dt;
 
-      // Rack up soaring bonus points!
+      // Rack up soaring bonus points! (Still capped at 50,000 in Story Mode)
       state.score += 480 * dt;
+      if (state.gameMode === 'story') {
+        state.score = Math.min(50000, state.score);
+      }
       cat.onGround = false;
       cat.vy = 0;
       cat.runPhase += dt * 14;
@@ -1758,49 +1790,51 @@
       }
     }
 
-    // Spawners (cleaner, less crowded pacing)
-    state.nextPlantDist -= dx;
-    if (state.nextPlantDist <= 0) {
-      spawnPlant();
-      const speedFactor = (state.speed - 385) / 335;
-      const minGap = 350 + speedFactor * 140;
-      const maxGap = 590 + speedFactor * 180;
-      state.nextPlantDist = minGap + Math.random() * (maxGap - minGap);
-    }
-
-    state.nextLizardDist -= dx;
-    if (state.nextLizardDist <= 0) {
-      spawnLizard();
-      state.nextLizardDist = 680 + Math.random() * 620;
-    }
-
-    state.nextBirdDist -= dx;
-    if (state.nextBirdDist <= 0) {
-      spawnBird();
-      state.nextBirdDist = 480 + Math.random() * 480;
-    }
-
-    state.nextHawkDist -= dx;
-    if (state.nextHawkDist <= 0 && !state.hawkCarry && state.hawks.length === 0) {
-      spawnHawk();
-      state.nextHawkDist = 14000 + Math.random() * 12000;
-    }
-
-    state.nextLitterDist -= dx;
-    if (state.nextLitterDist <= 0) {
-      if (spawnLitterBox()) {
-        state.nextLitterDist = 9500 + Math.random() * 7500;
-      } else {
-        state.nextLitterDist = 180;
+    // Spawners (stop spawning obstacles once the 50k goal couch is approaching!)
+    if (!state.goalCouch) {
+      state.nextPlantDist -= dx;
+      if (state.nextPlantDist <= 0) {
+        spawnPlant();
+        const speedFactor = (state.speed - 385) / 335;
+        const minGap = 350 + speedFactor * 140;
+        const maxGap = 590 + speedFactor * 180;
+        state.nextPlantDist = minGap + Math.random() * (maxGap - minGap);
       }
-    }
 
-    // Spawn moving obstacles once the player reaches 25,000+ score!
-    if (state.score >= 25000) {
-      state.nextHazardDist -= dx;
-      if (state.nextHazardDist <= 0) {
-        spawnMovingHazard();
-        state.nextHazardDist = 760 + Math.random() * 580;
+      state.nextLizardDist -= dx;
+      if (state.nextLizardDist <= 0) {
+        spawnLizard();
+        state.nextLizardDist = 680 + Math.random() * 620;
+      }
+
+      state.nextBirdDist -= dx;
+      if (state.nextBirdDist <= 0) {
+        spawnBird();
+        state.nextBirdDist = 480 + Math.random() * 480;
+      }
+
+      state.nextHawkDist -= dx;
+      if (state.nextHawkDist <= 0 && !state.hawkCarry && state.hawks.length === 0) {
+        spawnHawk();
+        state.nextHawkDist = 14000 + Math.random() * 12000;
+      }
+
+      state.nextLitterDist -= dx;
+      if (state.nextLitterDist <= 0) {
+        if (spawnLitterBox()) {
+          state.nextLitterDist = 9500 + Math.random() * 7500;
+        } else {
+          state.nextLitterDist = 180;
+        }
+      }
+
+      // Spawn moving obstacles once the player reaches 25,000+ score!
+      if (state.score >= 25000) {
+        state.nextHazardDist -= dx;
+        if (state.nextHazardDist <= 0) {
+          spawnMovingHazard();
+          state.nextHazardDist = 760 + Math.random() * 580;
+        }
       }
     }
 
