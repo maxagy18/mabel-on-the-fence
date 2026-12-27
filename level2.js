@@ -585,7 +585,7 @@ class Level2Controller {
       }
 
       // Only actually touching the cat ends Level 2!
-      if (dist < 36) {
+      if (dist < 30) {
         rac.alert = true;
         this.sound.dogBark(true);
         this._triggerFail('THE RACCOON CAUGHT YOU!', 'Outrun him across the upper and lower cat-tree perches to reach the exit window!');
@@ -1065,40 +1065,40 @@ class Level2Controller {
       }
     }
 
-    // Draw Raccoon walking/jumping on the cat trees + vision cone!
+    // Draw Raccoon walking/jumping on the cat trees + vision cone (scaled to 0.64x!)
     if (this.raccoon.active) {
       const r = this.raccoon;
       ctx.save();
-      const coneLen = 200;
-      const coneGrad = ctx.createLinearGradient(r.x, r.y - 30, r.x + r.facing * coneLen, r.y - 30);
+      const coneLen = 175;
+      const coneGrad = ctx.createLinearGradient(r.x, r.y - 22, r.x + r.facing * coneLen, r.y - 22);
       coneGrad.addColorStop(0, r.alert ? 'rgba(255, 70, 90, 0.45)' : 'rgba(255, 232, 128, 0.34)');
       coneGrad.addColorStop(1, 'rgba(255, 232, 128, 0)');
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
-      ctx.moveTo(r.x + r.facing * 20, r.y - 34);
-      ctx.lineTo(r.x + r.facing * coneLen, r.y - 76);
-      ctx.lineTo(r.x + r.facing * coneLen, r.y + 8);
+      ctx.moveTo(r.x + r.facing * 14, r.y - 24);
+      ctx.lineTo(r.x + r.facing * coneLen, r.y - 56);
+      ctx.lineTo(r.x + r.facing * coneLen, r.y + 6);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
       ctx.save();
       ctx.translate(r.x, r.y);
-      ctx.scale(r.facing * 0.78, 0.78);
+      ctx.scale(r.facing * 0.64, 0.64);
       this.renderer.drawDog(ctx, { x: 0, y: 0, groundY: 0, runPhase: r.runPhase, stunTimer: 0 }, { fenceY: 0 }, this.time);
       ctx.restore();
 
       ctx.fillStyle = r.alert ? '#ff4757' : '#ffe066';
-      ctx.font = "700 22px 'Fredoka', sans-serif";
+      ctx.font = "700 20px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 54);
+      ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 44);
     }
 
-    // Draw Mabel (or equipped cat!) scaled slightly smaller (0.78x) inside the giant Cat Tree House!
+    // Draw Mabel (or equipped cat!) clearly smaller (0.64x) inside the Cat Tree House!
     const cat = this.cat;
     ctx.save();
     ctx.translate(cat.x, cat.y);
-    ctx.scale(cat.facing * 0.78 * (cat.crawling ? 1.12 : 1), 0.78 * (cat.crawling ? 0.62 : 1));
+    ctx.scale(cat.facing * 0.64 * (cat.crawling ? 1.12 : 1), 0.64 * (cat.crawling ? 0.62 : 1));
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     this.renderer._drawCatBody(
       ctx,
