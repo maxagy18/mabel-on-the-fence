@@ -52,14 +52,15 @@ class Level2Controller {
     const lastTop = this.platforms[this.platforms.length - 1];
     this.exitZone = { x: lastTop.x + Math.round(lastTop.w * 0.5) - 34, y: lastTop.y - 88, w: 68, h: 86 };
 
-    const initRacPlatId = this.racPlatformRoute[Math.min(6, this.racPlatformRoute.length - 1)];
+    const initRacRouteIdx = Math.min(3, this.racPlatformRoute.length - 1);
+    const initRacPlatId = this.racPlatformRoute[initRacRouteIdx];
     const initRacPlat = this.platforms[initRacPlatId];
     this.raccoon = {
       active: false,
-      routeIdx: Math.min(6, this.racPlatformRoute.length - 1),
+      routeIdx: initRacRouteIdx,
       platId: initRacPlatId,
       nextPlatId: initRacPlatId,
-      routeDir: 1,
+      routeDir: -1,
       x: initRacPlat.x + initRacPlat.w * 0.5,
       y: initRacPlat.y,
       vx: 0,
@@ -276,7 +277,7 @@ class Level2Controller {
       scaleY: 1
     };
 
-    const startRouteIdx = Math.min(6, this.racPlatformRoute.length - 1);
+    const startRouteIdx = Math.min(3, this.racPlatformRoute.length - 1);
     const startPlat = this.platforms[this.racPlatformRoute[startRouteIdx]];
     this.raccoon = {
       active: !playIntro,
@@ -411,11 +412,42 @@ class Level2Controller {
     return best;
   }
 
-  _updateRaccoonOnCatTrees(dt) {
+  _updateRaccoonOnCatTrees(dt, effW) {
     const rac = this.raccoon;
     if (!rac.active) return;
 
+    const minVisX = this.cam.x + 52;
+    const maxVisX = this.cam.x + effW - 52;
     const currPlat = this.platforms[rac.platId != null ? rac.platId : this.racPlatformRoute[rac.routeIdx]];
+
+    // Never let the raccoon drift out of the camera's field of view!
+    if (rac.state !== 'jump' && (rac.x < minVisX - 8 || rac.x > maxVisX + 8)) {
+      const pullDir = rac.x < minVisX ? 1 : -1;
+      // Pick the closest platform inside the visible viewport to leap straight onto!
+      let bestVis = null;
+      let bestScore = Infinity;
+      for (const p of this.platforms) {
+        const pcx = p.x + p.w * 0.5;
+        if (pcx < minVisX || pcx > maxVisX) continue;
+        // Prefer a platform near the edge the raccoon is coming from (not right on top of Mabel)
+        const edgeTargetX = pullDir > 0 ? (minVisX + 65) : (maxVisX - 65);
+        const d = Math.abs(pcx - edgeTargetX) + Math.abs(p.y - 460) * 0.35;
+        if (d < bestScore) { bestScore = d; bestVis = p; }
+      }
+      if (bestVis) {
+        rac.state = 'jump';
+        rac.nextPlatId = bestVis.id;
+        rac.jumpStartX = Math.max(this.cam.x + 28, Math.min(this.cam.x + effW - 28, rac.x));
+        rac.jumpStartY = rac.y;
+        rac.jumpEndX = Math.max(minVisX, Math.min(maxVisX, bestVis.x + bestVis.w * 0.5));
+        rac.jumpEndY = bestVis.y;
+        rac.facing = pullDir;
+        rac.routeDir = pullDir;
+        rac.jumpT = 0;
+        rac.jumpDur = 0.34;
+        return;
+      }
+    }
 
     if (rac.state === 'pause') {
       // If chasing, skip pausing and immediately pursue toward Mabel!
@@ -428,18 +460,20 @@ class Level2Controller {
         else rac.facing = 1;
         if (rac.pauseTimer > 0) return;
 
-        // If off the main patrol route (e.g. after chasing up a tree), hop back onto the closest route platform!
+        // If off the main patrol route (e.g. after chasing up a tree), hop back onto the closest visible route platform!
         const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
         if (rIdx === -1) {
           let bestRoutePlat = null;
           let bestD = Infinity;
           for (const pid of this.racPlatformRoute) {
             const rp = this.platforms[pid];
+            const pcx = rp.x + rp.w * 0.5;
+            if (pcx < minVisX || pcx > maxVisX) continue;
             const hGap = Math.max(0, rp.x - (currPlat.x + currPlat.w), currPlat.x - (rp.x + rp.w));
             const dyUp = currPlat.y - rp.y;
             const dyDown = rp.y - currPlat.y;
             if (hGap <= 285 && dyUp <= 200 && dyDown <= 280) {
-              const d = Math.hypot((rp.x + rp.w * 0.5) - rac.x, rp.y - rac.y);
+              const d = Math.hypot(pcx - rac.x, rp.y - rac.y);
               if (d < bestD) { bestD = d; bestRoutePlat = rp; }
             }
           }
@@ -456,15 +490,14 @@ class Level2Controller {
         const nextLeft = rac.routeIdx - 1;
         let nextIdx = rac.routeIdx + rac.routeDir;
 
-        if (this.cat.x > rac.x + 650 && nextRight < this.racPlatformRoute.length) {
-          rac.routeDir = 1;
-          nextIdx = nextRight;
-        } else if (this.cat.x < rac.x - 650 && nextLeft >= 0) {
-          rac.routeDir = -1;
-          nextIdx = nextLeft;
-        } else if (nextIdx < 0 || nextIdx >= this.racPlatformRoute.length) {
+        // Keep patrol strictly inside the visible viewport!
+        const candPlat = (nextIdx >= 0 && nextIdx < this.racPlatformRoute.length)
+          ? this.platforms[this.racPlatformRoute[nextIdx]] : null;
+        const candCenter = candPlat ? (candPlat.x + candPlat.w * 0.5) : null;
+
+        if (!candPlat || candCenter < minVisX || candCenter > maxVisX) {
           rac.routeDir *= -1;
-          nextIdx = rac.routeIdx + rac.routeDir;
+          nextIdx = Math.max(0, Math.min(this.racPlatformRoute.length - 1, rac.routeIdx + rac.routeDir));
         }
 
         const targetPlat = this.platforms[this.racPlatformRoute[nextIdx]];
@@ -690,8 +723,18 @@ class Level2Controller {
       return;
     }
 
-    // Update raccoon walking & jumping strictly on cat trees!
-    this._updateRaccoonOnCatTrees(dt);
+    // Update camera first so the raccoon always knows the exact visible viewport bounds!
+    const z = this._getZoom(viewH);
+    const effW = viewW / z;
+    const effH = viewH / z;
+    const roomCenterY = 382;
+    const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
+    const targetCamY = roomCenterY - effH * 0.5;
+    this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
+    this.cam.y = targetCamY;
+
+    // Update raccoon walking & jumping strictly on cat trees inside the player's field of view!
+    this._updateRaccoonOnCatTrees(dt, effW);
 
     // Check raccoon detection: spotting in flashlight triggers "!" CHASE for 3 full seconds after leaving beam;
     // only goes back to searching once 3s have elapsed AND Mabel is outside the flashlight radius!
@@ -730,16 +773,6 @@ class Level2Controller {
         return;
       }
     }
-
-    // Center the screen vertically on the exact room bounds (y=40 ceiling to y=724 rugs -> center 382)
-    const z = this._getZoom(viewH);
-    const effW = viewW / z;
-    const effH = viewH / z;
-    const roomCenterY = 382;
-    const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
-    const targetCamY = roomCenterY - effH * 0.5;
-    this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
-    this.cam.y = targetCamY;
   }
 
   _drawCatThemedWalls(ctx) {
@@ -1345,20 +1378,21 @@ class Level2Controller {
     ];
     this.renderer.drawFence(ctx, w, h, segs, fy, 0);
 
-    // Level 1 cameos: 2 plants & 2 animals dynamically spread across the ENTIRE visible left side of the screen!
+    // Level 1 cameos: 2 plants & 2 animals well-separated across the ENTIRE visible left side of the screen!
     const leftY = fy - 36;
     const visLeftX = cx - 18 - (w * 0.5) / 1.55;
     const leftSpan = Math.max(180, midStart - visLeftX);
 
-    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.16, w: 56, h: 58, kind: 'rose',   phase: 1.8 }, leftY, this.time);
-    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.80, w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
+    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.12, w: 56, h: 58, kind: 'rose',   phase: 1.8 }, leftY, this.time);
+    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.68, w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
 
-    const lizX = visLeftX + leftSpan * 0.48 + Math.sin(this.time * 1.4) * Math.min(28, leftSpan * 0.08);
+    // Animal 1 (lizard) scurrying on the left-center fence, well away from the bird on the upper right!
+    const lizX = visLeftX + leftSpan * 0.36 + Math.sin(this.time * 1.3) * Math.min(24, leftSpan * 0.06);
     this.renderer.drawLizard(ctx, { x: lizX, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }, leftY, this.time);
 
-    const birdSpan = leftSpan + 90;
-    const bx = (midStart + 30) - (((leftSpan * 0.35 + this.time * 52) % birdSpan + birdSpan) % birdSpan);
-    const by = leftY - 128 + Math.sin(this.time * 3.0) * 14;
+    // Animal 2 (bluebird) gliding across the upper-right portion of the left sky so the two animals stay spread out!
+    const bx = visLeftX + leftSpan * 0.90 - ((this.time * 26) % (leftSpan * 0.45));
+    const by = leftY - 142 + Math.sin(this.time * 3.0) * 12;
     this.renderer.drawBird(ctx, { x: bx, y: by, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false }, this.time);
 
     // Draw couch sitting completely flat on the middle fence section
