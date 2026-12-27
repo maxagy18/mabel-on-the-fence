@@ -447,8 +447,8 @@ class Level2Controller {
   }
 
   _getZoom() {
-    // Exact same zoom as Level 1 while running (1.16x)!
-    return 1.16;
+    // Tighter indoor zoom (1.42x) so Level 2's room framing feels zoomed in just like Level 1 while running!
+    return 1.42;
   }
 
   update(dt, viewW, viewH) {
@@ -593,12 +593,12 @@ class Level2Controller {
       }
     }
 
-    // Keep screen vertically centered (no vertical bobbing when jumping!) — only scroll side-to-side with Mabel!
+    // Keep screen vertically centered on the cat trees — only scroll side-to-side with Mabel!
     const z = this._getZoom(viewH);
     const effW = viewW / z;
     const effH = viewH / z;
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
-    const targetCamY = (this.worldH - effH) * 0.5;
+    const targetCamY = Math.max(20, Math.min(this.worldH - effH, (this.worldH - effH) * 0.52));
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
     this.cam.y = targetCamY;
   }
@@ -903,10 +903,10 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply Level 1 running zoom (1.16x) and keep room vertically centered at all times!
+    // Apply Level 2 zoom (1.42x) and keep room vertically centered!
     const z = this._getZoom(viewH);
     const effH = viewH / z;
-    this.cam.y = (this.worldH - effH) * 0.5;
+    this.cam.y = Math.max(20, Math.min(this.worldH - effH, (this.worldH - effH) * 0.52));
     ctx.scale(z, z);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
