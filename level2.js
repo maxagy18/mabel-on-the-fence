@@ -43,22 +43,34 @@ class Level2Controller {
       hidden: false,
       distractedTimer: 0,
       distractTarget: null,
+      stamina: 100,
+      weight: 10,
+      displayFatness: 0,
+      bonkCooldown: 0,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
     };
 
-    // Build 21 sleek, non-overlapping Cat Trees + Traps (squeaky mice, hanging strings) + Plush Cat Hiding Spots!
+    // Level 2 treat-eating objective & Cracked Window escape!
+    this.score = 0;
+    this.targetScore = 1000;
+    this.requiredBreakWeight = 22;
+    this.maxWeight = 30;
+    this.windowShards = [];
+
+    // Build 21 sleek, non-overlapping Cat Trees + Traps + Plush Cats + Cat Treats + Litter Boxes!
     this.platforms = [];
     this.racPlatformRoute = [];
     this.mouseTraps = [];
     this.stringTraps = [];
     this.plushCats = [];
+    this.treats = [];
+    this.litterBoxes = [];
     this._buildCatTreePlatforms();
 
-    // Exit window at the top of the final cat tree!
-    const lastTop = this.platforms[this.platforms.length - 1];
-    this.exitZone = { x: lastTop.x + Math.round(lastTop.w * 0.5) - 34, y: lastTop.y - 88, w: 68, h: 86 };
+    // Cracked escape window — hidden until Mabel reaches 1,000 points, then appears farther down the level!
+    this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
 
     const initRacRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
     const initRacPlatId = this.racPlatformRoute[initRacRouteIdx];
@@ -176,9 +188,39 @@ class Level2Controller {
         });
       }
 
-      // 5) Stealth Traps & Plush Cat Disguises on select cat-tree perches!
+      // 5) Stealth Traps, Plush Cat Disguises, Cat Treats & Litter Boxes on cat-tree perches!
+      const treePlats = this.platforms.filter((pl) => pl.tree === i + 1);
+      // Place 1-2 Cat Treats on almost every tree so Mabel always has a fun treat-hunting route!
+      const treatHost = treePlats[i % treePlats.length];
+      this.treats.push({
+        x: Math.round(treatHost.x + treatHost.w * ((i % 2 === 0) ? 0.56 : 0.44)),
+        y: treatHost.y - 18,
+        eaten: false,
+        respawnTimer: 0,
+        phase: i * 0.7
+      });
+      if (i % 2 === 1 && treePlats.length >= 2) {
+        const extraHost = treePlats[(i + 1) % treePlats.length];
+        this.treats.push({
+          x: Math.round(extraHost.x + extraHost.w * 0.5),
+          y: extraHost.y - 18,
+          eaten: false,
+          respawnTimer: 0,
+          phase: i * 1.1 + 2.0
+        });
+      }
+
       if (i >= 1 && !isLast) {
-        // Squeaky Mouse / Rat Cat-Toy Traps (make loud noise & alert raccoon when stepped through!)
+        // Litter Boxes spaced every 3rd tree so Mabel can drop weight before hitting 30 lbs!
+        if (i % 3 === 1) {
+          this.litterBoxes.push({
+            x: Math.round(midPlat.x + midPlat.w * 0.28),
+            y: midPlat.y,
+            cooldown: 0
+          });
+        }
+
+        // Squeaky Mouse / Rat Cat-Toy Traps (make loud noise & draw raccoon to the toy!)
         if (i % 2 === 1) {
           const targetP = (i % 4 === 1) ? midPlat : this.platforms[this.platforms.length - 2];
           this.mouseTraps.push({
@@ -307,13 +349,23 @@ class Level2Controller {
       hidden: false,
       distractedTimer: 0,
       distractTarget: null,
+      stamina: 100,
+      weight: 10,
+      displayFatness: 0,
+      bonkCooldown: 0,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
     };
 
+    this.score = 0;
+    this.windowShards = [];
+    this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
     for (const m of this.mouseTraps) { m.cooldown = 0; m.ringT = 0; }
     for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
+    for (const t of this.treats) { t.eaten = false; t.respawnTimer = 0; }
+    for (const lb of this.litterBoxes) { lb.cooldown = 0; }
+    this._syncHud();
 
     const startRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
     const startPlat = this.platforms[this.racPlatformRoute[startRouteIdx]];
@@ -379,6 +431,73 @@ class Level2Controller {
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
     this.sound.setMusicPaused(paused);
+  }
+
+  _syncHud() {
+    const scoreEl = document.getElementById('l2-score');
+    const stamEl = document.getElementById('l2-stamina-bar');
+    const wtEl = document.getElementById('l2-weight-bar');
+    const wtValEl = document.getElementById('l2-weight-val');
+    const hintEl = document.getElementById('l2-hint');
+
+    if (scoreEl) {
+      if (this.crackedWindow.unlocked) {
+        scoreEl.textContent = 'WINDOW READY!';
+        scoreEl.style.color = '#6ef7b7';
+      } else {
+        scoreEl.textContent = `${this.score.toLocaleString()} / ${this.targetScore.toLocaleString()}`;
+        scoreEl.style.color = '#ffe066';
+      }
+    }
+    if (stamEl) {
+      const pct = Math.max(0, Math.min(100, this.cat.stamina));
+      stamEl.style.width = `${pct.toFixed(1)}%`;
+      stamEl.style.background = pct < 25
+        ? 'linear-gradient(90deg, #ff4757, #ff7b89)'
+        : (pct < 50 ? 'linear-gradient(90deg, #ffa502, #ffd166)' : 'linear-gradient(90deg, #52e5a8, #8ef5d0)');
+    }
+    if (wtEl && wtValEl) {
+      const wPct = Math.max(0, Math.min(100, ((this.cat.weight - 10) / (this.maxWeight - 10)) * 100));
+      wtEl.style.width = `${wPct.toFixed(1)}%`;
+      wtEl.style.background = this.cat.weight >= 26
+        ? 'linear-gradient(90deg, #ff4757, #ff6b81)'
+        : (this.cat.weight >= this.requiredBreakWeight ? 'linear-gradient(90deg, #6ef7b7, #38d9a9)' : 'linear-gradient(90deg, #ffd166, #ff9f43)');
+      wtValEl.textContent = `${Math.round(this.cat.weight)} LBS`;
+    }
+    if (hintEl) {
+      if (this.crackedWindow.unlocked) {
+        hintEl.textContent = this.cat.weight >= this.requiredBreakWeight
+          ? 'Cracked Window ahead → Jump through to SMASH OUT!'
+          : `Cracked Window ahead → Reach ${this.requiredBreakWeight}+ lbs to break through!`;
+      } else if (this.cat.stamina < 28) {
+        hintEl.textContent = 'Getting sleepy! Eat cat treats to restore stamina!';
+      } else if (this.cat.weight >= 26) {
+        hintEl.textContent = 'Almost too fat! Use a litter box before hitting 30 lbs!';
+      } else {
+        hintEl.textContent = 'Eat treats for 1,000 pts • Stay awake & under 30 lbs!';
+      }
+    }
+  }
+
+  _unlockCrackedWindow() {
+    this.crackedWindow.unlocked = true;
+    // Place the cracked window farther down the level off-screen to the right so it reveals itself as the screen scrolls!
+    const desiredX = Math.min(this.worldW - 220, Math.max(this.cat.x + 860, 2200));
+    let bestPlat = this.platforms[this.platforms.length - 1];
+    let bestDiff = Infinity;
+    for (const p of this.platforms) {
+      if (p.y > 390) continue; // Place on an upper/high cat-tree perch!
+      const px = p.x + p.w * 0.5;
+      const diff = Math.abs(px - desiredX);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestPlat = p;
+      }
+    }
+    this.crackedWindow.x = Math.round(bestPlat.x + bestPlat.w * 0.5 - this.crackedWindow.w * 0.5);
+    this.crackedWindow.y = Math.max(108, bestPlat.y - this.crackedWindow.h - 10);
+    this.sound.victory();
+    this.addPopup(this.cat.x, this.cat.y - 68, 'CRACKED WINDOW AHEAD! →', '#6ef7b7', 23);
   }
 
   addPopup(x, y, text, color = '#fff', size = 22) {
@@ -812,15 +931,103 @@ class Level2Controller {
     }
 
     if (cat.y >= this.floorY) {
-      this._triggerFail('YOU FELL OFF THE CAT TREES!', 'Stay on the cat-tree perches and bridges—don’t hit the floor!');
+      this._triggerFail('YOU FELL OFF THE CAT TREES!', 'Stay on the cat-tree perches—don’t hit the floor!');
       return;
     }
 
-    const ex = this.exitZone;
-    if (cat.x > ex.x - 20 && cat.x < ex.x + ex.w + 20 && cat.y > ex.y && cat.y < ex.y + ex.h + 24) {
-      this._triggerWin();
+    // Stamina drain & weight smoothing
+    const targetFat = Math.max(0, Math.min(1, (cat.weight - 10) / (this.maxWeight - 10)));
+    cat.displayFatness += (targetFat - cat.displayFatness) * Math.min(1, dt * 8);
+    if (cat.bonkCooldown > 0) cat.bonkCooldown = Math.max(0, cat.bonkCooldown - dt);
+
+    const moving = Math.abs(cat.vx) > 25 || !cat.onGround;
+    const drainRate = moving ? 3.5 : 1.9;
+    cat.stamina = Math.max(0, cat.stamina - drainRate * dt);
+    if (cat.stamina <= 0) {
+      this._triggerFail('MABEL FELL ASLEEP!', 'You ran out of stamina! Eat cat treats on the cat trees to stay awake.');
       return;
     }
+
+    // Update & eat Cat Treats (+100 pts, +34 stamina, +4 lbs!)
+    for (const tr of this.treats) {
+      if (tr.eaten) {
+        tr.respawnTimer -= dt;
+        if (tr.respawnTimer <= 0) tr.eaten = false;
+        continue;
+      }
+      if (Math.abs(cat.x - tr.x) < 26 && Math.abs((cat.y - 16) - tr.y) < 28) {
+        tr.eaten = true;
+        tr.respawnTimer = 15.0;
+        this.score += 100;
+        cat.stamina = Math.min(100, cat.stamina + 34);
+        cat.weight += 4;
+        this.sound.eatLizard();
+        this.addPopup(tr.x, tr.y - 18, '+100 🐟 +4 LBS', '#ffe066', 18);
+
+        if (cat.weight >= this.maxWeight) {
+          this._syncHud();
+          this._triggerFail('FOOD COMA! TOO FAT!', 'Mabel ate too many treats (30 lbs) and fell asleep! Use a litter box to lose weight.');
+          return;
+        }
+        if (this.score >= this.targetScore && !this.crackedWindow.unlocked) {
+          this._unlockCrackedWindow();
+        }
+      }
+    }
+
+    // Update Litter Boxes (resets Mabel's weight back to 10 lbs!)
+    for (const lb of this.litterBoxes) {
+      if (lb.cooldown > 0) lb.cooldown = Math.max(0, lb.cooldown - dt);
+      if (lb.cooldown <= 0 && cat.weight > 10 && Math.abs(cat.x - lb.x) < 28 && Math.abs(cat.y - lb.y) < 24) {
+        lb.cooldown = 5.5;
+        cat.weight = 10;
+        this.sound.litterBox();
+        this.addPopup(lb.x, lb.y - 34, 'LIGHT AGAIN! 10 LBS', '#7ce8ff', 19);
+      }
+    }
+
+    // Update glass shatter shards if any
+    for (let i = this.windowShards.length - 1; i >= 0; i--) {
+      const sh = this.windowShards[i];
+      sh.x += sh.vx * dt;
+      sh.y += sh.vy * dt;
+      sh.vy += 620 * dt;
+      sh.rot += sh.vrot * dt;
+      sh.life -= dt;
+      if (sh.life <= 0) this.windowShards.splice(i, 1);
+    }
+
+    // Check Cracked Window Escape (only active once 1,000 points reached; requires 22+ lbs to smash through!)
+    const cw = this.crackedWindow;
+    if (cw.unlocked && !cw.shattered) {
+      if (cat.x > cw.x - 16 && cat.x < cw.x + cw.w + 16 && cat.y > cw.y && cat.y < cw.y + cw.h + 26) {
+        if (cat.weight >= this.requiredBreakWeight) {
+          cw.shattered = true;
+          for (let k = 0; k < 24; k++) {
+            this.windowShards.push({
+              x: cw.x + cw.w * 0.5 + (Math.random() - 0.5) * 40,
+              y: cw.y + cw.h * 0.5 + (Math.random() - 0.5) * 50,
+              vx: 110 + Math.random() * 280,
+              vy: -240 + Math.random() * 260,
+              size: 6 + Math.random() * 10,
+              rot: Math.random() * Math.PI * 2,
+              vrot: (Math.random() - 0.5) * 14,
+              life: 1.2
+            });
+          }
+          this._syncHud();
+          this._triggerWin();
+          return;
+        } else if (cat.bonkCooldown <= 0) {
+          cat.bonkCooldown = 0.9;
+          cat.vx = -150;
+          this.sound.fenceBonk();
+          this.addPopup(cw.x + cw.w * 0.5, cw.y - 16, `NEED ${this.requiredBreakWeight}+ LBS! (${cat.weight} LBS)`, '#ff8585', 19);
+        }
+      }
+    }
+
+    this._syncHud();
 
     // Drop soft paw-print footsteps on cat-tree perches as Mabel walks/lands so the raccoon can slowly follow her trail!
     for (let i = this.pawprints.length - 1; i >= 0; i--) {
@@ -1239,26 +1446,75 @@ class Level2Controller {
     ctx.lineWidth = 6;
     ctx.strokeRect(95, 140, 110, 140);
 
-    // Glowing EXIT WINDOW -> Level 3 at the far end!
-    const ex = this.exitZone;
-    const pulse = 0.7 + 0.3 * Math.sin(this.time * 5);
-    const exGlow = ctx.createRadialGradient(ex.x + ex.w / 2, ex.y + ex.h / 2, 12, ex.x + ex.w / 2, ex.y + ex.h / 2, 110);
-    exGlow.addColorStop(0, `rgba(110, 247, 183, ${0.55 * pulse})`);
-    exGlow.addColorStop(1, 'rgba(110, 247, 183, 0)');
-    ctx.fillStyle = exGlow;
-    ctx.beginPath();
-    ctx.arc(ex.x + ex.w / 2, ex.y + ex.h / 2, 110, 0, Math.PI * 2);
-    ctx.fill();
+    // Cracked Escape Window — reveals itself farther down the level once Mabel reaches 1,000 points!
+    const cw = this.crackedWindow;
+    if (cw.unlocked) {
+      const canBreak = this.cat.weight >= this.requiredBreakWeight;
+      const pulse = 0.7 + 0.3 * Math.sin(this.time * 5);
+      const cwGlow = ctx.createRadialGradient(cw.x + cw.w / 2, cw.y + cw.h / 2, 10, cw.x + cw.w / 2, cw.y + cw.h / 2, 115);
+      cwGlow.addColorStop(0, canBreak ? `rgba(110, 247, 183, ${0.55 * pulse})` : `rgba(255, 209, 102, ${0.42 * pulse})`);
+      cwGlow.addColorStop(1, 'rgba(110, 247, 183, 0)');
+      ctx.fillStyle = cwGlow;
+      ctx.beginPath();
+      ctx.arc(cw.x + cw.w / 2, cw.y + cw.h / 2, 115, 0, Math.PI * 2);
+      ctx.fill();
 
-    ctx.fillStyle = '#8ef5d0';
-    ctx.fillRect(ex.x, ex.y, ex.w, ex.h);
-    ctx.strokeStyle = '#fff5e0';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(ex.x, ex.y, ex.w, ex.h);
-    ctx.fillStyle = '#6ef7b7';
-    ctx.font = "700 15px 'Fredoka', sans-serif";
-    ctx.textAlign = 'center';
-    ctx.fillText('EXIT → LVL 3', ex.x + ex.w / 2, ex.y - 12);
+      // Live outdoor sky glass behind the cracked window
+      const cwGrad = ctx.createLinearGradient(cw.x, cw.y, cw.x, cw.y + cw.h);
+      cwGrad.addColorStop(0, entryPal.top);
+      cwGrad.addColorStop(0.6, entryPal.mid);
+      cwGrad.addColorStop(1, entryPal.bot);
+      ctx.fillStyle = cwGrad;
+      ctx.fillRect(cw.x, cw.y, cw.w, cw.h);
+
+      // Bold spiderweb glass cracks across the pane!
+      if (!cw.shattered) {
+        const mx = cw.x + cw.w * 0.52;
+        const my = cw.y + cw.h * 0.48;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 6, cw.y + 12);
+        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w - 4, cw.y + 18);
+        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w - 8, cw.y + cw.h - 10);
+        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 10, cw.y + cw.h - 6);
+        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w * 0.45, cw.y + 4);
+        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 4, cw.y + cw.h * 0.56);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(mx, my, 14, 0, Math.PI * 2);
+        ctx.arc(mx, my, 27, 0.3, 5.6);
+        ctx.stroke();
+      }
+
+      // Window frame
+      ctx.strokeStyle = canBreak ? '#9ef8d2' : '#fff5e0';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(cw.x, cw.y, cw.w, cw.h);
+
+      // Clear weight requirement label above the cracked window
+      ctx.fillStyle = canBreak ? '#6ef7b7' : '#ffe066';
+      ctx.font = "700 14px 'Fredoka', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText(canBreak ? 'SMASH THROUGH!' : `NEED ${this.requiredBreakWeight}+ LBS TO BREAK`, cw.x + cw.w / 2, cw.y - 12);
+    }
+
+    // Shattered glass shards
+    for (const sh of this.windowShards) {
+      ctx.save();
+      ctx.translate(sh.x, sh.y);
+      ctx.rotate(sh.rot);
+      ctx.fillStyle = `rgba(215, 245, 255, ${Math.min(1, sh.life)})`;
+      ctx.beginPath();
+      ctx.moveTo(0, -sh.size * 0.6);
+      ctx.lineTo(sh.size * 0.5, sh.size * 0.4);
+      ctx.lineTo(-sh.size * 0.5, sh.size * 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Hardwood floor with wood planks, cozy woven area rugs, cat beds, bowls, potted plants & yarn balls!
     ctx.fillStyle = '#5c3824';
@@ -1408,6 +1664,71 @@ class Level2Controller {
       ctx.arc(-4.2, -3.4, 1.5, 0, Math.PI * 2);
       ctx.arc(0, -4.4, 1.5, 0, Math.PI * 2);
       ctx.arc(4.2, -3.4, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw Litter Boxes on cat-tree perches (use to drop weight back to 10 lbs!)
+    for (const lb of this.litterBoxes) {
+      ctx.save();
+      ctx.translate(lb.x, lb.y);
+      const ready = lb.cooldown <= 0;
+      ctx.globalAlpha = ready ? 1 : 0.55;
+      // Teal plastic litter tray
+      ctx.fillStyle = '#38a3a5';
+      ctx.strokeStyle = '#22577a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-22, -12); ctx.lineTo(22, -12);
+      ctx.lineTo(18, 0); ctx.lineTo(-18, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Sandy cat litter mound inside
+      ctx.fillStyle = '#e9d8a6';
+      ctx.beginPath();
+      ctx.ellipse(0, -12, 18, 3.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Little scoop handle sticking out the side
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(11, -13); ctx.lineTo(18, -22);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw Bobbing Golden Fish-Shaped Cat Treats (+100 pts, +stamina, +4 lbs!)
+    for (const tr of this.treats) {
+      if (tr.eaten) continue;
+      const bob = Math.sin(this.time * 4.2 + tr.phase) * 4;
+      ctx.save();
+      ctx.translate(tr.x, tr.y + bob);
+      // Warm treat glow
+      const tg = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
+      tg.addColorStop(0, 'rgba(255, 224, 102, 0.48)');
+      tg.addColorStop(1, 'rgba(255, 224, 102, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      // Crunchy golden fish-cracker treat
+      ctx.fillStyle = '#f4a261';
+      ctx.strokeStyle = '#9c5221';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(2, 0, 9.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-7, 0); ctx.lineTo(-13, -5); ctx.lineTo(-13, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Tiny eye dot
+      ctx.fillStyle = '#6e3410';
+      ctx.beginPath();
+      ctx.arc(6.5, -1.2, 1.3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -1746,7 +2067,7 @@ class Level2Controller {
         runPhase: cat.runPhase,
         scaleX: cat.scaleX,
         scaleY: cat.scaleY,
-        displayFatness: 0.08,
+        displayFatness: Math.min(0.85, 0.08 + cat.displayFatness * 0.72),
         chompTimer: 0,
         hurtTimer: 0,
         invulnTimer: 0,
