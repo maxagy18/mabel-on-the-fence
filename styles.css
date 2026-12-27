@@ -1098,3 +1098,71 @@ kbd {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+
+/* Level 2 Points, Stamina & Weight HUD Meters */
+.l2-stat-pill,
+.l2-bar-pill {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 112px;
+  padding: 6px 12px;
+}
+
+.l2-stat-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(255, 240, 210, 0.78);
+}
+
+.l2-stat-label em {
+  font-style: normal;
+  color: #ffe066;
+  margin-left: 4px;
+}
+
+.l2-stat-pill strong {
+  font-family: 'Fredoka', sans-serif;
+  font-size: 15px;
+  color: #ffe066;
+  line-height: 1;
+}
+
+.l2-meter {
+  position: relative;
+  width: 98px;
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.l2-meter-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  transition: width 0.12s ease, background 0.2s ease;
+}
+
+.l2-stamina-fill {
+  background: linear-gradient(90deg, #52e5a8, #8ef5d0);
+}
+
+.l2-weight-fill {
+  width: 0%;
+  background: linear-gradient(90deg, #ffd166, #ff8c5a);
+}
+
+.l2-weight-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 60%;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
+}
