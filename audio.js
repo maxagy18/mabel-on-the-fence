@@ -7,16 +7,24 @@ class SoundEngine {
     this.sfxGain = null;
     this.musicGain = null;
 
-    // Background music scheduler state
+    // Background music scheduler state ('none' | 'lobby' | 'run')
+    this.musicMode = 'none';
     this.musicPlaying = false;
     this.musicPaused = false;
     this.musicTimer = null;
     this.nextNoteTime = 0;
     this.stepIndex = 0;
     this.lastMeowIdx = -1;
+    this.onFirstUnlock = null;
 
     // Auto-unlock audio on any user gesture (including iOS Safari touchend)
-    const autoUnlock = () => this.unlock();
+    const autoUnlock = () => {
+      const wasUnlocked = Boolean(this.ctx && this.ctx.state === 'running');
+      this.unlock();
+      if (!wasUnlocked && this.onFirstUnlock) {
+        this.onFirstUnlock();
+      }
+    };
     window.addEventListener('pointerdown', autoUnlock, { passive: true });
     window.addEventListener('keydown', autoUnlock, { passive: true });
     window.addEventListener('touchstart', autoUnlock, { passive: true });
@@ -66,32 +74,53 @@ class SoundEngine {
     return this.muted;
   }
 
-  // --- Background Music (Upbeat Cozy-Funky Backyard Groove) ---
-  startMusic() {
+  // --- Background Music: Cozy Lobby Lullaby & Upbeat Run Groove ---
+  startLobbyMusic() {
     this.unlock();
     if (!this.ctx) return;
+    if (this.musicPlaying && this.musicMode === 'lobby' && !this.musicPaused) return;
+    this.musicMode = 'lobby';
     this.musicPaused = false;
+    this.stepIndex = 0;
+    this.nextNoteTime = this.ctx.currentTime + 0.05;
+    if (this.musicGain) {
+      this.musicGain.gain.setTargetAtTime(0.32, this.ctx.currentTime, 0.08);
+    }
+    this._ensureMusicLoop();
+  }
+
+  startMusic() {
+    // Always restart the upbeat run music cleanly from beat 1!
+    this.unlock();
+    if (!this.ctx) return;
+    this.musicMode = 'run';
+    this.musicPaused = false;
+    this.stepIndex = 0;
+    this.nextNoteTime = this.ctx.currentTime + 0.04;
     if (this.musicGain) {
       this.musicGain.gain.setValueAtTime(0.42, this.ctx.currentTime);
     }
-    if (this.musicPlaying) return;
+    this._ensureMusicLoop();
+  }
 
+  _ensureMusicLoop() {
+    if (this.musicPlaying) return;
     this.musicPlaying = true;
-    this.stepIndex = 0;
-    this.nextNoteTime = this.ctx.currentTime + 0.04;
     this.musicTimer = setInterval(() => this._scheduleMusic(), 35);
   }
 
   setMusicPaused(paused) {
     this.musicPaused = paused;
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(paused ? 0.06 : 0.42, this.ctx.currentTime, 0.08);
+      const target = paused ? 0.04 : (this.musicMode === 'lobby' ? 0.32 : 0.42);
+      this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
     }
   }
 
   stopMusic() {
     this.musicPlaying = false;
     this.musicPaused = false;
+    this.musicMode = 'none';
     if (this.musicTimer) {
       clearInterval(this.musicTimer);
       this.musicTimer = null;
@@ -107,9 +136,13 @@ class SoundEngine {
     if (this.ctx.state !== 'running') return;
 
     const now = this.ctx.currentTime;
-    // Keep scheduler synced if tab was backgrounded or just resumed
     if (this.nextNoteTime < now - 0.12) {
       this.nextNoteTime = now + 0.02;
+    }
+
+    if (this.musicMode === 'lobby') {
+      this._scheduleLobbyStep(now);
+      return;
     }
 
     const stepDur = 0.145;
@@ -162,6 +195,60 @@ class SoundEngine {
           this._musicKick(t);
         } else if (step % 2 === 1) {
           this._musicHat(t, step % 4 === 3 ? 0.12 : 0.065);
+        }
+      }
+
+      this.nextNoteTime += stepDur;
+      this.stepIndex = (this.stepIndex + 1) % 32;
+    }
+  }
+
+  _scheduleLobbyStep(now) {
+    // Cozy, sleepy couch-nap lobby tune (warm chords + gentle music-box arpeggio)
+    const stepDur = 0.27;
+    const lookahead = 0.2;
+
+    const lobbyMelody = [
+      392.0, 493.88, 587.33, 0, 523.25, 493.88, 392.0, 0,
+      329.63, 440.0, 523.25, 0, 493.88, 440.0, 392.0, 0,
+      349.23, 440.0, 523.25, 659.25, 587.33, 0, 523.25, 0,
+      392.0, 493.88, 587.33, 0, 493.88, 0, 0, 0
+    ];
+
+    const lobbyBass = [
+      130.81, 0, 0, 0, 196.0, 0, 0, 0,
+      110.0, 0, 0, 0, 164.81, 0, 0, 0,
+      174.61, 0, 0, 0, 130.81, 0, 0, 0,
+      196.0, 0, 0, 0, 146.83, 0, 0, 0
+    ];
+
+    const lobbyChords = {
+      0: [261.63, 329.63, 392.0, 493.88],
+      8: [220.0, 261.63, 329.63, 392.0],
+      16: [174.61, 220.0, 261.63, 329.63],
+      24: [196.0, 246.94, 293.66, 392.0]
+    };
+
+    while (this.nextNoteTime < now + lookahead) {
+      const t = this.nextNoteTime;
+      const step = this.stepIndex % 32;
+
+      if (!this.muted && !this.musicPaused) {
+        const bFreq = lobbyBass[step];
+        if (bFreq > 0) {
+          this._musicTone({ type: 'sine', freq: bFreq, time: t, dur: stepDur * 2.8, gain: 0.36 });
+        }
+
+        const mFreq = lobbyMelody[step];
+        if (mFreq > 0) {
+          this._musicTone({ type: 'sine', freq: mFreq, time: t, dur: stepDur * 1.8, gain: 0.24 });
+          this._musicTone({ type: 'triangle', freq: mFreq * 2, time: t, dur: stepDur * 0.7, gain: 0.04 });
+        }
+
+        if (lobbyChords[step]) {
+          for (const cFreq of lobbyChords[step]) {
+            this._musicTone({ type: 'sine', freq: cFreq, time: t, dur: stepDur * 5.2, gain: 0.09 });
+          }
         }
       }
 
