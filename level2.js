@@ -131,6 +131,18 @@ class Level2Controller {
     const stepX = 248; // 21 real cat trees spanning x=145..5105 with zero floating platforms or shelves!
     const midYs = [495, 450, 480, 440, 470, 425, 465, 435, 475, 430, 465, 420, 460, 435, 475, 430, 465, 425, 455, 430, 405];
 
+    // Strict rule: NEVER place any object on Mabel's starting platform (id 0), and at most ONE object per platform!
+    const usedPlatIds = new Set([0]);
+    const claimPlat = (candidates) => {
+      for (const p of candidates) {
+        if (p && !usedPlatIds.has(p.id)) {
+          usedPlatIds.add(p.id);
+          return p;
+        }
+      }
+      return null;
+    };
+
     for (let i = 0; i < numTrees; i++) {
       const cx = startX + i * stepX;
       const pal = palettes[i % palettes.length];
@@ -194,76 +206,57 @@ class Level2Controller {
         });
       }
 
-      // 5) Stealth Traps, Plush Cat Disguises, Cat Treats & Litter Boxes on cat-tree perches!
+      // 5) Place AT MOST ONE object per platform (and NEVER anything on Mabel's starting platform id 0)!
       const treePlats = this.platforms.filter((pl) => pl.tree === i + 1);
-      // Place 1-2 Cat Treats on almost every tree so Mabel always has a fun treat-hunting route!
-      const treatHost = treePlats[i % treePlats.length];
-      this.treats.push({
-        x: Math.round(treatHost.x + treatHost.w * ((i % 2 === 0) ? 0.56 : 0.44)),
-        y: treatHost.y - 18,
-        eaten: false,
-        respawnTimer: 0,
-        phase: i * 0.7
-      });
-      if (i % 2 === 1 && treePlats.length >= 2) {
-        const extraHost = treePlats[(i + 1) % treePlats.length];
-        this.treats.push({
-          x: Math.round(extraHost.x + extraHost.w * 0.5),
-          y: extraHost.y - 18,
-          eaten: false,
-          respawnTimer: 0,
-          phase: i * 1.1 + 2.0
-        });
-      }
+      const highPlat = treePlats[1] || null;
+      const topPlat = treePlats[2] || null;
+      const lowPlat = treePlats[3] || null;
 
+      // Priority order rotates across trees so treats, litter boxes, water bowls, plushies, mice & strings spread evenly
       if (i >= 1 && !isLast) {
-        // Litter Boxes spaced every 3rd tree so Mabel can drop weight before hitting 30 lbs!
+        // Hanging Cat-String Toy (needs midPlat with highPlat above it)
+        if (i % 4 === 2) {
+          const sp = claimPlat([midPlat]);
+          if (sp) {
+            this.stringTraps.push({
+              x: Math.round(sp.x + sp.w * 0.5),
+              topY: highY + 14,
+              bottomY: sp.y - 22,
+              platY: sp.y,
+              color: i % 2 === 0 ? '#ff6b9d' : '#ffd166',
+              cooldown: 0,
+              ringT: 0,
+              swingBoost: 0
+            });
+          }
+        }
+
+        // Litter Box (every 3rd tree)
         if (i % 3 === 1) {
-          this.litterBoxes.push({
-            x: Math.round(midPlat.x + midPlat.w * 0.28),
-            y: midPlat.y,
-            cooldown: 0
-          });
+          const lp = claimPlat([midPlat, lowPlat, highPlat]);
+          if (lp) {
+            this.litterBoxes.push({
+              x: Math.round(lp.x + lp.w * 0.5),
+              y: lp.y,
+              cooldown: 0
+            });
+          }
         }
 
-        // Water Bowls (walking through splashes loudly, slows Mabel & leaves wet paw-print footsteps briefly!)
+        // Water Bowl (every 3rd tree)
         if (i % 3 === 2) {
-          this.waterBowls.push({
-            x: Math.round(midPlat.x + midPlat.w * 0.74),
-            y: midPlat.y,
-            cooldown: 0,
-            ringT: 0
-          });
+          const wp = claimPlat([midPlat, highPlat, lowPlat]);
+          if (wp) {
+            this.waterBowls.push({
+              x: Math.round(wp.x + wp.w * 0.5),
+              y: wp.y,
+              cooldown: 0,
+              ringT: 0
+            });
+          }
         }
 
-        // Squeaky Mouse / Rat Cat-Toy Traps (make loud noise & draw raccoon to the toy!)
-        if (i % 2 === 1) {
-          const targetP = (i % 4 === 1) ? midPlat : this.platforms[this.platforms.length - 2];
-          this.mouseTraps.push({
-            x: Math.round(targetP.x + targetP.w * (i % 4 === 1 ? 0.68 : 0.34)),
-            y: targetP.y,
-            facing: (i % 4 === 1) ? -1 : 1,
-            cooldown: 0,
-            ringT: 0
-          });
-        }
-
-        // Hanging Cat-String Toys (distract Mabel into playing for 2s & alert the raccoon!)
-        if (i % 3 === 2) {
-          const sx = Math.round(midPlat.x + midPlat.w * 0.52);
-          this.stringTraps.push({
-            x: sx,
-            topY: highY + 14,
-            bottomY: midY - 22,
-            platY: midY,
-            color: i % 2 === 0 ? '#ff6b9d' : '#ffd166',
-            cooldown: 0,
-            ringT: 0,
-            swingBoost: 0
-          });
-        }
-
-        // Plush Cat Disguises (hold S / Down to crouch inside them and become invisible!)
+        // Plush Cat Disguise (every 2nd tree)
         if (i % 2 === 0) {
           const plushColors = [
             ['#f4a261', '#e76f51'],
@@ -272,13 +265,54 @@ class Level2Controller {
             ['#f7cad0', '#ff8fab']
           ];
           const [bodyC, earC] = plushColors[(i / 2) % plushColors.length];
-          const hostP = (i % 4 === 0) ? midPlat : this.platforms[this.platforms.length - 1];
-          this.plushCats.push({
-            x: Math.round(hostP.x + hostP.w * 0.3),
-            y: hostP.y,
-            color: bodyC,
-            earColor: earC,
-            facing: (i % 4 === 0) ? 1 : -1
+          const pp = claimPlat([midPlat, highPlat, topPlat, lowPlat]);
+          if (pp) {
+            this.plushCats.push({
+              x: Math.round(pp.x + pp.w * 0.5),
+              y: pp.y,
+              color: bodyC,
+              earColor: earC,
+              facing: (i % 4 === 0) ? 1 : -1
+            });
+          }
+        }
+
+        // Squeaky Mouse / Rat Trap (every 2nd tree)
+        if (i % 2 === 1) {
+          const mp = claimPlat([highPlat, midPlat, lowPlat, topPlat]);
+          if (mp) {
+            this.mouseTraps.push({
+              x: Math.round(mp.x + mp.w * 0.5),
+              y: mp.y,
+              facing: (i % 4 === 1) ? -1 : 1,
+              cooldown: 0,
+              ringT: 0
+            });
+          }
+        }
+      }
+
+      // Cat Treat on any remaining unclaimed perch of this tree (never on starting platform id 0!)
+      const tp = claimPlat([topPlat, highPlat, lowPlat, midPlat]);
+      if (tp) {
+        this.treats.push({
+          x: Math.round(tp.x + tp.w * 0.5),
+          y: tp.y - 18,
+          eaten: false,
+          respawnTimer: 0,
+          phase: i * 0.7
+        });
+      }
+      // Optional second treat on a separate unclaimed perch on alternating trees
+      if (i % 2 === 1) {
+        const tp2 = claimPlat([lowPlat, topPlat, highPlat, midPlat]);
+        if (tp2) {
+          this.treats.push({
+            x: Math.round(tp2.x + tp2.w * 0.5),
+            y: tp2.y - 18,
+            eaten: false,
+            respawnTimer: 0,
+            phase: i * 1.1 + 2.0
           });
         }
       }
