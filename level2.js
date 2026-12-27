@@ -82,7 +82,9 @@ class Level2Controller {
       runPhase: 0,
       alert: false,
       chasing: false,
-      chaseTimer: 0
+      chaseTimer: 0,
+      investigateTarget: null,
+      investigateTimer: 0
     };
 
     this._bindInputs();
@@ -331,7 +333,9 @@ class Level2Controller {
       runPhase: 0,
       alert: false,
       chasing: false,
-      chaseTimer: 0
+      chaseTimer: 0,
+      investigateTarget: null,
+      investigateTimer: 0
     };
 
     // Camera starts locked at the left edge (x=0) until Mabel reaches the middle of the screen!
@@ -416,10 +420,8 @@ class Level2Controller {
     if (res) res.classList.remove('hidden');
   }
 
-  _findBestChasePlatform(currPlat) {
-    // Pick the reachable cat-tree platform (up, down, or sideways) that brings the raccoon closest to Mabel!
-    const tx = this.cat.x;
-    const ty = this.cat.y;
+  _findBestTargetPlatform(currPlat, tx, ty) {
+    // Pick the reachable cat-tree platform (up, down, or sideways) that brings the raccoon closest to (tx, ty)!
     const currDist = Math.hypot((currPlat.x + currPlat.w * 0.5) - tx, (currPlat.y - ty) * 1.45);
     let best = null;
     let bestScore = currDist - 12;
@@ -479,9 +481,19 @@ class Level2Controller {
       }
     }
 
+    if (rac.investigateTarget && !rac.chasing) {
+      rac.investigateTimer -= dt;
+      if (rac.investigateTimer <= 0) {
+        rac.investigateTarget = null;
+      }
+    }
+
+    const activeTarget = rac.chasing ? { x: this.cat.x, y: this.cat.y } : rac.investigateTarget;
+    const hasGoal = Boolean(activeTarget);
+
     if (rac.state === 'pause') {
-      // If chasing, skip pausing and immediately pursue toward Mabel!
-      if (rac.chasing) {
+      // If chasing Mabel or investigating a noisy toy, skip pausing and move right toward the target!
+      if (hasGoal) {
         rac.pauseTimer = 0;
         rac.state = 'walk';
       } else {
@@ -541,37 +553,48 @@ class Level2Controller {
 
     if (rac.state === 'walk') {
       // Walk strictly on top of the current cat-tree perch!
-      const walkSpeed = rac.chasing ? 205 : 132;
+      const walkSpeed = rac.chasing ? 205 : (rac.investigateTarget ? 182 : 132);
       rac.y = currPlat.y;
-      rac.runPhase += dt * (rac.chasing ? 16 : 11);
+      rac.runPhase += dt * (rac.chasing ? 16 : (rac.investigateTarget ? 14.5 : 11));
 
-      // If chasing on the EXACT same vertical level & platform as Mabel, sprint straight at her!
-      const onSameLevel = Math.abs(this.cat.y - currPlat.y) <= 28;
-      if (rac.chasing && onSameLevel && this.cat.x >= currPlat.x - 18 && this.cat.x <= currPlat.x + currPlat.w + 18) {
-        const dxOnPlat = this.cat.x - rac.x;
-        if (Math.abs(dxOnPlat) > 6) {
+      // If chasing Mabel or investigating a toy on the EXACT same perch, walk right up to it!
+      const onSameLevel = hasGoal && Math.abs(activeTarget.y - currPlat.y) <= 28;
+      if (hasGoal && onSameLevel && activeTarget.x >= currPlat.x - 18 && activeTarget.x <= currPlat.x + currPlat.w + 18) {
+        const dxOnPlat = activeTarget.x - rac.x;
+        if (Math.abs(dxOnPlat) > 10) {
           rac.facing = dxOnPlat >= 0 ? 1 : -1;
           rac.x = Math.max(currPlat.x + 18, Math.min(currPlat.x + currPlat.w - 18, rac.x + rac.facing * walkSpeed * dt));
+        } else if (!rac.chasing && rac.investigateTarget) {
+          // Reached the noisy toy and didn't see Mabel — look around confused and return to patrolling!
+          rac.investigateTarget = null;
+          rac.investigateTimer = 0;
+          rac.state = 'pause';
+          rac.pauseTimer = 0.85;
+          this.addPopup(rac.x, rac.y - 52, 'NOTHING HERE...', '#ffe066', 17);
         }
         return;
       }
 
-      // If chasing and Mabel is on another platform (higher, lower, or next tree), dynamically pick the best reachable platform!
+      // If chasing or investigating on another platform (higher, lower, or next tree), dynamically pick the best reachable platform!
       let nextPlat = null;
-      if (rac.chasing) {
-        nextPlat = this._findBestChasePlatform(currPlat);
+      if (hasGoal) {
+        nextPlat = this._findBestTargetPlatform(currPlat, activeTarget.x, activeTarget.y);
         if (nextPlat) rac.nextPlatId = nextPlat.id;
       } else {
         nextPlat = this.platforms[rac.nextPlatId != null ? rac.nextPlatId : this.racPlatformRoute[rac.nextRouteIdx]];
       }
 
       if (!nextPlat || nextPlat.id === currPlat.id) {
-        if (rac.chasing) {
-          // Move toward Mabel's horizontal position along this perch while keeping eyes on her
-          const dx = this.cat.x - rac.x;
-          if (Math.abs(dx) > 8) {
+        if (hasGoal) {
+          const dx = activeTarget.x - rac.x;
+          if (Math.abs(dx) > 12) {
             rac.facing = dx >= 0 ? 1 : -1;
             rac.x = Math.max(currPlat.x + 20, Math.min(currPlat.x + currPlat.w - 20, rac.x + rac.facing * walkSpeed * dt));
+          } else if (!rac.chasing && rac.investigateTarget) {
+            rac.investigateTarget = null;
+            rac.investigateTimer = 0;
+            rac.state = 'pause';
+            rac.pauseTimer = 0.85;
           }
           return;
         }
@@ -588,8 +611,8 @@ class Level2Controller {
       } else if (nextPlat.x + nextPlat.w <= currPlat.x + 20) {
         edgeX = currPlat.x + 24;
       } else {
-        // Overlapping X (jumping up or down to another tier of the same tree!): launch near Mabel's X or perch overlap
-        const desiredX = rac.chasing ? this.cat.x : targetCenterX;
+        // Overlapping X (jumping up or down to another tier of the same tree!): launch near target X or perch overlap
+        const desiredX = hasGoal ? activeTarget.x : targetCenterX;
         edgeX = Math.max(currPlat.x + 24, Math.min(currPlat.x + currPlat.w - 24, desiredX));
       }
 
@@ -600,15 +623,15 @@ class Level2Controller {
         rac.state = 'jump';
         rac.jumpStartX = rac.x;
         rac.jumpStartY = currPlat.y;
-        const landX = rac.chasing
-          ? Math.max(nextPlat.x + 26, Math.min(nextPlat.x + nextPlat.w - 26, this.cat.x))
+        const landX = hasGoal
+          ? Math.max(nextPlat.x + 26, Math.min(nextPlat.x + nextPlat.w - 26, activeTarget.x))
           : (nextPlat.x >= currPlat.x ? (nextPlat.x + 28) : (nextPlat.x + nextPlat.w - 28));
         rac.jumpEndX = landX;
         rac.jumpEndY = nextPlat.y;
         rac.facing = rac.jumpEndX >= rac.jumpStartX ? 1 : -1;
         rac.jumpT = 0;
         const dist = Math.hypot(rac.jumpEndX - rac.jumpStartX, rac.jumpEndY - rac.jumpStartY);
-        rac.jumpDur = Math.max(0.32, Math.min(0.66, dist / (rac.chasing ? 375 : 285)));
+        rac.jumpDur = Math.max(0.32, Math.min(0.66, dist / (hasGoal ? 375 : 285)));
       } else {
         rac.facing = dxToEdge >= 0 ? 1 : -1;
         rac.x += rac.facing * walkSpeed * dt;
@@ -624,7 +647,7 @@ class Level2Controller {
       const arcBoost = Math.max(48, (rac.jumpStartY + rac.jumpEndY) * 0.5 - peakY);
       rac.x = rac.jumpStartX + (rac.jumpEndX - rac.jumpStartX) * t;
       rac.y = linY - Math.sin(t * Math.PI) * arcBoost;
-      rac.runPhase += dt * (rac.chasing ? 22 : 18);
+      rac.runPhase += dt * (hasGoal ? 22 : 18);
 
       if (t >= 1) {
         rac.platId = rac.nextPlatId;
@@ -633,7 +656,7 @@ class Level2Controller {
         const landedPlat = this.platforms[rac.platId];
         rac.x = rac.jumpEndX;
         rac.y = landedPlat.y;
-        if (rac.chasing) {
+        if (hasGoal) {
           rac.state = 'walk';
         } else {
           rac.state = 'pause';
@@ -783,18 +806,14 @@ class Level2Controller {
       }
     }
 
-    // Update Squeaky Mouse Traps (stepping through makes noise & alerts the raccoon!)
-    const alertRaccoonNoise = (label) => {
+    // Update Squeaky Mouse Traps (stepping through alerts the raccoon to the TOY's location, NOT Mabel!)
+    const alertRaccoonToToy = (tx, ty, label) => {
       const rac = this.raccoon;
-      if (!rac.active) return;
-      if (!rac.chasing) {
-        this.sound.spottedAlert();
-        this.addPopup(rac.x, rac.y - 54, label, '#ff5c7a', 20);
-      }
-      rac.chasing = true;
-      rac.alert = true;
+      if (!rac.active || rac.chasing) return;
+      rac.investigateTarget = { x: tx, y: ty };
+      rac.investigateTimer = 4.5;
       rac.pauseTimer = 0;
-      rac.chaseTimer = Math.max(rac.chaseTimer, 3.2);
+      this.addPopup(rac.x, rac.y - 54, label, '#ffe066', 19);
     };
 
     for (const m of this.mouseTraps) {
@@ -805,11 +824,11 @@ class Level2Controller {
         m.ringT = 0.85;
         this.sound.toySqueak();
         this.addPopup(m.x, m.y - 32, 'SQUEAK!! 🐭', '#ff8fab', 19);
-        alertRaccoonNoise('! HEARD SQUEAK!');
+        alertRaccoonToToy(m.x, m.y, '? HEARD SQUEAK!');
       }
     }
 
-    // Update Hanging Cat-String Traps (passing through distracts Mabel for 2s & alerts the raccoon!)
+    // Update Hanging Cat-String Traps (passing through distracts Mabel for 2s & draws the raccoon to the TOY!)
     for (const s of this.stringTraps) {
       if (s.cooldown > 0) s.cooldown = Math.max(0, s.cooldown - dt);
       if (s.ringT > 0) s.ringT = Math.max(0, s.ringT - dt);
@@ -828,7 +847,7 @@ class Level2Controller {
         cat.distractTarget = s;
         this.sound.stringJingle();
         this.addPopup(s.x, s.bottomY - 22, 'OOOOH STRING!! 🧶', '#ffd166', 19);
-        alertRaccoonNoise('! HEARD TOY!');
+        alertRaccoonToToy(s.x, s.platY, '? HEARD TOY!');
       }
     }
 
@@ -859,6 +878,8 @@ class Level2Controller {
         if (!rac.chasing) {
           rac.chasing = true;
           rac.alert = true;
+          rac.investigateTarget = null;
+          rac.investigateTimer = 0;
           rac.pauseTimer = 0;
           this.sound.spottedAlert();
           this.addPopup(rac.x, rac.y - 74, '! SPOTTED!', '#ff5c7a', 24);
