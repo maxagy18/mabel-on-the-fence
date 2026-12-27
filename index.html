@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=87" />
+  <link rel="stylesheet" href="styles.css?v=88" />
 </head>
 <body>
   <div id="game-shell">
@@ -277,11 +277,23 @@
     <!-- Level 2 HUD -->
     <div id="l2-hud" class="l2-hud hidden">
       <div class="hud-left">
-        <div class="pill l2-pill">
-          <span class="l2-title">LEVEL 2 • CAT TREE HOUSE</span>
+        <div class="pill l2-pill l2-stat-pill">
+          <span class="l2-stat-label">POINTS</span>
+          <strong id="l2-score">0 / 1,000</strong>
+        </div>
+        <div class="pill l2-pill l2-bar-pill">
+          <span class="l2-stat-label">STAMINA</span>
+          <div class="l2-meter"><div id="l2-stamina-bar" class="l2-meter-fill l2-stamina-fill"></div></div>
+        </div>
+        <div class="pill l2-pill l2-bar-pill">
+          <span class="l2-stat-label">WEIGHT <em id="l2-weight-val">10 LBS</em></span>
+          <div class="l2-meter l2-weight-meter">
+            <div id="l2-weight-bar" class="l2-meter-fill l2-weight-fill"></div>
+            <div class="l2-weight-mark" title="22+ lbs to break cracked window"></div>
+          </div>
         </div>
         <div class="pill l2-pill">
-          <span id="l2-hint">WASD: Move / Jump / Crawl • Outrun the Raccoon to the Exit Window!</span>
+          <span id="l2-hint">Eat treats for points & stamina • Use litter boxes to stay under 30 lbs!</span>
         </div>
       </div>
       <div class="hud-right">
@@ -337,9 +349,9 @@
     </section>
   </div>
 
-  <script src="audio.js?v=87"></script>
-  <script src="renderer.js?v=87"></script>
-  <script src="level2.js?v=87"></script>
-  <script src="game.js?v=87"></script>
+  <script src="audio.js?v=88"></script>
+  <script src="renderer.js?v=88"></script>
+  <script src="level2.js?v=88"></script>
+  <script src="game.js?v=88"></script>
 </body>
 </html>
