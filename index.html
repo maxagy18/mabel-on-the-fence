@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="styles.css?v=39" />
 </head>
 <body>
   <div id="game-shell">
@@ -42,9 +42,12 @@
           </div>
           <div class="chonk-bar-track"><div class="chonk-bar-fill" id="chonk-bar"></div></div>
         </div>
-        <div class="pill fart-pill" id="fart-pill" title="Eat food to unlock extra mid-air Fart Jumps!">
+        <div class="pill fart-pill" id="fart-pill" title="Eat lizards & birds to fill your 2 Fart Boost slots!">
           <span class="fart-label">FARTS</span>
-          <div class="fart-pips" id="fart-pips"><span class="fart-skinny">TOO SKINNY</span></div>
+          <div class="fart-pips" id="fart-pips">
+            <span class="fart-pip spent"></span>
+            <span class="fart-pip spent"></span>
+          </div>
         </div>
         <div class="pill treats-pill" title="Fish Treats earned — spend them in the Cat Shop!">
           <span class="treat-icon" aria-hidden="true">🐟</span>
@@ -236,8 +239,8 @@
     </section>
   </div>
 
-  <script src="audio.js?v=38"></script>
-  <script src="renderer.js?v=38"></script>
-  <script src="game.js?v=38"></script>
+  <script src="audio.js?v=39"></script>
+  <script src="renderer.js?v=39"></script>
+  <script src="game.js?v=39"></script>
 </body>
 </html>
