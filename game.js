@@ -1504,7 +1504,7 @@
           state.nextPlantDist = 680;
           state.nextHazardDist = 960;
           sound.dogBark(true);
-          addPopup(cat.x, cat.y - 96, '100,000! KEEP GOING!!', '#ffe066', 26);
+          addPopup(cat.x, cat.y - 96, '50,000! KEEP GOING!!', '#ffe066', 26);
         }
       }
       return;
@@ -1579,18 +1579,18 @@
     state.score += dx * 0.045;
     state.phaseFloat = (state.distance / 5200) % 4;
 
-    // 100,000 Score Milestone: Trigger the couch sleep + raccoon "Just you wait..." cutscene in BOTH modes!
-    if (state.score >= 100000 && !state.reached100k) {
+    // 50,000 Score Milestone: Trigger the couch sleep + raccoon "Just you wait..." cutscene in BOTH modes!
+    if (state.score >= 50000 && !state.reached100k) {
       start100kCouchOutro();
       return;
     }
 
-    // 50,000 Score Milestone: Moving Hazards Begin!
-    if (state.score >= 50000 && !state.movingHazardsAnnounced) {
+    // 25,000 Score Milestone: Moving Hazards Begin!
+    if (state.score >= 25000 && !state.movingHazardsAnnounced) {
       state.movingHazardsAnnounced = true;
       sound.hazardAlert();
       state.shake = Math.max(state.shake, 7);
-      addPopup(state.cat.x + 20, state.cat.y - 108, '50,000! MOVING HAZARDS!', '#ff6b6b', 25);
+      addPopup(state.cat.x + 20, state.cat.y - 108, '25,000! MOVING HAZARDS!', '#ff6b6b', 25);
     }
 
     // Scroll couch off-screen smoothly right after the intro finishes
@@ -1795,8 +1795,8 @@
       }
     }
 
-    // Spawn moving obstacles once the player reaches 50,000+ score!
-    if (state.score >= 50000) {
+    // Spawn moving obstacles once the player reaches 25,000+ score!
+    if (state.score >= 25000) {
       state.nextHazardDist -= dx;
       if (state.nextHazardDist <= 0) {
         spawnMovingHazard();
