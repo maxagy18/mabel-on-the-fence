@@ -105,15 +105,17 @@ class Level2Controller {
       { id: 48, x: 4895, y: 205, w: 170, h: 14, color: '#b58458', bridge: true }
     ];
 
-    // Ordered chain of real cat-tree platforms that the raccoon walks & jumps across!
-    this.racPlatformRoute = [2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29];
+    // Ordered chain of real cat-tree platforms that the raccoon patrols when searching!
+    this.racPlatformRoute = [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29];
 
     // Exit window at the top of the final cat tree!
     this.exitZone = { x: 5265, y: 185, w: 74, h: 90 };
 
     this.raccoon = {
       active: false,
-      routeIdx: 3, // Starts on Tree 4 (different entry spot from Mabel!)
+      routeIdx: 4, // Starts on Tree 4 (different entry spot from Mabel!)
+      platId: 7,
+      nextPlatId: 7,
       routeDir: 1,
       x: 1365,
       y: 425,
@@ -216,10 +218,12 @@ class Level2Controller {
       scaleY: 1
     };
 
-    const startPlat = this.platforms[this.racPlatformRoute[3]];
+    const startPlat = this.platforms[this.racPlatformRoute[4]];
     this.raccoon = {
       active: !playIntro,
-      routeIdx: 3,
+      routeIdx: 4,
+      platId: startPlat.id,
+      nextPlatId: startPlat.id,
       routeDir: -1,
       x: startPlat.x + startPlat.w * 0.5,
       y: startPlat.y,
@@ -322,42 +326,78 @@ class Level2Controller {
     if (res) res.classList.remove('hidden');
   }
 
+  _findBestChasePlatform(currPlat) {
+    // Pick the reachable cat-tree platform (up, down, or sideways) that brings the raccoon closest to Mabel!
+    const tx = this.cat.x;
+    const ty = this.cat.y;
+    const currDist = Math.hypot((currPlat.x + currPlat.w * 0.5) - tx, (currPlat.y - ty) * 1.45);
+    let best = null;
+    let bestScore = currDist - 12;
+
+    for (const p of this.platforms) {
+      if (p.id === currPlat.id) continue;
+      // Horizontal gap between the two platforms (0 if they overlap in X)
+      const hGap = Math.max(0, p.x - (currPlat.x + currPlat.w), currPlat.x - (p.x + p.w));
+      const dyUp = currPlat.y - p.y;     // positive if p is higher
+      const dyDown = p.y - currPlat.y;   // positive if p is lower
+      if (hGap > 275 || dyUp > 195 || dyDown > 265) continue;
+
+      const clampedX = Math.max(p.x + 24, Math.min(p.x + p.w - 24, tx));
+      const score = Math.hypot(clampedX - tx, (p.y - ty) * 1.45);
+      if (score < bestScore) {
+        bestScore = score;
+        best = p;
+      }
+    }
+    return best;
+  }
+
   _updateRaccoonOnCatTrees(dt) {
     const rac = this.raccoon;
     if (!rac.active) return;
 
-    const currPlat = this.platforms[this.racPlatformRoute[rac.routeIdx]];
+    const currPlat = this.platforms[rac.platId != null ? rac.platId : this.racPlatformRoute[rac.routeIdx]];
 
     if (rac.state === 'pause') {
       // If chasing, skip pausing and immediately pursue toward Mabel!
       if (rac.chasing) {
         rac.pauseTimer = 0;
+        rac.state = 'walk';
       } else {
         rac.pauseTimer -= dt;
         if (Math.floor(this.time * 2.2) % 2 === 0) rac.facing = -1;
         else rac.facing = 1;
-      }
+        if (rac.pauseTimer > 0) return;
 
-      if (rac.pauseTimer <= 0) {
+        // If off the main patrol route (e.g. after chasing up a tree), hop back onto the closest route platform!
+        const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
+        if (rIdx === -1) {
+          let bestRoutePlat = null;
+          let bestD = Infinity;
+          for (const pid of this.racPlatformRoute) {
+            const rp = this.platforms[pid];
+            const hGap = Math.max(0, rp.x - (currPlat.x + currPlat.w), currPlat.x - (rp.x + rp.w));
+            const dyUp = currPlat.y - rp.y;
+            const dyDown = rp.y - currPlat.y;
+            if (hGap <= 285 && dyUp <= 200 && dyDown <= 280) {
+              const d = Math.hypot((rp.x + rp.w * 0.5) - rac.x, rp.y - rac.y);
+              if (d < bestD) { bestD = d; bestRoutePlat = rp; }
+            }
+          }
+          if (bestRoutePlat) {
+            rac.nextPlatId = bestRoutePlat.id;
+            rac.state = 'walk';
+            return;
+          }
+        } else {
+          rac.routeIdx = rIdx;
+        }
+
         const nextRight = rac.routeIdx + 1;
         const nextLeft = rac.routeIdx - 1;
         let nextIdx = rac.routeIdx + rac.routeDir;
 
-        if (rac.chasing) {
-          // Actively chase toward Mabel's horizontal position along the cat trees!
-          if (this.cat.x > rac.x + 20 && nextRight < this.racPlatformRoute.length) {
-            rac.routeDir = 1;
-            nextIdx = nextRight;
-          } else if (this.cat.x < rac.x - 20 && nextLeft >= 0) {
-            rac.routeDir = -1;
-            nextIdx = nextLeft;
-          } else {
-            // Same cat tree as Mabel — walk directly toward her on this perch!
-            rac.state = 'walk';
-            rac.nextRouteIdx = rac.routeIdx;
-            return;
-          }
-        } else if (this.cat.x > rac.x + 650 && nextRight < this.racPlatformRoute.length) {
+        if (this.cat.x > rac.x + 650 && nextRight < this.racPlatformRoute.length) {
           rac.routeDir = 1;
           nextIdx = nextRight;
         } else if (this.cat.x < rac.x - 650 && nextLeft >= 0) {
@@ -372,18 +412,20 @@ class Level2Controller {
         rac.state = 'walk';
         rac.facing = targetPlat.x >= currPlat.x ? 1 : -1;
         rac.nextRouteIdx = nextIdx;
+        rac.nextPlatId = targetPlat.id;
       }
       return;
     }
 
     if (rac.state === 'walk') {
       // Walk strictly on top of the current cat-tree perch!
-      const walkSpeed = rac.chasing ? 245 : 165;
+      const walkSpeed = rac.chasing ? 255 : 165;
       rac.y = currPlat.y;
-      rac.runPhase += dt * (rac.chasing ? 19 : 13);
+      rac.runPhase += dt * (rac.chasing ? 20 : 13);
 
-      // If chasing on the same platform as Mabel, chase right after her across the perch!
-      if (rac.chasing && this.cat.x >= currPlat.x - 18 && this.cat.x <= currPlat.x + currPlat.w + 18) {
+      // If chasing on the EXACT same vertical level & platform as Mabel, sprint straight at her!
+      const onSameLevel = Math.abs(this.cat.y - currPlat.y) <= 28;
+      if (rac.chasing && onSameLevel && this.cat.x >= currPlat.x - 18 && this.cat.x <= currPlat.x + currPlat.w + 18) {
         const dxOnPlat = this.cat.x - rac.x;
         if (Math.abs(dxOnPlat) > 6) {
           rac.facing = dxOnPlat >= 0 ? 1 : -1;
@@ -392,20 +434,23 @@ class Level2Controller {
         return;
       }
 
-      // If chasing and Mabel is on another tree, always pursue in her direction!
+      // If chasing and Mabel is on another platform (higher, lower, or next tree), dynamically pick the best reachable platform!
+      let nextPlat = null;
       if (rac.chasing) {
-        const wantRight = this.cat.x > rac.x;
-        const targetIdx = wantRight
-          ? Math.min(this.racPlatformRoute.length - 1, rac.routeIdx + 1)
-          : Math.max(0, rac.routeIdx - 1);
-        rac.nextRouteIdx = targetIdx;
+        nextPlat = this._findBestChasePlatform(currPlat);
+        if (nextPlat) rac.nextPlatId = nextPlat.id;
+      } else {
+        nextPlat = this.platforms[rac.nextPlatId != null ? rac.nextPlatId : this.racPlatformRoute[rac.nextRouteIdx]];
       }
 
-      const nextPlat = this.platforms[this.racPlatformRoute[rac.nextRouteIdx]];
-      if (!nextPlat || nextPlat === currPlat) {
+      if (!nextPlat || nextPlat.id === currPlat.id) {
         if (rac.chasing) {
-          // Stay locked facing Mabel at the edge of the last tree while chasing!
-          rac.facing = this.cat.x >= rac.x ? 1 : -1;
+          // Move toward Mabel's horizontal position along this perch while keeping eyes on her
+          const dx = this.cat.x - rac.x;
+          if (Math.abs(dx) > 8) {
+            rac.facing = dx >= 0 ? 1 : -1;
+            rac.x = Math.max(currPlat.x + 20, Math.min(currPlat.x + currPlat.w - 20, rac.x + rac.facing * walkSpeed * dt));
+          }
           return;
         }
         rac.state = 'pause';
@@ -413,22 +458,37 @@ class Level2Controller {
         return;
       }
 
-      const goingRight = nextPlat.x >= currPlat.x;
-      const edgeX = goingRight ? (currPlat.x + currPlat.w - 24) : (currPlat.x + 24);
-      rac.facing = goingRight ? 1 : -1;
+      // Compute the natural takeoff point on currPlat toward nextPlat (supports jumping sideways, UP, or DOWN!)
+      const targetCenterX = nextPlat.x + nextPlat.w * 0.5;
+      let edgeX;
+      if (nextPlat.x >= currPlat.x + currPlat.w - 20) {
+        edgeX = currPlat.x + currPlat.w - 24;
+      } else if (nextPlat.x + nextPlat.w <= currPlat.x + 20) {
+        edgeX = currPlat.x + 24;
+      } else {
+        // Overlapping X (jumping up or down to another tier of the same tree!): launch near Mabel's X or perch overlap
+        const desiredX = rac.chasing ? this.cat.x : targetCenterX;
+        edgeX = Math.max(currPlat.x + 24, Math.min(currPlat.x + currPlat.w - 24, desiredX));
+      }
 
-      if ((goingRight && rac.x >= edgeX) || (!goingRight && rac.x <= edgeX)) {
-        // Reached the edge of this cat tree — leap in a real jump arc onto the next cat tree!
+      const dxToEdge = edgeX - rac.x;
+      if (Math.abs(dxToEdge) <= Math.max(10, walkSpeed * dt * 1.3)) {
+        // Reached takeoff spot — leap in a real jump arc onto the target cat-tree perch!
         rac.x = edgeX;
         rac.state = 'jump';
         rac.jumpStartX = rac.x;
         rac.jumpStartY = currPlat.y;
-        rac.jumpEndX = goingRight ? (nextPlat.x + 28) : (nextPlat.x + nextPlat.w - 28);
+        const landX = rac.chasing
+          ? Math.max(nextPlat.x + 26, Math.min(nextPlat.x + nextPlat.w - 26, this.cat.x))
+          : (nextPlat.x >= currPlat.x ? (nextPlat.x + 28) : (nextPlat.x + nextPlat.w - 28));
+        rac.jumpEndX = landX;
         rac.jumpEndY = nextPlat.y;
+        rac.facing = rac.jumpEndX >= rac.jumpStartX ? 1 : -1;
         rac.jumpT = 0;
-        const dist = Math.abs(rac.jumpEndX - rac.jumpStartX);
-        rac.jumpDur = Math.max(0.3, Math.min(0.62, dist / (rac.chasing ? 430 : 330)));
+        const dist = Math.hypot(rac.jumpEndX - rac.jumpStartX, rac.jumpEndY - rac.jumpStartY);
+        rac.jumpDur = Math.max(0.28, Math.min(0.58, dist / (rac.chasing ? 460 : 340)));
       } else {
+        rac.facing = dxToEdge >= 0 ? 1 : -1;
         rac.x += rac.facing * walkSpeed * dt;
       }
       return;
@@ -437,18 +497,26 @@ class Level2Controller {
     if (rac.state === 'jump') {
       rac.jumpT += dt / rac.jumpDur;
       const t = Math.min(1, rac.jumpT);
-      const arcHeight = 82 + Math.abs(rac.jumpEndY - rac.jumpStartY) * 0.35;
+      const peakY = Math.min(rac.jumpStartY, rac.jumpEndY) - 62;
+      const linY = rac.jumpStartY + (rac.jumpEndY - rac.jumpStartY) * t;
+      const arcBoost = Math.max(48, (rac.jumpStartY + rac.jumpEndY) * 0.5 - peakY);
       rac.x = rac.jumpStartX + (rac.jumpEndX - rac.jumpStartX) * t;
-      rac.y = rac.jumpStartY + (rac.jumpEndY - rac.jumpStartY) * t - Math.sin(t * Math.PI) * arcHeight;
+      rac.y = linY - Math.sin(t * Math.PI) * arcBoost;
       rac.runPhase += dt * (rac.chasing ? 22 : 18);
 
       if (t >= 1) {
-        rac.routeIdx = rac.nextRouteIdx;
-        const landedPlat = this.platforms[this.racPlatformRoute[rac.routeIdx]];
+        rac.platId = rac.nextPlatId;
+        const rIdx = this.racPlatformRoute.indexOf(rac.platId);
+        if (rIdx !== -1) rac.routeIdx = rIdx;
+        const landedPlat = this.platforms[rac.platId];
         rac.x = rac.jumpEndX;
         rac.y = landedPlat.y;
-        rac.state = 'pause';
-        rac.pauseTimer = rac.chasing ? 0.08 : 0.7;
+        if (rac.chasing) {
+          rac.state = 'walk';
+        } else {
+          rac.state = 'pause';
+          rac.pauseTimer = 0.7;
+        }
       }
     }
   }
@@ -1218,39 +1286,18 @@ class Level2Controller {
     ];
     this.renderer.drawFence(ctx, w, h, segs, fy, 0);
 
-    // Level 1 cameos evenly spread across the left side of the couch: balanced plants, lizards & birds!
+    // Level 1 cameos on the left side of the couch: 2 plants & 2 animals spread out cleanly!
     const leftY = fy - 36;
-    const leftPlants = [
-      { dx: -70,  w: 46, h: 66, kind: 'cactus', phase: 0.4 },
-      { dx: -215, w: 56, h: 58, kind: 'rose',   phase: 1.5 },
-      { dx: -365, w: 52, h: 56, kind: 'agave',  phase: 2.6 },
-      { dx: -515, w: 48, h: 66, kind: 'cactus', phase: 3.7 }
-    ];
-    for (const p of leftPlants) {
-      this.renderer.drawPlant(ctx, { x: midStart + p.dx, w: p.w, h: p.h, kind: p.kind, phase: p.phase }, leftY, this.time);
-    }
+    this.renderer.drawPlant(ctx, { x: midStart - 95,  w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
+    this.renderer.drawPlant(ctx, { x: midStart - 335, w: 56, h: 58, kind: 'rose',   phase: 1.8 }, leftY, this.time);
 
-    const leftLizards = [
-      { dx: -145, amp: 20, spd: 1.5, phase: 0.6 },
-      { dx: -290, amp: 20, spd: 1.4, phase: 2.2 },
-      { dx: -440, amp: 18, spd: 1.6, phase: 3.8 }
-    ];
-    for (const l of leftLizards) {
-      const lx = midStart + l.dx + Math.sin(this.time * l.spd + l.phase) * l.amp;
-      this.renderer.drawLizard(ctx, { x: lx, facing: 1, phase: l.phase, climbing: false, climbDir: 0 }, leftY, this.time);
-    }
+    const lizX = midStart - 215 + Math.sin(this.time * 1.4) * 24;
+    this.renderer.drawLizard(ctx, { x: lizX, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }, leftY, this.time);
 
-    const birdSpan = 640;
-    const leftBirds = [
-      { offset: 80,  dy: -110, spd: 54, flap: 16, phase: 0.5, species: 'bluebird', isGolden: false },
-      { offset: 295, dy: -165, spd: 66, flap: 18, phase: 2.1, species: 'cardinal', isGolden: false },
-      { offset: 510, dy: -210, spd: 60, flap: 18, phase: 4.0, species: 'finch',    isGolden: true  }
-    ];
-    for (const b of leftBirds) {
-      const bx = midStart + 35 - (((b.offset + this.time * b.spd) % birdSpan + birdSpan) % birdSpan);
-      const by = leftY + b.dy + Math.sin(this.time * 3.1 + b.phase) * 12;
-      this.renderer.drawBird(ctx, { x: bx, y: by, flapSpeed: b.flap, phase: b.phase, species: b.species, isGolden: b.isGolden }, this.time);
-    }
+    const birdSpan = 520;
+    const bx = midStart + 10 - (((140 + this.time * 54) % birdSpan + birdSpan) % birdSpan);
+    const by = leftY - 140 + Math.sin(this.time * 3.0) * 14;
+    this.renderer.drawBird(ctx, { x: bx, y: by, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false }, this.time);
 
     // Draw couch sitting completely flat on the middle fence section
     this.renderer.drawIntroCouchAndBucket(ctx, { mode: 'title', cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx, couchAlpha: 1 } }, this.time);
