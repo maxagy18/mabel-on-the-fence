@@ -117,7 +117,9 @@ class Level2Controller {
       jumpT: 0,
       jumpDur: 0.55,
       runPhase: 0,
-      alert: false
+      alert: false,
+      chasing: false,
+      chaseTimer: 0
     };
 
     this._bindInputs();
@@ -220,7 +222,9 @@ class Level2Controller {
       jumpT: 0,
       jumpDur: 0.55,
       runPhase: 0,
-      alert: false
+      alert: false,
+      chasing: false,
+      chaseTimer: 0
     };
 
     // Camera starts locked at the left edge (x=0) until Mabel reaches the middle of the screen!
@@ -313,18 +317,35 @@ class Level2Controller {
     const currPlat = this.platforms[this.racPlatformRoute[rac.routeIdx]];
 
     if (rac.state === 'pause') {
-      rac.pauseTimer -= dt;
-      // Look left and right while perched on the cat tree!
-      if (Math.floor(this.time * 2.2) % 2 === 0) rac.facing = -1;
-      else rac.facing = 1;
+      // If chasing, skip pausing and immediately pursue toward Mabel!
+      if (rac.chasing) {
+        rac.pauseTimer = 0;
+      } else {
+        rac.pauseTimer -= dt;
+        if (Math.floor(this.time * 2.2) % 2 === 0) rac.facing = -1;
+        else rac.facing = 1;
+      }
 
       if (rac.pauseTimer <= 0) {
-        // Choose next cat tree along the route — bias toward the player's general region so he keeps searching!
         const nextRight = rac.routeIdx + 1;
         const nextLeft = rac.routeIdx - 1;
         let nextIdx = rac.routeIdx + rac.routeDir;
 
-        if (this.cat.x > rac.x + 650 && nextRight < this.racPlatformRoute.length) {
+        if (rac.chasing) {
+          // Actively chase toward Mabel's horizontal position along the cat trees!
+          if (this.cat.x > rac.x + 20 && nextRight < this.racPlatformRoute.length) {
+            rac.routeDir = 1;
+            nextIdx = nextRight;
+          } else if (this.cat.x < rac.x - 20 && nextLeft >= 0) {
+            rac.routeDir = -1;
+            nextIdx = nextLeft;
+          } else {
+            // Same cat tree as Mabel — walk directly toward her on this perch!
+            rac.state = 'walk';
+            rac.nextRouteIdx = rac.routeIdx;
+            return;
+          }
+        } else if (this.cat.x > rac.x + 650 && nextRight < this.racPlatformRoute.length) {
           rac.routeDir = 1;
           nextIdx = nextRight;
         } else if (this.cat.x < rac.x - 650 && nextLeft >= 0) {
@@ -344,14 +365,38 @@ class Level2Controller {
     }
 
     if (rac.state === 'walk') {
-      // Walk strictly on top of the current cat-tree perch toward the edge closest to the next tree!
+      // Walk strictly on top of the current cat-tree perch!
+      const walkSpeed = rac.chasing ? 245 : 165;
+      rac.y = currPlat.y;
+      rac.runPhase += dt * (rac.chasing ? 19 : 13);
+
+      // If chasing on the same platform as Mabel, chase right after her across the perch!
+      if (rac.chasing && this.cat.x >= currPlat.x - 16 && this.cat.x <= currPlat.x + currPlat.w + 16 && Math.abs(this.cat.y - currPlat.y) < 90) {
+        const dir = this.cat.x >= rac.x ? 1 : -1;
+        rac.facing = dir;
+        rac.x = Math.max(currPlat.x + 20, Math.min(currPlat.x + currPlat.w - 20, rac.x + dir * walkSpeed * dt));
+        return;
+      }
+
+      // If chasing and Mabel moved to the opposite side, redirect toward her!
+      if (rac.chasing) {
+        const wantRight = this.cat.x > rac.x;
+        const targetIdx = wantRight
+          ? Math.min(this.racPlatformRoute.length - 1, rac.routeIdx + 1)
+          : Math.max(0, rac.routeIdx - 1);
+        rac.nextRouteIdx = targetIdx;
+      }
+
       const nextPlat = this.platforms[this.racPlatformRoute[rac.nextRouteIdx]];
+      if (!nextPlat || nextPlat === currPlat) {
+        rac.state = 'pause';
+        rac.pauseTimer = rac.chasing ? 0.12 : 0.7;
+        return;
+      }
+
       const goingRight = nextPlat.x >= currPlat.x;
       const edgeX = goingRight ? (currPlat.x + currPlat.w - 24) : (currPlat.x + 24);
-      const walkSpeed = 165;
       rac.facing = goingRight ? 1 : -1;
-      rac.y = currPlat.y;
-      rac.runPhase += dt * 13;
 
       if ((goingRight && rac.x >= edgeX) || (!goingRight && rac.x <= edgeX)) {
         // Reached the edge of this cat tree — leap in a real jump arc onto the next cat tree!
@@ -363,7 +408,7 @@ class Level2Controller {
         rac.jumpEndY = nextPlat.y;
         rac.jumpT = 0;
         const dist = Math.abs(rac.jumpEndX - rac.jumpStartX);
-        rac.jumpDur = Math.max(0.36, Math.min(0.68, dist / 330));
+        rac.jumpDur = Math.max(0.3, Math.min(0.62, dist / (rac.chasing ? 430 : 330)));
       } else {
         rac.x += rac.facing * walkSpeed * dt;
       }
@@ -371,13 +416,12 @@ class Level2Controller {
     }
 
     if (rac.state === 'jump') {
-      // Real parabolic jump arc from one cat tree to the next!
       rac.jumpT += dt / rac.jumpDur;
       const t = Math.min(1, rac.jumpT);
       const arcHeight = 82 + Math.abs(rac.jumpEndY - rac.jumpStartY) * 0.35;
       rac.x = rac.jumpStartX + (rac.jumpEndX - rac.jumpStartX) * t;
       rac.y = rac.jumpStartY + (rac.jumpEndY - rac.jumpStartY) * t - Math.sin(t * Math.PI) * arcHeight;
-      rac.runPhase += dt * 18;
+      rac.runPhase += dt * (rac.chasing ? 22 : 18);
 
       if (t >= 1) {
         rac.routeIdx = rac.nextRouteIdx;
@@ -385,7 +429,7 @@ class Level2Controller {
         rac.x = rac.jumpEndX;
         rac.y = landedPlat.y;
         rac.state = 'pause';
-        rac.pauseTimer = 0.7;
+        rac.pauseTimer = rac.chasing ? 0.08 : 0.7;
       }
     }
   }
@@ -506,19 +550,38 @@ class Level2Controller {
     // Update raccoon walking & jumping strictly on cat trees!
     this._updateRaccoonOnCatTrees(dt);
 
-    // Check raccoon detection (blocked if Mabel is hidden inside a crawl tunnel!)
+    // Check raccoon detection: spotting in flashlight triggers "!" CHASE mode; only TOUCHING catches you!
     const rac = this.raccoon;
-    if (rac.active && !cat.hidden) {
+    if (rac.active) {
       const dx = cat.x - rac.x;
       const dy = cat.y - rac.y;
       const dist = Math.hypot(dx, dy);
       const inFront = Math.sign(dx) === rac.facing;
-      const spottedInCone = inFront && Math.abs(dx) < 200 && Math.abs(dy) < 62;
-      const touched = dist < 48;
-      if (spottedInCone || touched) {
+      const spottedInCone = !cat.hidden && inFront && Math.abs(dx) < 210 && Math.abs(dy) < 68;
+
+      if (spottedInCone) {
+        if (!rac.chasing) {
+          rac.chasing = true;
+          rac.alert = true;
+          rac.pauseTimer = 0;
+          this.sound.spottedAlert();
+          this.addPopup(rac.x, rac.y - 84, '! SPOTTED!', '#ff5c7a', 24);
+        }
+        rac.chaseTimer = 6.0;
+      } else if (rac.chasing) {
+        rac.chaseTimer -= dt;
+        if (rac.chaseTimer <= 0 || (cat.hidden && dist > 180)) {
+          rac.chasing = false;
+          rac.alert = false;
+          this.addPopup(rac.x, rac.y - 78, 'HUH?!', '#ffe066', 20);
+        }
+      }
+
+      // Only actually touching the cat ends Level 2!
+      if (!cat.hidden && dist < 44) {
         rac.alert = true;
-        this.sound.spottedAlert();
-        this._triggerFail('THE RACCOON FOUND YOU!', 'Hide inside the carpeted cat-tree crawl tunnels (hold S) when he searches nearby!');
+        this.sound.dogBark(true);
+        this._triggerFail('THE RACCOON CAUGHT YOU!', 'Run away or hide inside a cat-tree crawl tunnel (hold S) when he spots you!');
         return;
       }
     }
