@@ -17,10 +17,10 @@ class Level2Controller {
     // Balanced camera zoom (0.90x) so ceiling, cat trees, and floor frame the room cleanly with zero empty gaps!
     this.zoom = 0.9;
 
-    // 2x longer horizontally (42 cat trees!) and comfortably taller (1.45x height — taller than before, not too high!)
+    // 2x longer horizontally (42 cat trees!) with the exact original cozy vertical room height (floorY = 690)!
     this.worldW = 10600;
-    this.worldH = 1040;
-    this.floorY = 980;
+    this.worldH = 740;
+    this.floorY = 690;
 
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
@@ -136,9 +136,8 @@ class Level2Controller {
 
     const numTrees = 42;
     const startX = 145;
-    const stepX = 248; // 42 towering cat trees spanning x=145..10313 (2x horizontal length!)
-    // Base mid-story heights waving gently around y=630..685
-    const basePattern = [680, 645, 675, 635, 665, 630, 660, 640, 675, 635, 665, 625, 660, 640];
+    const stepX = 248; // 42 real cat trees spanning x=145..10313 (2x horizontal length!) at the original room height!
+    const basePattern = [495, 450, 480, 440, 470, 425, 465, 435, 475, 430, 465, 420, 460, 435];
 
     // Strict rule: NEVER place any object on Mabel's starting platform (id 0), and at most ONE object per platform!
     const usedPlatIds = new Set([0]);
@@ -173,37 +172,45 @@ class Level2Controller {
       this.racPlatformRoute.push(midPlat.id);
       treePlats.push(midPlat);
 
-      // 2) Lower-story perches going DOWN toward the floor (every ~104px: y ~ 740..890)
-      for (let downStep = 1; downStep <= 2; downStep++) {
-        const ly = baseY + downStep * 104;
-        if (ly > this.floorY - 75) break;
-        if (downStep === 2 && i % 2 === 0) continue;
-        const lw = 138 + (((i + downStep) * 17) % 26);
-        const loff = ((i + downStep) % 2 === 0 ? 12 : -12);
+      // 2) Upper perch on every tree (106px above mid)
+      const highW = isLast ? 175 : (138 + ((i * 13) % 24));
+      const highY = baseY - 106;
+      const highOff = (i % 2 === 0 ? 12 : -12);
+      treePlats.push(addPlat({
+        x: Math.round(cx - highW * 0.5 + (isLast ? 0 : highOff)),
+        y: highY,
+        w: highW,
+        h: 14,
+        color: pal[1],
+        postX: cx,
+        tree: i + 1
+      }));
+
+      // 3) Top canopy perch on most trees (104px above high -> y ~ 198-275)
+      if (isLast || i % 2 === 0 || i % 3 === 1) {
+        const topW = isLast ? 190 : (130 + ((i * 11) % 20));
+        const topY = Math.max(198, highY - 104);
         treePlats.push(addPlat({
-          x: Math.round(cx - lw * 0.5 + loff),
-          y: ly,
-          w: lw,
+          x: Math.round(cx - topW * 0.5 + (isLast ? 0 : -highOff * 0.6)),
+          y: topY,
+          w: topW,
           h: 13,
-          color: pal[3],
+          color: pal[2],
           postX: cx,
           tree: i + 1
         }));
       }
 
-      // 3) Upper-story perches climbing up to y ~ 215 (4 tiers above baseY -> 6-7 total tiers per tree!)
-      for (let upStep = 1; upStep <= 4; upStep++) {
-        const uy = baseY - upStep * 104;
-        if (uy < 205) break;
-        if (upStep === 4 && !isLast && i % 2 === 1) continue;
-        const uw = isLast && upStep >= 3 ? 185 : (130 + (((i + upStep) * 13) % 26));
-        const uoff = ((i + upStep) % 2 === 0 ? 12 : -12);
+      // 4) Low under-route perch on alternating trees (above the floor at y ~ 560-595)
+      if (!isLast && i > 0 && i % 2 === 1 && baseY <= 485) {
+        const lowW = 142 + ((i * 17) % 22);
+        const lowY = Math.min(595, baseY + 104);
         treePlats.push(addPlat({
-          x: Math.round(cx - uw * 0.5 + (isLast ? 0 : uoff)),
-          y: uy,
-          w: uw,
-          h: upStep >= 3 ? 13 : 14,
-          color: pal[upStep % 3],
+          x: Math.round(cx - lowW * 0.5 - highOff * 0.5),
+          y: lowY,
+          w: lowW,
+          h: 13,
+          color: pal[3],
           postX: cx,
           tree: i + 1
         }));
@@ -458,9 +465,9 @@ class Level2Controller {
       visitedPaws: new Set()
     };
 
-    // Camera starts locked at the left edge (x=0) and centered vertically on Mabel's starting story!
+    // Camera starts locked at the left edge (x=0), vertically centered on the room!
     this.cam.x = 0;
-    this.cam.y = Math.max(40, this.cat.y - 340);
+    this.cam.y = 0;
 
     const l2Hud = document.getElementById('l2-hud');
     const l2Touch = document.getElementById('l2-touch');
@@ -1284,16 +1291,15 @@ class Level2Controller {
       }
     }
 
-    // Update camera smoothly both horizontally AND vertically across the 20-foot tall Cat Tree Mansion!
+    // Center the screen vertically on the exact room bounds (y=40 ceiling to y=724 rugs -> center 382), scrolling horizontally with Mabel!
     const z = this._getZoom(viewH);
     const effW = viewW / z;
     const effH = viewH / z;
-    const minCamY = 40;
-    const maxCamY = Math.max(minCamY, this.floorY + 34 - effH);
+    const roomCenterY = 382;
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
-    const targetCamY = Math.max(minCamY, Math.min(maxCamY, cat.y - effH * 0.54));
+    const targetCamY = roomCenterY - effH * 0.5;
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
-    this.cam.y += (targetCamY - this.cam.y) * (1 - Math.exp(-6.5 * dt));
+    this.cam.y = targetCamY;
 
     // Update raccoon walking & jumping strictly on cat trees inside the player's field of view!
     this._updateRaccoonOnCatTrees(dt, effW, effH);
@@ -1508,8 +1514,8 @@ class Level2Controller {
       beamColor = 'rgba(156, 202, 255, 0.11)';   // Cool silvery-blue moonlight
     }
 
-    // Draw two vertical rows of cozy house windows synced to live outdoor sky!
-    for (const wy of [115, 515]) {
+    // Draw cozy house windows synced to live outdoor sky!
+    for (const wy of [105]) {
       for (let wx = 440; wx < this.worldW - 360; wx += 580) {
         // Live real-time sky glass pane
         const wGrad = ctx.createLinearGradient(wx, wy, wx, wy + 190);
@@ -1580,14 +1586,8 @@ class Level2Controller {
       }
     }
 
-    // Mid-story wooden architectural trim beam dividing the taller mansion wall!
-    ctx.fillStyle = '#4e334f';
-    ctx.fillRect(0, 472, this.worldW, 16);
-    ctx.fillStyle = 'rgba(255, 232, 200, 0.16)';
-    ctx.fillRect(0, 472, this.worldW, 3);
-
-    // Framed cat-art portraits & cat-ear wall clocks on BOTH stories!
-    for (const fyOff of [0, 395]) {
+    // Framed cat-art portraits & cat-ear wall clocks spaced nicely between windows!
+    for (const fyOff of [0]) {
       for (let fx = 280; fx < this.worldW - 260; fx += 580) {
         const idx = Math.floor(fx / 460) + (fyOff > 0 ? 1 : 0);
         if (idx % 2 === 0) {
@@ -1652,29 +1652,28 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply Level 2 zoom with smooth vertical + horizontal camera clamped cleanly between ceiling (40) and floor rugs (floorY + 34)!
+    // Apply Level 2 zoom fitting exact ceiling-to-floor room bounds so there is zero empty top/bottom space!
     const z = this._getZoom(viewH);
     const effH = viewH / z;
-    const minCamY = 40;
-    const maxCamY = Math.max(minCamY, this.floorY + 34 - effH);
-    this.cam.y = Math.max(minCamY, Math.min(maxCamY, this.cam.y));
+    const roomCenterY = 382;
+    this.cam.y = roomCenterY - effH * 0.5;
     ctx.scale(z, z);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
     // Cat-themed walls & decor!
     this._drawCatThemedWalls(ctx);
 
-    // Entry window near Mabel's starting perch synced to live outside sky!
+    // Entry window on top-left (where Mabel jumped in!) synced to live outside sky!
     const entryPal = this.renderer.getPalette(window.getDayPhase ? window.getDayPhase() : 0);
-    const eGrad = ctx.createLinearGradient(95, 500, 95, 640);
+    const eGrad = ctx.createLinearGradient(95, 140, 95, 280);
     eGrad.addColorStop(0, entryPal.top);
     eGrad.addColorStop(0.6, entryPal.mid);
     eGrad.addColorStop(1, entryPal.bot);
     ctx.fillStyle = eGrad;
-    ctx.fillRect(95, 500, 110, 140);
+    ctx.fillRect(95, 140, 110, 140);
     ctx.strokeStyle = '#efe2cc';
     ctx.lineWidth = 6;
-    ctx.strokeRect(95, 500, 110, 140);
+    ctx.strokeRect(95, 140, 110, 140);
 
     // Cracked Escape Window — reveals itself farther down the level once Mabel reaches 1,000 points!
     const cw = this.crackedWindow;
