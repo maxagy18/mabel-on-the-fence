@@ -358,6 +358,13 @@ class GameRenderer {
       }
     }
 
+    // Draw moving hazards (unlocked at 50,000+ score!)
+    if (state.hazards) {
+      for (const hz of state.hazards) {
+        this.drawHazard(ctx, hz, time);
+      }
+    }
+
     // Draw lizards on top of fence
     for (const lizard of state.lizards) {
       this.drawLizard(ctx, lizard, lizard.y != null ? lizard.y : fenceY, time);
@@ -945,6 +952,94 @@ class GameRenderer {
       ctx.fill();
       ctx.restore();
     }
+    ctx.restore();
+  }
+
+  drawHazard(ctx, hz, time) {
+    ctx.save();
+    ctx.translate(hz.x, hz.y);
+
+    // Subtle crimson danger aura so moving obstacles stand out clearly from edible prey!
+    const aura = ctx.createRadialGradient(0, 0, 5, 0, 0, 30);
+    aura.addColorStop(0, 'rgba(255, 71, 87, 0.42)');
+    aura.addColorStop(1, 'rgba(255, 71, 87, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, 30, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (hz.kind === 'tumbleweed') {
+      // Rolling spiky bur-ball / tumbleweed bouncing along the fence!
+      ctx.rotate(hz.rot);
+      ctx.fillStyle = '#8d5524';
+      ctx.beginPath();
+      ctx.arc(0, 0, 17, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tangled inner twigs
+      ctx.strokeStyle = '#5c3312';
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, i * 1.4, i * 1.4 + 2.2);
+        ctx.stroke();
+      }
+
+      // Sharp outer spines
+      ctx.fillStyle = '#ffe08a';
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI * 2) / 10;
+        ctx.save();
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.moveTo(14, -3);
+        ctx.lineTo(23, 0);
+        ctx.lineTo(14, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      // Swooping angry black-and-yellow buzzing wasp!
+      const wing = Math.sin(time * 44 + hz.phase) * 9;
+      // Translucent buzzing wings
+      ctx.fillStyle = 'rgba(235, 248, 255, 0.78)';
+      ctx.beginPath();
+      ctx.ellipse(2, -10 - wing * 0.5, 11, 5.5, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(7, -8 + wing * 0.5, 9, 4.5, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Striped body
+      ctx.fillStyle = '#ffd43b';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 16, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1a1a22';
+      ctx.fillRect(-5, -9, 4.5, 18);
+      ctx.fillRect(3, -9, 4.5, 18);
+
+      // Sharp stinger in back
+      ctx.fillStyle = '#1a1a22';
+      ctx.beginPath();
+      ctx.moveTo(15, -2.5);
+      ctx.lineTo(24, 0.5);
+      ctx.lineTo(15, 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Angry red eye & brow
+      ctx.fillStyle = '#ff3838';
+      ctx.beginPath();
+      ctx.arc(-10, -2, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#1a1a22';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-14, -6);
+      ctx.lineTo(-7, -3.5);
+      ctx.stroke();
+    }
+
     ctx.restore();
   }
 
