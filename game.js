@@ -195,7 +195,8 @@
   bestValEl.textContent = state.bestScore.toLocaleString();
   syncSkinLabels();
 
-  // Start cozy lobby music automatically as soon as the browser unlocks audio on title/shop!
+  // Start cozy lobby music immediately on page load (and auto-resume on first gesture if browser suspends autoplay)
+  sound.startLobbyMusic();
   sound.onFirstUnlock = () => {
     if (state.mode === 'title' || state.mode === 'shop') {
       sound.startLobbyMusic();
