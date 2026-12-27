@@ -604,7 +604,7 @@
     state.combo = 0;
     state.bestCombo = 1;
     state.comboTimer = 0;
-    state.phaseFloat = 0;
+    state.phaseFloat = window.getDayPhase ? window.getDayPhase() : 0;
     state.shake = 0;
     state.hitstop = 0;
 
@@ -1390,6 +1390,10 @@
 
   function update(dt) {
     state.time += dt;
+    // Unified 10-minute real-time day/night cycle across Title, Intro, Level 1, and Outro!
+    if (window.getDayPhase) {
+      state.phaseFloat = window.getDayPhase();
+    }
 
     if (state.mode === 'paused') return;
 
@@ -1584,7 +1588,6 @@
         state.intro.couchAlpha = 1;
       }
       lerpCamera(1.55, state.cat.x, state.catFenceY - 68, 5, dt, getTitleScreenX());
-      state.phaseFloat += dt * 0.02;
       updateParticles(dt);
       updatePopups(dt);
       return;
@@ -1599,7 +1602,6 @@
       for (const seg of state.fenceSegments) seg.x -= idx;
       ensureFenceCoverage();
       state.catFenceY = getFenceYAt(state.cat.x);
-      state.phaseFloat += dt * 0.035;
       state.cat.y = state.catFenceY;
       state.cat.onGround = true;
       state.cat.runPhase += dt * 11;
@@ -1648,7 +1650,6 @@
     } else {
       state.score += dx * 0.045;
     }
-    state.phaseFloat = (state.distance / 5200) % 4;
 
     // 50,000 Score Milestone: Spawn the couch in the distance so you run toward it!
     if (state.score >= 50000 && !state.reached100k) {
