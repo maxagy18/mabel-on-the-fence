@@ -620,6 +620,7 @@ class GameRenderer {
       : [{ x: -420, w: w + 840, y: fallbackFenceY }];
     const plankW = 54;
 
+    // Pass 1: Draw all fence segments (planks aligned cleanly to each segment start!)
     for (const seg of segs) {
       if (seg.x + seg.w < -440 || seg.x > w + 440) continue;
       const sx = Math.floor(seg.x);
@@ -636,13 +637,11 @@ class GameRenderer {
       ctx.fillStyle = '#241614';
       ctx.fillRect(sx, fy, sw, fenceDepth);
 
-      // Vertical wooden planks aligned to world scroll
-      const shift = scroll % plankW;
-      const firstPlank = Math.floor((sx + shift) / plankW) * plankW - shift - plankW;
-      const startIdx = Math.floor(scroll / plankW);
-
-      for (let x = firstPlank; x <= sx + sw + plankW; x += plankW) {
-        const idx = startIdx + Math.round((x + shift) / plankW);
+      // Vertical wooden planks aligned cleanly to this segment's start so no thin slivers appear at posts!
+      const plankCount = Math.ceil(sw / plankW) + 1;
+      for (let p = 0; p < plankCount; p++) {
+        const x = sx + p * plankW;
+        const idx = p + Math.round((seg.seed || 0) * 10);
         const tone = (Math.sin(idx * 12.9898) * 43758.5453) % 1;
         const shade = Math.abs(tone);
 
@@ -692,21 +691,41 @@ class GameRenderer {
       ctx.fillRect(sx, fy + 18, sw, 9);
 
       ctx.restore();
+    }
 
-      // Sturdy wooden fence post with pyramid cap at the start of each segment
-      if (sx > -420 && sx < w + 420) {
-        const postW = 16;
-        const postX = sx - postW / 2;
-        ctx.fillStyle = '#6b3e24';
-        ctx.fillRect(postX, fy - 6, postW, fenceDepth);
-        ctx.fillStyle = '#9e623c';
-        ctx.fillRect(postX + 2, fy - 6, 4, fenceDepth);
-        // Post cap
-        ctx.fillStyle = '#d19766';
-        ctx.fillRect(postX - 3, fy - 9, postW + 6, 6);
-        ctx.fillStyle = 'rgba(255, 240, 214, 0.5)';
-        ctx.fillRect(postX - 3, fy - 9, postW + 6, 2);
-      }
+    // Pass 2: Draw one clean shared wooden divider post at every seam, capped at the TALLER of the two fences!
+    for (let i = 1; i < segs.length; i++) {
+      const prev = segs[i - 1];
+      const curr = segs[i];
+      const sx = Math.round(curr.x);
+      if (sx < -420 || sx > w + 420) continue;
+
+      const topY = Math.round(Math.min(prev.y, curr.y));
+      const postW = 20;
+      const postX = sx - postW / 2;
+      const postDepth = h - topY + 520;
+
+      // Subtle shadow behind post on both sides
+      ctx.fillStyle = 'rgba(18, 10, 6, 0.32)';
+      ctx.fillRect(postX - 3, topY - 4, postW + 6, postDepth);
+
+      // Sturdy cedar post body
+      const postGrad = ctx.createLinearGradient(postX, 0, postX + postW, 0);
+      postGrad.addColorStop(0, '#8f5734');
+      postGrad.addColorStop(0.35, '#b87a4e');
+      postGrad.addColorStop(1, '#5c331c');
+      ctx.fillStyle = postGrad;
+      ctx.fillRect(postX, topY - 6, postW, postDepth);
+
+      // Clean beveled wooden pyramid cap right on top of the post
+      ctx.fillStyle = '#d49a68';
+      ctx.beginPath();
+      ctx.roundRect(postX - 4, topY - 11, postW + 8, 7, [3, 3, 1, 1]);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255, 242, 218, 0.55)';
+      ctx.fillRect(postX - 3, topY - 11, postW + 6, 2);
+      ctx.fillStyle = 'rgba(24, 12, 6, 0.35)';
+      ctx.fillRect(postX - 3, topY - 4, postW + 6, 3);
     }
   }
 
