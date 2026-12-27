@@ -1986,17 +1986,6 @@ class Level2Controller {
       ctx.quadraticCurveTo(13, -19.5, 14.5, -21);
       ctx.stroke();
 
-      // Cute red ribbon bow around the plushie's neck!
-      ctx.fillStyle = '#e63946';
-      ctx.beginPath();
-      ctx.moveTo(10, -16); ctx.lineTo(4, -19); ctx.lineTo(4, -13); ctx.closePath();
-      ctx.moveTo(10, -16); ctx.lineTo(16, -19); ctx.lineTo(16, -13); ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ffccd5';
-      ctx.beginPath();
-      ctx.arc(10, -16, 2, 0, Math.PI * 2);
-      ctx.fill();
-
       ctx.restore();
     }
 
