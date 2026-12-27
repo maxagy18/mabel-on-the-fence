@@ -640,7 +640,8 @@ html, body {
   left: 20px;
   right: 126px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
   z-index: 12;
