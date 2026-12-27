@@ -1,4 +1,7 @@
-// Level 2: Cat Tree House — Long WASD cat-tree platformer, crawl tunnels, cat-themed house, and real platform-walking raccoon!
+// Level 2: Cat Burglar Mansion — Classic Bob-the-Robber style 3-story stealth heist!
+// Sneak through a 3-floor cutaway house, hide in shadows/plushies, scratch-pick locked doors,
+// dodge sweeping security cameras, flip switches to disable lasers, outsmart patrolling raccoons,
+// collect cat-treat loot, manage stamina/weight, and smash out the Cracked Penthouse Window!
 
 class Level2Controller {
   constructor(sound, renderer, callbacks) {
@@ -8,302 +11,216 @@ class Level2Controller {
 
     this.active = false;
     this.paused = false;
-    this.phase = 'intro'; // 'intro' | 'play' | 'failed' | 'won'
+    this.phase = 'intro'; // 'intro' | 'play' | 'fallingAsleep' | 'failed' | 'won'
     this.time = 0;
     this.introT = 0;
     this.clanged = false;
     this.racEntered = false;
 
-    // Balanced camera zoom (0.90x) so ceiling, cat trees, and floor frame the room cleanly with zero empty gaps!
-    this.zoom = 0.9;
+    // 3-Story Cutaway Mansion (Bob the Robber proportions!)
+    // Floor 1 (Ground): y = 660 | Floor 2 (Mid): y = 460 | Floor 3 (Penthouse): y = 260 | Ceiling: y = 60
+    this.worldW = 2480;
+    this.worldH = 720;
+    this.floorYs = [660, 460, 260]; // index 0 = Floor 1, 1 = Floor 2, 2 = Floor 3
+    this.ceilingY = 60;
 
-    // 2x longer horizontally (42 cat trees!) with the exact original cozy vertical room height (floorY = 690)!
-    this.worldW = 10600;
-    this.worldH = 740;
-    this.floorY = 690;
-
-    this.keys = { left: false, right: false, up: false, down: false };
+    this.keys = { left: false, right: false, up: false, down: false, interact: false };
     this.jumpQueued = false;
-    this.dropQueued = false;
-    this.lastDownTapT = -10;
     this.tiredWarned = false;
     this.fatWarned = false;
 
     this.cam = { x: 0, y: 0 };
     this.popups = [];
+    this.windowShards = [];
     this.pawprints = [];
     this.nextPawId = 1;
-    this.lastPawX = 150;
-    this.lastPawY = 500;
-    this.hiddenNearTimer = 0;
+    this.lastPawX = 140;
+    this.lastPawY = 660;
 
-    this.cat = {
-      x: 150,
-      y: 470,
+    this.score = 0;
+    this.targetScore = 1000;
+    this.requiredBreakWeight = 22;
+    this.maxWeight = 30;
+    this.sleepAnimT = 0;
+    this.sleepReason = null;
+
+    this.cat = this._makeInitialCat();
+    this._buildMansion();
+    this._bindInputs();
+  }
+
+  _makeInitialCat() {
+    return {
+      x: 135,
+      y: 660,
+      floor: 0,
       vx: 0,
       vy: 0,
       facing: 1,
       onGround: true,
-      coyote: 0,
+      climbing: false,
+      climbTargetY: 660,
+      climbTargetFloor: 0,
       crawling: false,
       hidden: false,
-      distractedTimer: 0,
-      distractTarget: null,
+      pickingDoor: null,
       wetTimer: 0,
       stamina: 100,
       weight: 10,
       displayFatness: 0,
       bonkCooldown: 0,
-      dropPlatId: -1,
-      dropTimer: 0,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
     };
-
-    // Level 2 treat-eating objective & Cracked Window escape!
-    this.score = 0;
-    this.targetScore = 2000;
-    this.requiredBreakWeight = 22;
-    this.maxWeight = 30;
-    this.windowShards = [];
-    this.sleepAnimT = 0;
-    this.sleepReason = null; // 'tired' | 'fat'
-
-    // Build 21 sleek, non-overlapping Cat Trees + Traps + Water Bowls + Plush Cats + Cat Treats + Litter Boxes!
-    this.platforms = [];
-    this.racPlatformRoute = [];
-    this.mouseTraps = [];
-    this.stringTraps = [];
-    this.waterBowls = [];
-    this.plushCats = [];
-    this.treats = [];
-    this.litterBoxes = [];
-    this._buildCatTreePlatforms();
-
-    // Cracked escape window — hidden until Mabel reaches 1,000 points, then appears farther down the level!
-    this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
-
-    const initRacRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
-    const initRacPlatId = this.racPlatformRoute[initRacRouteIdx];
-    const initRacPlat = this.platforms[initRacPlatId];
-    this.raccoon = {
-      active: false,
-      routeIdx: initRacRouteIdx,
-      platId: initRacPlatId,
-      nextPlatId: initRacPlatId,
-      routeDir: -1,
-      x: initRacPlat.x + initRacPlat.w * 0.5,
-      y: initRacPlat.y,
-      vx: 0,
-      vy: 0,
-      facing: -1,
-      state: 'walk', // 'walk' | 'pause' | 'jump'
-      pauseTimer: 0.7,
-      jumpStartX: 0,
-      jumpStartY: 0,
-      jumpEndX: 0,
-      jumpEndY: 0,
-      jumpT: 0,
-      jumpDur: 0.55,
-      runPhase: 0,
-      alert: false,
-      chasing: false,
-      chaseTimer: 0,
-      investigateTarget: null,
-      investigateTimer: 0,
-      leaveAreaTimer: 0,
-      visitedPaws: new Set()
-    };
-
-    this._bindInputs();
   }
 
-  _buildCatTreePlatforms() {
-    let nextId = 0;
-    const addPlat = (p) => {
-      const plat = { id: nextId++, ...p };
-      this.platforms.push(plat);
-      return plat;
-    };
-
-    const palettes = [
-      ['#d8b892', '#e7cca9', '#f2dcc2', '#c49d78'],
-      ['#cca682', '#e0be9c', '#edd3b7', '#bd9672'],
-      ['#d6b28f', '#e5c6a8', '#f2dac1', '#c6a07b'],
-      ['#cfa984', '#e3c3a2', '#f0d7bd', '#bf9874']
+  _buildMansion() {
+    // Rooms per floor (decorative wallpaper color & label)
+    this.rooms = [
+      // Floor 1 (y: 460..660)
+      { floor: 0, x: 40,   w: 580, wall: '#3c2e4d', name: 'ENTRY HALL' },
+      { floor: 0, x: 620,  w: 620, wall: '#352b45', name: 'LIVING ROOM' },
+      { floor: 0, x: 1240, w: 600, wall: '#3e324a', name: 'KITCHEN' },
+      { floor: 0, x: 1840, w: 580, wall: '#312740', name: 'PANTRY' },
+      // Floor 2 (y: 260..460)
+      { floor: 1, x: 40,   w: 600, wall: '#362c48', name: 'LIBRARY' },
+      { floor: 1, x: 640,  w: 620, wall: '#413152', name: 'SECURITY HALL' },
+      { floor: 1, x: 1260, w: 580, wall: '#342a44', name: 'CAT LOUNGE' },
+      { floor: 1, x: 1840, w: 580, wall: '#3c2e4c', name: 'CONTROL ROOM' },
+      // Floor 3 (y: 60..260)
+      { floor: 2, x: 40,   w: 640, wall: '#312642', name: 'ATTIC STORAGE' },
+      { floor: 2, x: 680,  w: 640, wall: '#3d2c4f', name: 'LASER CORRIDOR' },
+      { floor: 2, x: 1320, w: 560, wall: '#352946', name: 'TREAT VAULT' },
+      { floor: 2, x: 1880, w: 540, wall: '#3e2d52', name: 'PENTHOUSE' }
     ];
 
-    const numTrees = 42;
-    const startX = 145;
-    const stepX = 248; // 42 real cat trees spanning x=145..10313 (2x horizontal length!) at the original room height!
-    const basePattern = [495, 450, 480, 440, 470, 425, 465, 435, 475, 430, 465, 420, 460, 435];
+    // Cat-Tree Climbing Posts / Stairs connecting Floor 1 <-> Floor 2 <-> Floor 3!
+    this.climbers = [
+      { x: 540,  fromFloor: 0, toFloor: 1 },
+      { x: 1750, fromFloor: 0, toFloor: 1 },
+      { x: 2290, fromFloor: 0, toFloor: 1 },
+      { x: 210,  fromFloor: 1, toFloor: 2 },
+      { x: 1180, fromFloor: 1, toFloor: 2 },
+      { x: 2120, fromFloor: 1, toFloor: 2 }
+    ];
 
-    // Strict rule: NEVER place any object on Mabel's starting platform (id 0), and at most ONE object per platform!
-    const usedPlatIds = new Set([0]);
-    const claimPlat = (candidates) => {
-      for (const p of candidates) {
-        if (p && !usedPlatIds.has(p.id)) {
-          usedPlatIds.add(p.id);
-          return p;
-        }
-      }
-      return null;
+    // Locked Doors (hold E / Space near a locked door to scratch-pick it open!)
+    this.doors = [
+      { id: 0, floor: 0, x: 1240, locked: true, progress: 0, dur: 0.95, open: false },
+      { id: 1, floor: 1, x: 640,  locked: true, progress: 0, dur: 1.05, open: false },
+      { id: 2, floor: 1, x: 1840, locked: true, progress: 0, dur: 1.05, open: false },
+      { id: 3, floor: 2, x: 1320, locked: true, progress: 0, dur: 1.15, open: false }
+    ];
+
+    // Laser Gates + Wall Power Switches (classic Bob the Robber!)
+    this.lasers = [
+      { id: 'A', floor: 2, x: 960,  active: true, color: '#ff4757' },
+      { id: 'B', floor: 2, x: 1880, active: true, color: '#ff4757' }
+    ];
+    this.switches = [
+      { id: 'A', floor: 1, x: 1990, flipped: false, label: 'LASER A' },
+      { id: 'B', floor: 2, x: 390,  flipped: false, label: 'LASER B' }
+    ];
+
+    // Sweeping Security Cameras mounted on room ceilings!
+    this.cameras = [
+      { floor: 0, x: 920,  minAngle: -0.65, maxAngle: 0.65, speed: 0.9,  phase: 0.2, alertT: 0 },
+      { floor: 1, x: 950,  minAngle: -0.7,  maxAngle: 0.7,  speed: 1.05, phase: 1.6, alertT: 0 },
+      { floor: 1, x: 1550, minAngle: -0.6,  maxAngle: 0.6,  speed: 0.95, phase: 3.1, alertT: 0 },
+      { floor: 2, x: 1590, minAngle: -0.68, maxAngle: 0.68, speed: 1.1,  phase: 0.8, alertT: 0 }
+    ];
+
+    // Shadow Nooks & Plush Cat Hiding Spots (hold S / Down to become invisible to guards & cameras!)
+    this.hideSpots = [
+      { floor: 0, x: 360,  kind: 'shadow' },
+      { floor: 0, x: 760,  kind: 'plush', color: '#f4a261', earColor: '#e76f51' },
+      { floor: 0, x: 1110, kind: 'shadow' },
+      { floor: 0, x: 1540, kind: 'plush', color: '#c9b6e4', earColor: '#9b7ec4' },
+      { floor: 0, x: 2060, kind: 'shadow' },
+
+      { floor: 1, x: 430,  kind: 'plush', color: '#95d5b2', earColor: '#52b788' },
+      { floor: 1, x: 800,  kind: 'shadow' },
+      { floor: 1, x: 1100, kind: 'plush', color: '#f7cad0', earColor: '#ff8fab' },
+      { floor: 1, x: 1410, kind: 'shadow' },
+      { floor: 1, x: 1690, kind: 'plush', color: '#f4a261', earColor: '#e76f51' },
+
+      { floor: 2, x: 540,  kind: 'shadow' },
+      { floor: 2, x: 830,  kind: 'plush', color: '#c9b6e4', earColor: '#9b7ec4' },
+      { floor: 2, x: 1450, kind: 'shadow' },
+      { floor: 2, x: 1740, kind: 'plush', color: '#95d5b2', earColor: '#52b788' }
+    ];
+
+    // Squeaky Mouse Traps & Water Bowls (hazard traps that alert the floor's raccoon guard to the spot!)
+    this.mouseTraps = [
+      { floor: 0, x: 1030, facing: -1, cooldown: 0, ringT: 0 },
+      { floor: 1, x: 1340, facing: 1,  cooldown: 0, ringT: 0 },
+      { floor: 2, x: 760,  facing: -1, cooldown: 0, ringT: 0 }
+    ];
+    this.waterBowls = [
+      { floor: 0, x: 1640, cooldown: 0, ringT: 0 },
+      { floor: 1, x: 720,  cooldown: 0, ringT: 0 },
+      { floor: 2, x: 1520, cooldown: 0, ringT: 0 }
+    ];
+
+    // Litter Boxes (1 per floor to shed weight before 30 lbs!)
+    this.litterBoxes = [
+      { floor: 0, x: 1940, cooldown: 0 },
+      { floor: 1, x: 310,  cooldown: 0 },
+      { floor: 2, x: 1100, cooldown: 0 }
+    ];
+
+    // Non-respawning Cat Treats & Golden Treat Bowls (+100 pts / +200 pts, +stamina, +2 lbs!)
+    this.treats = [
+      // Floor 1
+      { floor: 0, x: 690,  pts: 100, golden: false, eaten: false, phase: 0.2 },
+      { floor: 0, x: 980,  pts: 100, golden: false, eaten: false, phase: 1.1 },
+      { floor: 0, x: 1380, pts: 100, golden: false, eaten: false, phase: 2.0 },
+      { floor: 0, x: 1900, pts: 100, golden: false, eaten: false, phase: 2.9 },
+      { floor: 0, x: 2180, pts: 200, golden: true,  eaten: false, phase: 3.7 },
+      // Floor 2
+      { floor: 1, x: 520,  pts: 100, golden: false, eaten: false, phase: 0.6 },
+      { floor: 1, x: 880,  pts: 100, golden: false, eaten: false, phase: 1.5 },
+      { floor: 1, x: 1040, pts: 100, golden: false, eaten: false, phase: 2.4 },
+      { floor: 1, x: 1490, pts: 100, golden: false, eaten: false, phase: 3.2 },
+      { floor: 1, x: 2210, pts: 200, golden: true,  eaten: false, phase: 4.1 },
+      // Floor 3
+      { floor: 2, x: 290,  pts: 100, golden: false, eaten: false, phase: 0.9 },
+      { floor: 2, x: 620,  pts: 100, golden: false, eaten: false, phase: 1.8 },
+      { floor: 2, x: 1030, pts: 100, golden: false, eaten: false, phase: 2.7 },
+      { floor: 2, x: 1620, pts: 200, golden: true,  eaten: false, phase: 3.5 },
+      { floor: 2, x: 1990, pts: 100, golden: false, eaten: false, phase: 4.4 }
+    ];
+
+    // 3 Patrolling Raccoon Guards (1 per floor — classic Bob the Robber floor guards!)
+    this.guards = [
+      this._makeGuard(0, 1460, 660, 2240, -1),
+      this._makeGuard(1, 1020, 680, 1800, 1),
+      this._makeGuard(2, 1480, 720, 2180, -1)
+    ];
+
+    // Cracked Penthouse Escape Window on Floor 3 far right (unlocks at 1,000 pts, requires 22+ lbs to smash!)
+    this.crackedWindow = { unlocked: false, shattered: false, floor: 2, x: 2295, y: 122, w: 78, h: 102 };
+  }
+
+  _makeGuard(floor, x, minX, maxX, facing) {
+    return {
+      floor,
+      x,
+      y: this.floorYs[floor],
+      minX,
+      maxX,
+      facing,
+      state: 'patrol', // 'patrol' | 'pause' | 'investigate' | 'chase'
+      pauseTimer: 0.5,
+      chaseTimer: 0,
+      investigateX: null,
+      investigateTimer: 0,
+      leaveTimer: 0,
+      hiddenNearTimer: 0,
+      alert: false,
+      runPhase: 0
     };
-
-    for (let i = 0; i < numTrees; i++) {
-      const cx = startX + i * stepX;
-      const pal = palettes[i % palettes.length];
-      const baseY = basePattern[i % basePattern.length];
-      const isLast = i === numTrees - 1;
-      const treePlats = [];
-
-      // 1) Main patrol-level perch (id 0 on Tree 1 is Mabel's clean starting perch!)
-      const midW = isLast ? 185 : (152 + ((i * 19) % 28));
-      const midPlat = addPlat({
-        x: Math.round(cx - midW * 0.5),
-        y: baseY,
-        w: midW,
-        h: 14,
-        color: pal[0],
-        postX: cx,
-        tree: i + 1
-      });
-      this.racPlatformRoute.push(midPlat.id);
-      treePlats.push(midPlat);
-
-      // 2) Upper perch on every tree (106px above mid)
-      const highW = isLast ? 175 : (138 + ((i * 13) % 24));
-      const highY = baseY - 106;
-      const highOff = (i % 2 === 0 ? 12 : -12);
-      treePlats.push(addPlat({
-        x: Math.round(cx - highW * 0.5 + (isLast ? 0 : highOff)),
-        y: highY,
-        w: highW,
-        h: 14,
-        color: pal[1],
-        postX: cx,
-        tree: i + 1
-      }));
-
-      // 3) Top canopy perch on most trees (104px above high -> y ~ 198-275)
-      if (isLast || i % 2 === 0 || i % 3 === 1) {
-        const topW = isLast ? 190 : (130 + ((i * 11) % 20));
-        const topY = Math.max(198, highY - 104);
-        treePlats.push(addPlat({
-          x: Math.round(cx - topW * 0.5 + (isLast ? 0 : -highOff * 0.6)),
-          y: topY,
-          w: topW,
-          h: 13,
-          color: pal[2],
-          postX: cx,
-          tree: i + 1
-        }));
-      }
-
-      // 4) Low under-route perch on alternating trees (above the floor at y ~ 560-595)
-      if (!isLast && i > 0 && i % 2 === 1 && baseY <= 485) {
-        const lowW = 142 + ((i * 17) % 22);
-        const lowY = Math.min(595, baseY + 104);
-        treePlats.push(addPlat({
-          x: Math.round(cx - lowW * 0.5 - highOff * 0.5),
-          y: lowY,
-          w: lowW,
-          h: 13,
-          color: pal[3],
-          postX: cx,
-          tree: i + 1
-        }));
-      }
-
-      // Sort this tree's perches from top to bottom for clean vertical object distribution
-      const byY = [...treePlats].sort((a, b) => a.y - b.y);
-      const upperPlats = byY.filter((p) => p.y < baseY - 220);
-      const middlePlats = byY.filter((p) => p.y >= baseY - 220 && p.y <= baseY + 120);
-      const lowerPlats = byY.filter((p) => p.y > baseY + 120);
-
-      // 4) Place AT MOST ONE object per platform across ALL vertical stories (and NEVER on starting platform id 0)!
-      if (i >= 1 && !isLast) {
-        // Hanging Cat-String Toys (both mid-story and upper-story!)
-        if (i % 3 === 1) {
-          const sp = claimPlat([...middlePlats, ...upperPlats]);
-          if (sp) {
-            const above = byY.find((p) => p.y < sp.y - 50 && p.y >= sp.y - 140);
-            if (above) {
-              this.stringTraps.push({
-                x: Math.round(sp.x + sp.w * 0.5),
-                topY: above.y + above.h,
-                bottomY: sp.y - 22,
-                platY: sp.y,
-                color: i % 2 === 0 ? '#ff6b9d' : '#ffd166',
-                cooldown: 0,
-                ringT: 0,
-                swingBoost: 0
-              });
-            }
-          }
-        }
-
-        // Litter Boxes spaced every 3rd tree (leaves plenty of perches for cat treats!)
-        if (i % 3 === 1) {
-          const lp = claimPlat([...lowerPlats, ...middlePlats, ...byY]);
-          if (lp) {
-            this.litterBoxes.push({ x: Math.round(lp.x + lp.w * 0.5), y: lp.y, cooldown: 0 });
-          }
-        }
-
-        // Water Bowls spread across stories!
-        if (i % 3 === 2) {
-          const wp = claimPlat([...middlePlats, ...lowerPlats, ...upperPlats]);
-          if (wp) {
-            this.waterBowls.push({ x: Math.round(wp.x + wp.w * 0.5), y: wp.y, cooldown: 0, ringT: 0 });
-          }
-        }
-
-        // Plush Cat Disguises on low, mid & upper stories!
-        const plushColors = [
-          ['#f4a261', '#e76f51'],
-          ['#c9b6e4', '#9b7ec4'],
-          ['#95d5b2', '#52b788'],
-          ['#f7cad0', '#ff8fab']
-        ];
-        if (i % 2 === 0) {
-          const [bodyC, earC] = plushColors[(i / 2) % plushColors.length];
-          const pp = claimPlat([...middlePlats, ...lowerPlats]);
-          if (pp) {
-            this.plushCats.push({ x: Math.round(pp.x + pp.w * 0.5), y: pp.y, color: bodyC, earColor: earC, facing: (i % 4 === 0) ? 1 : -1 });
-          }
-          const ppUp = claimPlat(upperPlats);
-          if (ppUp && i % 4 === 0) {
-            const [bodyC2, earC2] = plushColors[((i / 2) + 1) % plushColors.length];
-            this.plushCats.push({ x: Math.round(ppUp.x + ppUp.w * 0.5), y: ppUp.y, color: bodyC2, earColor: earC2, facing: -1 });
-          }
-        }
-
-        // Squeaky Mouse / Rat Traps across stories!
-        if (i % 2 === 1) {
-          const mp = claimPlat([...middlePlats, ...upperPlats, ...lowerPlats]);
-          if (mp) {
-            this.mouseTraps.push({ x: Math.round(mp.x + mp.w * 0.5), y: mp.y, facing: (i % 4 === 1) ? -1 : 1, cooldown: 0, ringT: 0 });
-          }
-        }
-      }
-
-      // Place non-respawning Cat Treats on ALL remaining unclaimed perches of this tree (strictly 1 object per platform, never id 0!)
-      let placedTreats = 0;
-      for (const cand of byY) {
-        const tp = claimPlat([cand]);
-        if (tp) {
-          this.treats.push({
-            x: Math.round(tp.x + tp.w * 0.5),
-            y: tp.y - 18,
-            eaten: false,
-            phase: i * 0.7 + placedTreats * 1.4
-          });
-          placedTreats++;
-        }
-      }
-    }
   }
 
   _bindInputs() {
@@ -311,22 +228,15 @@ class Level2Controller {
       if (!this.active) return;
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.keys.left = true;
       if (e.code === 'KeyD' || e.code === 'ArrowRight') this.keys.right = true;
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') {
-        if (!e.repeat) {
-          if (this.time - this.lastDownTapT < 0.32) {
-            this.dropQueued = true;
-            this.lastDownTapT = -10;
-          } else {
-            this.lastDownTapT = this.time;
-          }
-        }
-        this.keys.down = true;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') this.keys.down = true;
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') {
+        this.keys.up = true;
+        if (!e.repeat) this.jumpQueued = true;
+        e.preventDefault();
       }
-      if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') {
-        if (!e.repeat) {
-          this.jumpQueued = true;
-          this.keys.up = true;
-        }
+      if (e.code === 'KeyE' || e.code === 'Space') {
+        this.keys.interact = true;
+        if (!e.repeat) this.jumpQueued = true;
         e.preventDefault();
       }
       if ((e.code === 'Enter' || e.code === 'KeyR') && this.phase === 'failed') {
@@ -340,10 +250,8 @@ class Level2Controller {
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.keys.left = false;
       if (e.code === 'KeyD' || e.code === 'ArrowRight') this.keys.right = false;
       if (e.code === 'KeyS' || e.code === 'ArrowDown') this.keys.down = false;
-      if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') {
-        this.keys.up = false;
-        if (this.cat.vy < -280) this.cat.vy *= 0.6;
-      }
+      if (e.code === 'KeyW' || e.code === 'ArrowUp') this.keys.up = false;
+      if (e.code === 'KeyE' || e.code === 'Space') this.keys.interact = false;
     });
 
     const bindHold = (id, keyName, isJump = false) => {
@@ -351,12 +259,15 @@ class Level2Controller {
       if (!el) return;
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        if (isJump) this.jumpQueued = true;
+        if (isJump) {
+          this.jumpQueued = true;
+          this.keys.interact = true;
+        }
         this.keys[keyName] = true;
       });
       const up = () => {
         this.keys[keyName] = false;
-        if (isJump && this.cat.vy < -280) this.cat.vy *= 0.6;
+        if (isJump) this.keys.interact = false;
       };
       el.addEventListener('pointerup', up);
       el.addEventListener('pointercancel', up);
@@ -376,88 +287,20 @@ class Level2Controller {
     this.clanged = false;
     this.racEntered = false;
     this.phase = playIntro ? 'intro' : 'play';
-    this.keys = { left: false, right: false, up: false, down: false };
+    this.keys = { left: false, right: false, up: false, down: false, interact: false };
     this.jumpQueued = false;
-    this.dropQueued = false;
-    this.lastDownTapT = -10;
     this.tiredWarned = false;
     this.fatWarned = false;
     this.popups = [];
+    this.windowShards = [];
     this.pawprints = [];
     this.nextPawId = 1;
-    this.lastPawX = 150;
-    this.lastPawY = 500;
-    this.hiddenNearTimer = 0;
-
-    const firstPlat = this.platforms[0];
-    this.cat = {
-      x: firstPlat.x + firstPlat.w * 0.5,
-      y: firstPlat.y,
-      vx: 0,
-      vy: 0,
-      facing: 1,
-      onGround: true,
-      coyote: 0,
-      crawling: false,
-      hidden: false,
-      distractedTimer: 0,
-      distractTarget: null,
-      wetTimer: 0,
-      stamina: 100,
-      weight: 10,
-      displayFatness: 0,
-      bonkCooldown: 0,
-      dropPlatId: -1,
-      dropTimer: 0,
-      runPhase: 0,
-      scaleX: 1,
-      scaleY: 1
-    };
-
     this.score = 0;
-    this.windowShards = [];
     this.sleepAnimT = 0;
     this.sleepReason = null;
-    this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
-    for (const m of this.mouseTraps) { m.cooldown = 0; m.ringT = 0; }
-    for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
-    for (const wb of this.waterBowls) { wb.cooldown = 0; wb.ringT = 0; }
-    for (const t of this.treats) { t.eaten = false; }
-    for (const lb of this.litterBoxes) { lb.cooldown = 0; }
-    this._syncHud();
 
-    const startRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
-    const startPlat = this.platforms[this.racPlatformRoute[startRouteIdx]];
-    this.raccoon = {
-      active: !playIntro,
-      routeIdx: startRouteIdx,
-      platId: startPlat.id,
-      nextPlatId: startPlat.id,
-      routeDir: -1,
-      x: startPlat.x + startPlat.w * 0.5,
-      y: startPlat.y,
-      vx: 0,
-      vy: 0,
-      facing: -1,
-      state: 'pause',
-      pauseTimer: 0.75,
-      jumpStartX: 0,
-      jumpStartY: 0,
-      jumpEndX: 0,
-      jumpEndY: 0,
-      jumpT: 0,
-      jumpDur: 0.55,
-      runPhase: 0,
-      alert: false,
-      chasing: false,
-      chaseTimer: 0,
-      investigateTarget: null,
-      investigateTimer: 0,
-      leaveAreaTimer: 0,
-      visitedPaws: new Set()
-    };
-
-    // Camera starts locked at the left edge (x=0), vertically centered on the room!
+    this.cat = this._makeInitialCat();
+    this._buildMansion();
     this.cam.x = 0;
     this.cam.y = 0;
 
@@ -468,6 +311,7 @@ class Level2Controller {
     if (l2Touch) l2Touch.classList.remove('hidden');
     if (l2Res) l2Res.classList.add('hidden');
 
+    this._syncHud();
     if (playIntro) {
       this.sound.stopMusic();
     } else {
@@ -478,7 +322,7 @@ class Level2Controller {
   stop() {
     this.active = false;
     this.paused = false;
-    this.keys = { left: false, right: false, up: false, down: false };
+    this.keys = { left: false, right: false, up: false, down: false, interact: false };
     const l2Hud = document.getElementById('l2-hud');
     const l2Touch = document.getElementById('l2-touch');
     const l2Res = document.getElementById('l2-result-screen');
@@ -489,13 +333,13 @@ class Level2Controller {
 
   setPaused(paused) {
     this.paused = paused;
-    this.keys = { left: false, right: false, up: false, down: false };
+    this.keys = { left: false, right: false, up: false, down: false, interact: false };
     this.jumpQueued = false;
-    this.dropQueued = false;
-    this.lastDownTapT = -10;
-    this.tiredWarned = false;
-    this.fatWarned = false;
     this.sound.setMusicPaused(paused);
+  }
+
+  addPopup(x, y, text, color = '#fff', size = 20) {
+    this.popups.push({ x, y, vy: -46, text, color, size, life: 1.25, maxLife: 1.25 });
   }
 
   _syncHud() {
@@ -535,42 +379,17 @@ class Level2Controller {
     }
     if (hintEl) {
       if (this.cat.stamina <= 28) {
-        hintEl.textContent = '⚠ GETTING TOO TIRED! Eat cat treats before you fall asleep!';
+        hintEl.textContent = '⚠ GETTING SLEEPY! Grab treats to stay awake!';
       } else if (this.cat.weight >= 26) {
-        hintEl.textContent = '⚠ ALMOST TOO FAT! Use a litter box before hitting 30 lbs!';
+        hintEl.textContent = '⚠ ALMOST TOO FAT! Use a litter box before 30 lbs!';
       } else if (this.crackedWindow.unlocked) {
         hintEl.textContent = this.cat.weight >= this.requiredBreakWeight
-          ? 'Cracked Window ahead → Jump through to SMASH OUT!'
-          : `Cracked Window ahead → Reach ${this.requiredBreakWeight}+ lbs to break through!`;
+          ? 'Floor 3 Penthouse Window → Smash through to escape!'
+          : `Floor 3 Window ready → Reach ${this.requiredBreakWeight}+ lbs to break it!`;
       } else {
-        hintEl.textContent = `Eat treats (${this.targetScore.toLocaleString()} pts) • S + Space / Double-tap S: Drop down`;
+        hintEl.textContent = 'A/D: Sneak • W/S: Climb & Hide • E/Space: Pick Locks & Switches';
       }
     }
-  }
-
-  _unlockCrackedWindow() {
-    this.crackedWindow.unlocked = true;
-    // Place the cracked window farther down the 2x-long mansion so it reveals itself as you scroll!
-    const desiredX = Math.min(this.worldW - 260, Math.max(this.cat.x + 950, 3200));
-    let bestPlat = this.platforms[this.platforms.length - 1];
-    let bestDiff = Infinity;
-    for (const p of this.platforms) {
-      if (p.y > 460) continue; // High upper-story perch!
-      const px = p.x + p.w * 0.5;
-      const diff = Math.abs(px - desiredX);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        bestPlat = p;
-      }
-    }
-    this.crackedWindow.x = Math.round(bestPlat.x + bestPlat.w * 0.5 - this.crackedWindow.w * 0.5);
-    this.crackedWindow.y = Math.max(108, bestPlat.y - this.crackedWindow.h - 10);
-    this.sound.victory();
-    this.addPopup(this.cat.x, this.cat.y - 68, 'CRACKED WINDOW UP HIGH! →', '#6ef7b7', 23);
-  }
-
-  addPopup(x, y, text, color = '#fff', size = 22) {
-    this.popups.push({ x, y, vy: -52, text, color, size, life: 1.15, maxLife: 1.15 });
   }
 
   _startSleepFail(reason) {
@@ -581,13 +400,14 @@ class Level2Controller {
     this.cat.vx = 0;
     this.cat.vy = 0;
     this.cat.hidden = false;
-    this.cat.crawling = false;
     this.sound.setMusicPaused(true);
-    if (reason === 'fat') {
-      this.addPopup(this.cat.x, this.cat.y - 54, 'SO FULL... FOOD COMA!', '#ff8fab', 21);
-    } else {
-      this.addPopup(this.cat.x, this.cat.y - 54, 'YAAAWN... SO SLEEPY...', '#a5d8ff', 21);
-    }
+    this.addPopup(
+      this.cat.x,
+      this.cat.y - 54,
+      reason === 'fat' ? 'SO FULL... FOOD COMA!' : 'YAAAWN... SO SLEEPY...',
+      reason === 'fat' ? '#ff8fab' : '#a5d8ff',
+      21
+    );
     this._syncHud();
   }
 
@@ -602,7 +422,7 @@ class Level2Controller {
     const ti = document.getElementById('l2-result-title');
     const su = document.getElementById('l2-result-sub');
     const retryBtn = document.getElementById('l2-retry-btn');
-    if (ey) ey.textContent = 'LEVEL 2 • TRY AGAIN';
+    if (ey) ey.textContent = 'LEVEL 2 • BUSTED!';
     if (ti) ti.textContent = title;
     if (su) su.textContent = sub;
     if (retryBtn) {
@@ -618,306 +438,46 @@ class Level2Controller {
     this.sound.setMusicPaused(true);
     this.sound.victory();
     if (this.callbacks && this.callbacks.onVictory) {
-      this.callbacks.onVictory(75);
+      this.callbacks.onVictory(100);
     }
     const res = document.getElementById('l2-result-screen');
     const ey = document.getElementById('l2-result-eyebrow');
     const ti = document.getElementById('l2-result-title');
     const su = document.getElementById('l2-result-sub');
     const retryBtn = document.getElementById('l2-retry-btn');
-    if (ey) ey.textContent = '🏆 LEVEL 2 COMPLETE!';
-    if (ti) ti.textContent = 'ESCAPED THE CAT TREES!';
-    if (su) su.textContent = 'You earned +75 🐟 Fish Tokens! Tell me what you want for Level 3!';
+    if (ey) ey.textContent = '🏆 HEIST COMPLETE!';
+    if (ti) ti.textContent = 'ESCAPED THE MANSION!';
+    if (su) su.textContent = 'You earned +100 🐟 Fish Tokens! Tell me what you want for Level 3!';
     if (retryBtn) retryBtn.classList.add('hidden');
     if (res) res.classList.remove('hidden');
   }
 
-  _findBestTargetPlatform(currPlat, tx, ty) {
-    // Pick the reachable cat-tree platform (up, down, or sideways) that brings the raccoon closest to (tx, ty)!
-    const currDist = Math.hypot((currPlat.x + currPlat.w * 0.5) - tx, (currPlat.y - ty) * 1.45);
-    let best = null;
-    let bestScore = currDist - 12;
-
-    for (const p of this.platforms) {
-      if (p.id === currPlat.id) continue;
-      // Horizontal gap between the two platforms (0 if they overlap in X)
-      const hGap = Math.max(0, p.x - (currPlat.x + currPlat.w), currPlat.x - (p.x + p.w));
-      const dyUp = currPlat.y - p.y;     // positive if p is higher
-      const dyDown = p.y - currPlat.y;   // positive if p is lower
-      if (hGap > 275 || dyUp > 195 || dyDown > 265) continue;
-
-      const clampedX = Math.max(p.x + 24, Math.min(p.x + p.w - 24, tx));
-      const score = Math.hypot(clampedX - tx, (p.y - ty) * 1.45);
-      if (score < bestScore) {
-        bestScore = score;
-        best = p;
-      }
-    }
-    return best;
+  _alertFloorGuard(floor, noiseX, label) {
+    const g = this.guards.find((gr) => gr.floor === floor);
+    if (!g || g.state === 'chase') return;
+    g.state = 'investigate';
+    g.investigateX = Math.max(g.minX, Math.min(g.maxX, noiseX));
+    g.investigateTimer = 4.5;
+    g.pauseTimer = 0;
+    this.addPopup(g.x, g.y - 54, label, '#ffe066', 18);
   }
 
-  _updateRaccoonOnCatTrees(dt, effW, effH) {
-    const rac = this.raccoon;
-    if (!rac.active) return;
-
-    const minVisX = this.cam.x + 52;
-    const maxVisX = this.cam.x + effW - 52;
-    const minVisY = this.cam.y + 52;
-    const maxVisY = this.cam.y + effH - 38;
-    const currPlat = this.platforms[rac.platId != null ? rac.platId : this.racPlatformRoute[rac.routeIdx]];
-
-    // Never let the raccoon drift out of the camera's horizontal OR vertical field of view!
-    if (rac.state !== 'jump' && (rac.x < minVisX - 8 || rac.x > maxVisX + 8 || rac.y < minVisY - 12 || rac.y > maxVisY + 12)) {
-      const pullDir = rac.x < minVisX ? 1 : (rac.x > maxVisX ? -1 : (this.cat.x >= rac.x ? 1 : -1));
-      // Pick the closest platform inside the visible viewport to leap straight onto!
-      let bestVis = null;
-      let bestScore = Infinity;
-      for (const p of this.platforms) {
-        const pcx = p.x + p.w * 0.5;
-        if (pcx < minVisX || pcx > maxVisX || p.y < minVisY + 24 || p.y > maxVisY - 16) continue;
-        // Prefer a platform near the edge the raccoon is coming from (not right on top of Mabel)
-        const edgeTargetX = pullDir > 0 ? (minVisX + 75) : (maxVisX - 75);
-        const d = Math.abs(pcx - edgeTargetX) + Math.abs(p.y - (this.cam.y + effH * 0.55)) * 0.5;
-        if (Math.hypot(pcx - this.cat.x, p.y - this.cat.y) < 110) continue;
-        if (d < bestScore) { bestScore = d; bestVis = p; }
-      }
-      if (bestVis) {
-        rac.state = 'jump';
-        rac.nextPlatId = bestVis.id;
-        rac.jumpStartX = Math.max(this.cam.x + 28, Math.min(this.cam.x + effW - 28, rac.x));
-        rac.jumpStartY = Math.max(this.cam.y + 32, Math.min(this.cam.y + effH - 24, rac.y));
-        rac.jumpEndX = Math.max(minVisX, Math.min(maxVisX, bestVis.x + bestVis.w * 0.5));
-        rac.jumpEndY = bestVis.y;
-        rac.facing = pullDir;
-        rac.routeDir = pullDir;
-        rac.jumpT = 0;
-        rac.jumpDur = 0.36;
-        return;
-      }
+  _isBlockedBetween(floor, x1, x2) {
+    const lo = Math.min(x1, x2);
+    const hi = Math.max(x1, x2);
+    for (const d of this.doors) {
+      if (d.floor === floor && !d.open && d.x > lo && d.x < hi) return true;
     }
-
-    if (rac.investigateTarget && !rac.chasing) {
-      rac.investigateTimer -= dt;
-      if (rac.investigateTimer <= 0) {
-        rac.investigateTarget = null;
-      }
+    for (const l of this.lasers) {
+      if (l.floor === floor && l.active && l.x > lo && l.x < hi) return true;
     }
-
-    if (rac.leaveAreaTimer > 0) {
-      rac.leaveAreaTimer = Math.max(0, rac.leaveAreaTimer - dt);
-    }
-
-    // Mark any paw prints the raccoon walks right over as visited so he NEVER bounces back and forth between two prints!
-    for (const fp of this.pawprints) {
-      if (Math.hypot(fp.x - rac.x, fp.y - rac.y) < 34) {
-        rac.visitedPaws.add(fp.id);
-      }
-    }
-
-    // If not chasing, not leaving the hiding area, and not investigating a splash/toy, follow unvisited WET footsteps forward!
-    let trailTarget = null;
-    if (!rac.chasing && !rac.investigateTarget && rac.leaveAreaTimer <= 0 && this.pawprints.length > 0) {
-      // Pick the oldest unvisited visible paw print first so he follows the trail step-by-step forward (never bouncing!)
-      for (let i = 0; i < this.pawprints.length; i++) {
-        const fp = this.pawprints[i];
-        if (rac.visitedPaws.has(fp.id)) continue;
-        if (fp.x < minVisX || fp.x > maxVisX) continue;
-        const d = Math.hypot(fp.x - rac.x, fp.y - rac.y);
-        if (d < 360) {
-          trailTarget = { x: fp.x, y: fp.y, pawId: fp.id };
-          break;
-        }
-      }
-    }
-    rac.trackingTrail = Boolean(trailTarget);
-
-    const activeTarget = rac.chasing
-      ? { x: this.cat.x, y: this.cat.y }
-      : (rac.investigateTarget || trailTarget);
-    const hasGoal = Boolean(activeTarget);
-
-    if (rac.state === 'pause') {
-      // If chasing Mabel or investigating a noisy toy, skip pausing and move right toward the target!
-      if (hasGoal) {
-        rac.pauseTimer = 0;
-        rac.state = 'walk';
-      } else {
-        rac.pauseTimer -= dt;
-        if (Math.floor(this.time * 2.2) % 2 === 0) rac.facing = -1;
-        else rac.facing = 1;
-        if (rac.pauseTimer > 0) return;
-
-        // If off the main patrol route (e.g. after chasing up a tree), hop back onto the closest visible route platform!
-        const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
-        if (rIdx === -1) {
-          let bestRoutePlat = null;
-          let bestD = Infinity;
-          for (const pid of this.racPlatformRoute) {
-            const rp = this.platforms[pid];
-            const pcx = rp.x + rp.w * 0.5;
-            if (pcx < minVisX || pcx > maxVisX) continue;
-            const hGap = Math.max(0, rp.x - (currPlat.x + currPlat.w), currPlat.x - (rp.x + rp.w));
-            const dyUp = currPlat.y - rp.y;
-            const dyDown = rp.y - currPlat.y;
-            if (hGap <= 285 && dyUp <= 200 && dyDown <= 280) {
-              const d = Math.hypot(pcx - rac.x, rp.y - rac.y);
-              if (d < bestD) { bestD = d; bestRoutePlat = rp; }
-            }
-          }
-          if (bestRoutePlat) {
-            rac.nextPlatId = bestRoutePlat.id;
-            rac.state = 'walk';
-            return;
-          }
-        } else {
-          rac.routeIdx = rIdx;
-        }
-
-        const nextRight = rac.routeIdx + 1;
-        const nextLeft = rac.routeIdx - 1;
-        let nextIdx = rac.routeIdx + rac.routeDir;
-
-        // Keep patrol strictly inside the visible viewport!
-        const candPlat = (nextIdx >= 0 && nextIdx < this.racPlatformRoute.length)
-          ? this.platforms[this.racPlatformRoute[nextIdx]] : null;
-        const candCenter = candPlat ? (candPlat.x + candPlat.w * 0.5) : null;
-
-        if (!candPlat || candCenter < minVisX || candCenter > maxVisX) {
-          rac.routeDir *= -1;
-          nextIdx = Math.max(0, Math.min(this.racPlatformRoute.length - 1, rac.routeIdx + rac.routeDir));
-        }
-
-        const targetPlat = this.platforms[this.racPlatformRoute[nextIdx]];
-        rac.state = 'walk';
-        rac.facing = targetPlat.x >= currPlat.x ? 1 : -1;
-        rac.nextRouteIdx = nextIdx;
-        rac.nextPlatId = targetPlat.id;
-      }
-      return;
-    }
-
-    if (rac.state === 'walk') {
-      // Walk strictly on top of the current cat-tree perch!
-      // Slightly slower when chasing Mabel (170), brisk when checking a toy (168), slow & methodical when tracking footsteps (115)!
-      const walkSpeed = rac.chasing ? 170 : (rac.investigateTarget ? 168 : (rac.trackingTrail ? 115 : 132));
-      rac.y = currPlat.y;
-      rac.runPhase += dt * (rac.chasing ? 14 : (rac.investigateTarget ? 14 : (rac.trackingTrail ? 9.5 : 11)));
-
-      // If chasing Mabel or investigating a toy on the EXACT same perch, walk right up to it!
-      const onSameLevel = hasGoal && Math.abs(activeTarget.y - currPlat.y) <= 28;
-      if (hasGoal && onSameLevel && activeTarget.x >= currPlat.x - 18 && activeTarget.x <= currPlat.x + currPlat.w + 18) {
-        const dxOnPlat = activeTarget.x - rac.x;
-        if (Math.abs(dxOnPlat) > 10) {
-          rac.facing = dxOnPlat >= 0 ? 1 : -1;
-          rac.x = Math.max(currPlat.x + 18, Math.min(currPlat.x + currPlat.w - 18, rac.x + rac.facing * walkSpeed * dt));
-        } else if (!rac.chasing && rac.investigateTarget) {
-          // Reached the noisy toy and didn't see Mabel — look around confused and return to patrolling!
-          rac.investigateTarget = null;
-          rac.investigateTimer = 0;
-          rac.state = 'pause';
-          rac.pauseTimer = 0.85;
-          this.addPopup(rac.x, rac.y - 52, 'NOTHING HERE...', '#ffe066', 17);
-        }
-        return;
-      }
-
-      // If chasing or investigating on another platform (higher, lower, or next tree), dynamically pick the best reachable platform!
-      let nextPlat = null;
-      if (hasGoal) {
-        nextPlat = this._findBestTargetPlatform(currPlat, activeTarget.x, activeTarget.y);
-        if (nextPlat) rac.nextPlatId = nextPlat.id;
-      } else {
-        nextPlat = this.platforms[rac.nextPlatId != null ? rac.nextPlatId : this.racPlatformRoute[rac.nextRouteIdx]];
-      }
-
-      if (!nextPlat || nextPlat.id === currPlat.id) {
-        if (hasGoal) {
-          const dx = activeTarget.x - rac.x;
-          if (Math.abs(dx) > 12) {
-            rac.facing = dx >= 0 ? 1 : -1;
-            rac.x = Math.max(currPlat.x + 20, Math.min(currPlat.x + currPlat.w - 20, rac.x + rac.facing * walkSpeed * dt));
-          } else if (!rac.chasing && rac.investigateTarget) {
-            rac.investigateTarget = null;
-            rac.investigateTimer = 0;
-            rac.state = 'pause';
-            rac.pauseTimer = 0.85;
-          }
-          return;
-        }
-        rac.state = 'pause';
-        rac.pauseTimer = 0.7;
-        return;
-      }
-
-      // Compute the natural takeoff point on currPlat toward nextPlat (supports jumping sideways, UP, or DOWN!)
-      const targetCenterX = nextPlat.x + nextPlat.w * 0.5;
-      let edgeX;
-      if (nextPlat.x >= currPlat.x + currPlat.w - 20) {
-        edgeX = currPlat.x + currPlat.w - 24;
-      } else if (nextPlat.x + nextPlat.w <= currPlat.x + 20) {
-        edgeX = currPlat.x + 24;
-      } else {
-        // Overlapping X (jumping up or down to another tier of the same tree!): launch near target X or perch overlap
-        const desiredX = hasGoal ? activeTarget.x : targetCenterX;
-        edgeX = Math.max(currPlat.x + 24, Math.min(currPlat.x + currPlat.w - 24, desiredX));
-      }
-
-      const dxToEdge = edgeX - rac.x;
-      if (Math.abs(dxToEdge) <= Math.max(10, walkSpeed * dt * 1.3)) {
-        // Reached takeoff spot — leap in a real jump arc onto the target cat-tree perch!
-        rac.x = edgeX;
-        rac.state = 'jump';
-        rac.jumpStartX = rac.x;
-        rac.jumpStartY = currPlat.y;
-        const landX = hasGoal
-          ? Math.max(nextPlat.x + 26, Math.min(nextPlat.x + nextPlat.w - 26, activeTarget.x))
-          : (nextPlat.x >= currPlat.x ? (nextPlat.x + 28) : (nextPlat.x + nextPlat.w - 28));
-        rac.jumpEndX = landX;
-        rac.jumpEndY = nextPlat.y;
-        rac.facing = rac.jumpEndX >= rac.jumpStartX ? 1 : -1;
-        rac.jumpT = 0;
-        const dist = Math.hypot(rac.jumpEndX - rac.jumpStartX, rac.jumpEndY - rac.jumpStartY);
-        const jumpSpd = rac.chasing ? 325 : (rac.investigateTarget ? 335 : (rac.trackingTrail ? 255 : 285));
-        rac.jumpDur = Math.max(0.34, Math.min(0.72, dist / jumpSpd));
-      } else {
-        rac.facing = dxToEdge >= 0 ? 1 : -1;
-        rac.x += rac.facing * walkSpeed * dt;
-      }
-      return;
-    }
-
-    if (rac.state === 'jump') {
-      rac.jumpT += dt / rac.jumpDur;
-      const t = Math.min(1, rac.jumpT);
-      const peakY = Math.min(rac.jumpStartY, rac.jumpEndY) - 62;
-      const linY = rac.jumpStartY + (rac.jumpEndY - rac.jumpStartY) * t;
-      const arcBoost = Math.max(48, (rac.jumpStartY + rac.jumpEndY) * 0.5 - peakY);
-      rac.x = rac.jumpStartX + (rac.jumpEndX - rac.jumpStartX) * t;
-      rac.y = linY - Math.sin(t * Math.PI) * arcBoost;
-      rac.runPhase += dt * (hasGoal ? 22 : 18);
-
-      if (t >= 1) {
-        rac.platId = rac.nextPlatId;
-        const rIdx = this.racPlatformRoute.indexOf(rac.platId);
-        if (rIdx !== -1) rac.routeIdx = rIdx;
-        const landedPlat = this.platforms[rac.platId];
-        rac.x = rac.jumpEndX;
-        rac.y = landedPlat.y;
-        if (hasGoal) {
-          rac.state = 'walk';
-        } else {
-          rac.state = 'pause';
-          rac.pauseTimer = 0.7;
-        }
-      }
-    }
+    return false;
   }
 
   _getZoom(viewH) {
-    // Fit the full indoor room height (ceiling molding at y=40 to floor + rugs at y=724 -> 684px)
-    // so there is zero empty space above the ceiling or below the floor on any screen size!
-    const roomH = 684;
-    return Math.max(1.16, (viewH || 760) / roomH);
+    // Fit all 3 stories cleanly inside the viewport (y=40..700 -> 660px) with zero empty top/bottom space!
+    const houseH = 665;
+    return Math.max(1.05, (viewH || 740) / houseH);
   }
 
   update(dt, viewW, viewH) {
@@ -941,44 +501,27 @@ class Level2Controller {
       }
       if (this.introT >= 4.4 && !this.racEntered) {
         this.racEntered = true;
-        this.raccoon.active = true;
         this.sound.dogBark(true);
-        this.addPopup(this.raccoon.x, this.raccoon.y - 68, 'WHERE ARE YOU?!', '#ffcf56', 22);
+        this.addPopup(420, 580, 'SNEAK PAST THE GUARDS & CAMERAS!', '#ffcf56', 21);
       }
-      if (this.introT >= 5.25) {
+      if (this.introT >= 5.15) {
         this.phase = 'play';
         this.sound.startLevel2Music();
       }
       return;
     }
 
-    // --- Falling Asleep Animation (too tired OR too fat!) ---
+    // --- Falling Asleep Animation ---
     if (this.phase === 'fallingAsleep') {
       this.sleepAnimT += dt;
-      const cat = this.cat;
-      // Gently settle onto the perch if triggered mid-hop
-      if (!cat.onGround) {
-        cat.vy += 1400 * dt;
-        const prevY = cat.y;
-        cat.y += cat.vy * dt;
-        for (const p of this.platforms) {
-          if (cat.x >= p.x - 14 && cat.x <= p.x + p.w + 14 && prevY <= p.y + 14 && cat.y >= p.y) {
-            cat.y = p.y;
-            cat.vy = 0;
-            cat.onGround = true;
-            break;
-          }
-        }
-        if (cat.y >= this.floorY) { cat.y = this.floorY; cat.vy = 0; cat.onGround = true; }
-      }
       if (this.sleepReason === 'fat') {
-        cat.displayFatness += (1.18 - cat.displayFatness) * Math.min(1, dt * 4);
+        this.cat.displayFatness += (1.15 - this.cat.displayFatness) * Math.min(1, dt * 4);
       }
       if (this.sleepAnimT >= 2.2) {
         if (this.sleepReason === 'fat') {
-          this._triggerFail('FOOD COMA! TOO FAT!', 'Mabel ate too many treats (30 lbs) and fell asleep! Use a litter box to lose weight.');
+          this._triggerFail('FOOD COMA! TOO FAT!', 'Mabel hit 30 lbs and fell asleep! Use a litter box to drop weight.');
         } else {
-          this._triggerFail('MABEL FELL ASLEEP!', 'You ran out of stamina! Eat cat treats on the cat trees to stay awake.');
+          this._triggerFail('MABEL FELL ASLEEP!', 'You ran out of stamina! Grab cat treats to stay awake.');
         }
       }
       return;
@@ -989,126 +532,162 @@ class Level2Controller {
     const cat = this.cat;
     cat.scaleX += (1 - cat.scaleX) * Math.min(1, dt * 12);
     cat.scaleY += (1 - cat.scaleY) * Math.min(1, dt * 12);
+    if (cat.bonkCooldown > 0) cat.bonkCooldown = Math.max(0, cat.bonkCooldown - dt);
+    if (cat.wetTimer > 0) cat.wetTimer = Math.max(0, cat.wetTimer - dt);
 
-    // If distracted by a hanging cat-string toy, Mabel playfully bats at it for ~2s!
-    if (cat.distractedTimer > 0) {
-      cat.distractedTimer = Math.max(0, cat.distractedTimer - dt);
-      cat.crawling = false;
-      cat.hidden = false;
-      this.jumpQueued = false;
-      if (cat.distractTarget) {
-        const pullX = cat.distractTarget.x - 10;
-        cat.x += (pullX - cat.x) * Math.min(1, dt * 8);
-        cat.facing = cat.distractTarget.x >= cat.x ? 1 : -1;
-        cat.distractTarget.swingBoost = 1.0;
-      }
+    const floorY = this.floorYs[cat.floor];
+
+    // --- Climbing between floors on Cat-Tree Climbers / Stairs ---
+    if (cat.climbing) {
+      const climbSpeed = 280;
+      const dy = cat.climbTargetY - cat.y;
       cat.vx = 0;
-      cat.runPhase += dt * 20;
-      cat.scaleY = 1 + Math.sin(this.time * 20) * 0.08;
-      if (cat.distractedTimer <= 0) {
-        cat.distractTarget = null;
+      cat.vy = 0;
+      cat.hidden = false;
+      cat.runPhase += dt * 16;
+      if (Math.abs(dy) <= climbSpeed * dt + 4) {
+        cat.y = cat.climbTargetY;
+        cat.floor = cat.climbTargetFloor;
+        cat.climbing = false;
+        cat.onGround = true;
+        this.sound.carpetLand();
+      } else {
+        cat.y += Math.sign(dy) * climbSpeed * dt;
       }
     } else {
-      cat.crawling = Boolean(this.keys.down);
-      cat.hidden = false;
-
-      const moveDir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
-      const wetMult = cat.wetTimer > 0 ? 0.74 : 1.0;
-      const maxSpeed = (cat.crawling ? 145 : 255) * wetMult;
-      if (moveDir !== 0) {
-        cat.facing = moveDir;
-        cat.vx += (moveDir * maxSpeed - cat.vx) * Math.min(1, dt * 14);
-        if (cat.onGround) cat.runPhase += dt * (cat.crawling ? 8 : 13.5);
-      } else {
-        cat.vx *= Math.pow(0.001, dt);
-        if (Math.abs(cat.vx) < 4) cat.vx = 0;
-      }
-
-      if (cat.dropTimer > 0) {
-        cat.dropTimer = Math.max(0, cat.dropTimer - dt);
-        if (cat.dropTimer <= 0) cat.dropPlatId = -1;
-      }
-
-      if (cat.onGround) cat.coyote = 0.11;
-      else cat.coyote = Math.max(0, cat.coyote - dt);
-
-      // Drop down to lower cat-tree levels via (S + Space/W) OR double-tapping S/Down!
-      const wantsDrop = this.dropQueued || (this.jumpQueued && this.keys.down);
-      if (wantsDrop && cat.onGround) {
-        this.dropQueued = false;
-        const standingPlat = this.platforms.find(
-          (p) => Math.abs(cat.y - p.y) <= 6 && cat.x >= p.x - 14 && cat.x <= p.x + p.w + 14
-        );
-        const hasLowerPerch = standingPlat && this.platforms.some(
-          (p) => p.id !== standingPlat.id && p.y > standingPlat.y + 10 && cat.x >= p.x - 42 && cat.x <= p.x + p.w + 42
-        );
-        if (hasLowerPerch) {
-          this.jumpQueued = false;
-          cat.dropPlatId = standingPlat.id;
-          cat.dropTimer = 0.24;
-          cat.onGround = false;
-          cat.coyote = 0;
-          cat.y += 4;
-          cat.vy = 115;
-          cat.scaleX = 0.9;
-          cat.scaleY = 1.12;
-          this.sound.carpetJump();
-        }
-      } else {
-        this.dropQueued = false;
-      }
-
-      if (this.jumpQueued) {
-        this.jumpQueued = false;
-        if (cat.onGround || cat.coyote > 0) {
-          cat.vy = -665;
-          cat.onGround = false;
-          cat.coyote = 0;
-          cat.scaleX = 0.84;
-          cat.scaleY = 1.22;
-          this.sound.carpetJump();
+      // Check if Mabel is standing at a climber and presses W (up) or S (down)
+      let startedClimb = false;
+      if (cat.onGround) {
+        if (this.keys.up) {
+          const upClimber = this.climbers.find((c) => c.fromFloor === cat.floor && Math.abs(cat.x - c.x) < 34);
+          if (upClimber) {
+            cat.climbing = true;
+            cat.x = upClimber.x;
+            cat.climbTargetFloor = upClimber.toFloor;
+            cat.climbTargetY = this.floorYs[upClimber.toFloor];
+            this.jumpQueued = false;
+            this.sound.carpetJump();
+            startedClimb = true;
+          }
+        } else if (this.keys.down) {
+          const downClimber = this.climbers.find((c) => c.toFloor === cat.floor && Math.abs(cat.x - c.x) < 34);
+          if (downClimber) {
+            cat.climbing = true;
+            cat.x = downClimber.x;
+            cat.climbTargetFloor = downClimber.fromFloor;
+            cat.climbTargetY = this.floorYs[downClimber.fromFloor];
+            this.sound.carpetJump();
+            startedClimb = true;
+          }
         }
       }
-    }
 
-    const wasOnGround = cat.onGround;
-    const prevY = cat.y;
-    cat.vy += 1750 * dt;
-    cat.x = Math.max(40, Math.min(this.worldW - 40, cat.x + cat.vx * dt));
-    cat.y += cat.vy * dt;
+      if (!startedClimb) {
+        // Check Lockpicking a Locked Door (hold E / Space while next to a locked door!)
+        cat.pickingDoor = null;
+        const nearDoor = this.doors.find((d) => d.floor === cat.floor && !d.open && Math.abs(cat.x - d.x) < 48);
+        if (nearDoor && this.keys.interact) {
+          cat.pickingDoor = nearDoor;
+          cat.vx = 0;
+          cat.facing = nearDoor.x >= cat.x ? 1 : -1;
+          nearDoor.progress += dt / nearDoor.dur;
+          cat.runPhase += dt * 14;
+          if (nearDoor.progress >= 1) {
+            nearDoor.open = true;
+            nearDoor.locked = false;
+            cat.pickingDoor = null;
+            this.sound.collectTreat();
+            this.addPopup(nearDoor.x, floorY - 76, 'UNLOCKED! 🔓', '#6ef7b7', 20);
+          }
+        } else {
+          // Check flipping a Laser Power Switch (press E / Space near switch!)
+          const nearSwitch = this.switches.find((sw) => sw.floor === cat.floor && !sw.flipped && Math.abs(cat.x - sw.x) < 42);
+          if (nearSwitch && this.keys.interact) {
+            nearSwitch.flipped = true;
+            const laser = this.lasers.find((l) => l.id === nearSwitch.id);
+            if (laser) laser.active = false;
+            this.sound.collectTreat();
+            this.addPopup(nearSwitch.x, floorY - 72, `${nearSwitch.label} OFF! ⚡`, '#6ef7b7', 20);
+          }
 
-    cat.onGround = false;
-    if (cat.vy >= 0) {
-      for (const p of this.platforms) {
-        if (cat.dropTimer > 0 && p.id === cat.dropPlatId) continue;
-        if (cat.x >= p.x - 12 && cat.x <= p.x + p.w + 12) {
-          if (prevY <= p.y + 12 && cat.y >= p.y) {
-            cat.y = p.y;
-            cat.vy = 0;
-            cat.onGround = true;
-            if (!wasOnGround) {
-              cat.scaleX = 1.2;
-              cat.scaleY = 0.82;
+          // Crouch / Hide in Shadows or Plush Cats!
+          cat.crawling = Boolean(this.keys.down);
+          cat.hidden = false;
+          if (cat.crawling) {
+            const spot = this.hideSpots.find((hs) => hs.floor === cat.floor && Math.abs(cat.x - hs.x) < 34);
+            if (spot) cat.hidden = true;
+          }
+
+          const moveDir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
+          const wetMult = cat.wetTimer > 0 ? 0.72 : 1.0;
+          const maxSpeed = (cat.crawling ? 125 : 235) * wetMult;
+          if (moveDir !== 0 && !cat.hidden) {
+            cat.facing = moveDir;
+            cat.vx += (moveDir * maxSpeed - cat.vx) * Math.min(1, dt * 14);
+            if (cat.onGround) cat.runPhase += dt * (cat.crawling ? 7.5 : 13);
+          } else {
+            cat.vx *= Math.pow(0.001, dt);
+            if (Math.abs(cat.vx) < 4) cat.vx = 0;
+          }
+
+          // Small nimble hop (Space/W when not at a climber or door) to hop over mouse traps or water bowls!
+          if (this.jumpQueued && cat.onGround && !nearDoor && !nearSwitch) {
+            this.jumpQueued = false;
+            cat.vy = -420;
+            cat.onGround = false;
+            cat.scaleX = 0.88;
+            cat.scaleY = 1.15;
+            this.sound.carpetJump();
+          } else {
+            this.jumpQueued = false;
+          }
+
+          // Horizontal move with solid walls, closed doors & active laser gates!
+          let nextX = Math.max(70, Math.min(this.worldW - 70, cat.x + cat.vx * dt));
+          for (const d of this.doors) {
+            if (d.floor !== cat.floor || d.open) continue;
+            if (cat.x < d.x && nextX > d.x - 24) nextX = d.x - 24;
+            if (cat.x > d.x && nextX < d.x + 24) nextX = d.x + 24;
+          }
+          for (const l of this.lasers) {
+            if (l.floor !== cat.floor || !l.active) continue;
+            if (cat.x < l.x && nextX > l.x - 20) {
+              nextX = l.x - 20;
+              if (cat.bonkCooldown <= 0) {
+                cat.bonkCooldown = 0.9;
+                this.sound.cantAfford();
+                this.addPopup(l.x, floorY - 72, `LASER ${l.id}! FLIP SWITCH!`, '#ff6b81', 18);
+              }
+            }
+            if (cat.x > l.x && nextX < l.x + 20) nextX = l.x + 20;
+          }
+          cat.x = nextX;
+
+          // Vertical hop physics on current floor
+          if (!cat.onGround) {
+            cat.vy += 1550 * dt;
+            cat.y += cat.vy * dt;
+            if (cat.y >= floorY) {
+              cat.y = floorY;
+              cat.vy = 0;
+              cat.onGround = true;
+              cat.scaleX = 1.14;
+              cat.scaleY = 0.86;
               this.sound.carpetLand();
             }
-            break;
+          } else {
+            cat.y = floorY;
           }
         }
       }
     }
 
-    if (cat.y >= this.floorY) {
-      this._triggerFail('YOU FELL OFF THE CAT TREES!', 'Stay on the cat-tree perches—don’t hit the floor!');
-      return;
-    }
-
-    // Stamina drain & weight smoothing
+    // --- Stamina, Weight & Treats ---
     const targetFat = Math.max(0, Math.min(1, (cat.weight - 10) / (this.maxWeight - 10)));
     cat.displayFatness += (targetFat - cat.displayFatness) * Math.min(1, dt * 8);
-    if (cat.bonkCooldown > 0) cat.bonkCooldown = Math.max(0, cat.bonkCooldown - dt);
 
-    const moving = Math.abs(cat.vx) > 25 || !cat.onGround;
-    const drainRate = moving ? 6.4 : 3.6;
+    const moving = Math.abs(cat.vx) > 20 || cat.climbing || !cat.onGround;
+    const drainRate = moving ? 4.4 : 2.1;
     cat.stamina = Math.max(0, cat.stamina - drainRate * dt);
     if (cat.stamina <= 28 && !this.tiredWarned) {
       this.tiredWarned = true;
@@ -1127,39 +706,225 @@ class Level2Controller {
       return;
     }
 
-    // Update & eat non-respawning Cat Treats (+100 pts, +28 stamina, +2 lbs!)
+    // Eat Non-Respawning Cat Treats (+100 / +200 pts, +28 stamina, +2 lbs!)
     for (const tr of this.treats) {
-      if (tr.eaten) continue;
-      if (Math.abs(cat.x - tr.x) < 26 && Math.abs((cat.y - 16) - tr.y) < 28) {
+      if (tr.eaten || tr.floor !== cat.floor) continue;
+      if (Math.abs(cat.x - tr.x) < 28 && Math.abs(cat.y - this.floorYs[tr.floor]) < 36) {
         tr.eaten = true;
-        this.score += 100;
+        this.score += tr.pts;
         cat.stamina = Math.min(100, cat.stamina + 28);
         cat.weight += 2;
         this.sound.collectTreat();
-        this.addPopup(tr.x, tr.y - 18, '+100 🐟 +2 LBS', '#ffe066', 18);
+        this.addPopup(tr.x, this.floorYs[tr.floor] - 42, `+${tr.pts} 🐟 +2 LBS`, tr.golden ? '#ffe066' : '#ffd166', 18);
 
         if (cat.weight >= this.maxWeight) {
           this._startSleepFail('fat');
           return;
         }
         if (this.score >= this.targetScore && !this.crackedWindow.unlocked) {
-          this._unlockCrackedWindow();
+          this.crackedWindow.unlocked = true;
+          this.sound.victory();
+          this.addPopup(cat.x, cat.y - 70, 'PENTHOUSE WINDOW READY! (FLOOR 3)', '#6ef7b7', 21);
         }
       }
     }
 
-    // Update Litter Boxes (resets Mabel's weight back to 10 lbs!)
+    // Litter Boxes (reset weight to 10 lbs)
     for (const lb of this.litterBoxes) {
       if (lb.cooldown > 0) lb.cooldown = Math.max(0, lb.cooldown - dt);
-      if (lb.cooldown <= 0 && cat.weight > 10 && Math.abs(cat.x - lb.x) < 28 && Math.abs(cat.y - lb.y) < 24) {
-        lb.cooldown = 5.5;
+      if (lb.floor === cat.floor && lb.cooldown <= 0 && cat.weight > 10 && Math.abs(cat.x - lb.x) < 28 && cat.onGround) {
+        lb.cooldown = 5.0;
         cat.weight = 10;
         this.sound.litterBox();
-        this.addPopup(lb.x, lb.y - 34, 'LIGHT AGAIN! 10 LBS', '#7ce8ff', 19);
+        this.addPopup(lb.x, this.floorYs[lb.floor] - 40, 'LIGHT AGAIN! 10 LBS', '#7ce8ff', 19);
       }
     }
 
-    // Update glass shatter shards if any
+    // Squeaky Mouse Traps (alert this floor's raccoon to the toy!)
+    for (const m of this.mouseTraps) {
+      if (m.cooldown > 0) m.cooldown = Math.max(0, m.cooldown - dt);
+      if (m.ringT > 0) m.ringT = Math.max(0, m.ringT - dt);
+      if (m.floor === cat.floor && m.cooldown <= 0 && cat.onGround && Math.abs(cat.x - m.x) < 22) {
+        m.cooldown = 4.5;
+        m.ringT = 0.85;
+        this.sound.toySqueak();
+        this.addPopup(m.x, this.floorYs[m.floor] - 34, 'SQUEAK!! 🐭', '#ff8fab', 18);
+        this._alertFloorGuard(m.floor, m.x, '? HEARD SQUEAK!');
+      }
+    }
+
+    // Water Bowls (splash noise, slow Mabel, leave wet footsteps!)
+    for (const wb of this.waterBowls) {
+      if (wb.cooldown > 0) wb.cooldown = Math.max(0, wb.cooldown - dt);
+      if (wb.ringT > 0) wb.ringT = Math.max(0, wb.ringT - dt);
+      if (wb.floor === cat.floor && wb.cooldown <= 0 && cat.onGround && Math.abs(cat.x - wb.x) < 22) {
+        wb.cooldown = 4.5;
+        wb.ringT = 0.9;
+        cat.wetTimer = 4.5;
+        this.lastPawX = wb.x;
+        this.lastPawY = this.floorYs[wb.floor];
+        this.sound.splash();
+        this.sound.hurt();
+        this.addPopup(wb.x, this.floorYs[wb.floor] - 36, 'SPLASH!! WET PAWS!', '#7ce8ff', 18);
+        this._alertFloorGuard(wb.floor, wb.x, '? HEARD SPLASH!');
+      }
+    }
+
+    // Wet Paw Prints
+    for (let i = this.pawprints.length - 1; i >= 0; i--) {
+      this.pawprints[i].life -= dt;
+      if (this.pawprints[i].life <= 0) this.pawprints.splice(i, 1);
+    }
+    if (cat.wetTimer > 0 && cat.onGround && !cat.hidden && Math.hypot(cat.x - this.lastPawX, cat.y - this.lastPawY) >= 44) {
+      this.pawprints.push({ id: this.nextPawId++, floor: cat.floor, x: cat.x, y: cat.y, life: 6.0, maxLife: 6.0 });
+      this.lastPawX = cat.x;
+      this.lastPawY = cat.y;
+    }
+
+    // Sweeping Security Cameras (detect unhidden Mabel & summon floor guard!)
+    for (const cam of this.cameras) {
+      if (cam.alertT > 0) cam.alertT = Math.max(0, cam.alertT - dt);
+      const sweep = cam.minAngle + (cam.maxAngle - cam.minAngle) * (0.5 + 0.5 * Math.sin(this.time * cam.speed + cam.phase));
+      cam.angle = sweep;
+      const topY = this.floorYs[cam.floor] - 188;
+      const beamX = cam.x + Math.sin(sweep) * 188;
+      if (cam.floor === cat.floor && !cat.hidden && !cat.climbing && Math.abs(cat.x - beamX) < 42) {
+        if (cam.alertT <= 0) {
+          this.sound.spottedAlert();
+          this.addPopup(cam.x, topY + 26, 'CAMERA ALERT! 📹', '#ff5c7a', 19);
+        }
+        cam.alertT = 1.6;
+        this._alertFloorGuard(cam.floor, cat.x, '! CAMERA ALERT!');
+      }
+    }
+
+    // --- Update Patrolling Raccoon Guards (1 per floor) ---
+    for (const g of this.guards) {
+      g.y = this.floorYs[g.floor];
+      if (g.leaveTimer > 0) g.leaveTimer = Math.max(0, g.leaveTimer - dt);
+
+      const sameFloor = g.floor === cat.floor && !cat.climbing;
+      const dx = cat.x - g.x;
+      const inFront = Math.sign(dx) === g.facing;
+      const blocked = sameFloor && this._isBlockedBetween(g.floor, g.x, cat.x);
+      const spotted = sameFloor && !cat.hidden && !blocked && inFront && Math.abs(dx) < 180;
+
+      if (spotted) {
+        if (g.state !== 'chase') {
+          g.state = 'chase';
+          g.alert = true;
+          this.sound.spottedAlert();
+          this.addPopup(g.x, g.y - 58, '! SPOTTED!', '#ff5c7a', 21);
+        }
+        g.chaseTimer = 3.0;
+      } else if (g.state === 'chase') {
+        g.chaseTimer -= dt;
+        if (g.chaseTimer <= 0 || !sameFloor) {
+          g.state = 'pause';
+          g.pauseTimer = 0.8;
+          g.alert = false;
+          this.addPopup(g.x, g.y - 54, 'HUH?!', '#ffe066', 18);
+        }
+      }
+
+      // If Mabel stays hidden nearby for 2 seconds, guard leaves the area!
+      if (sameFloor && cat.hidden && Math.abs(dx) < 170) {
+        g.hiddenNearTimer += dt;
+        if (g.hiddenNearTimer >= 2.0) {
+          g.hiddenNearTimer = 0;
+          g.state = 'patrol';
+          g.alert = false;
+          g.investigateX = null;
+          g.leaveTimer = 3.0;
+          g.facing = g.x >= cat.x ? 1 : -1;
+          this.addPopup(g.x, g.y - 52, 'GUESS SHE’S GONE...', '#ffe066', 16);
+        }
+      } else {
+        g.hiddenNearTimer = 0;
+      }
+
+      // Catch check
+      if (sameFloor && !cat.hidden && Math.abs(dx) < 26 && Math.abs(cat.y - g.y) < 34) {
+        g.alert = true;
+        this.sound.dogBark(true);
+        this._triggerFail('CAUGHT BY THE GUARD!', 'Hide in shadow nooks & plush cats (hold S) when guards or cameras pass by!');
+        return;
+      }
+
+      // Movement
+      const speed = g.state === 'chase' ? 165 : (g.state === 'investigate' ? 135 : 95);
+      if (g.state === 'pause') {
+        g.pauseTimer -= dt;
+        if (g.pauseTimer <= 0) g.state = 'patrol';
+      } else {
+        let targetX = g.facing > 0 ? g.maxX : g.minX;
+        if (g.state === 'chase') {
+          targetX = Math.max(g.minX, Math.min(g.maxX, cat.x));
+        } else if (g.state === 'investigate') {
+          g.investigateTimer -= dt;
+          targetX = g.investigateX != null ? g.investigateX : g.x;
+          if (Math.abs(targetX - g.x) < 16 || g.investigateTimer <= 0) {
+            g.state = 'pause';
+            g.pauseTimer = 0.9;
+            g.investigateX = null;
+            continue;
+          }
+        }
+        const dir = targetX >= g.x ? 1 : -1;
+        g.facing = dir;
+        let nx = g.x + dir * speed * dt;
+        // Stop at locked doors or active lasers!
+        let hitBarrier = false;
+        for (const d of this.doors) {
+          if (d.floor === g.floor && !d.open && ((g.x < d.x && nx > d.x - 24) || (g.x > d.x && nx < d.x + 24))) {
+            hitBarrier = true;
+          }
+        }
+        for (const l of this.lasers) {
+          if (l.floor === g.floor && l.active && ((g.x < l.x && nx > l.x - 20) || (g.x > l.x && nx < l.x + 20))) {
+            hitBarrier = true;
+          }
+        }
+        if (hitBarrier || nx <= g.minX || nx >= g.maxX) {
+          g.facing *= -1;
+          if (g.state === 'patrol') {
+            g.state = 'pause';
+            g.pauseTimer = 0.65;
+          }
+        } else {
+          g.x = nx;
+          g.runPhase += dt * (g.state === 'chase' ? 14 : 9);
+        }
+      }
+    }
+
+    // --- Cracked Penthouse Window Escape (Floor 3 far right!) ---
+    const cw = this.crackedWindow;
+    if (cw.unlocked && !cw.shattered && cat.floor === cw.floor && Math.abs(cat.x - (cw.x + cw.w * 0.5)) < 48) {
+      if (cat.weight >= this.requiredBreakWeight) {
+        cw.shattered = true;
+        for (let k = 0; k < 24; k++) {
+          this.windowShards.push({
+            x: cw.x + cw.w * 0.5 + (Math.random() - 0.5) * 40,
+            y: cw.y + cw.h * 0.5 + (Math.random() - 0.5) * 50,
+            vx: 110 + Math.random() * 260,
+            vy: -220 + Math.random() * 240,
+            size: 6 + Math.random() * 9,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 14,
+            life: 1.2
+          });
+        }
+        this._syncHud();
+        this._triggerWin();
+        return;
+      } else if (cat.bonkCooldown <= 0) {
+        cat.bonkCooldown = 0.95;
+        this.sound.cantAfford();
+        this.addPopup(cw.x + cw.w * 0.5, cw.y - 12, `NEED ${this.requiredBreakWeight}+ LBS! (${cat.weight} LBS)`, '#ff8585', 18);
+      }
+    }
+
     for (let i = this.windowShards.length - 1; i >= 0; i--) {
       const sh = this.windowShards[i];
       sh.x += sh.vx * dt;
@@ -1170,462 +935,13 @@ class Level2Controller {
       if (sh.life <= 0) this.windowShards.splice(i, 1);
     }
 
-    // Check Cracked Window Escape (only active once 1,000 points reached; requires 22+ lbs to smash through!)
-    const cw = this.crackedWindow;
-    if (cw.unlocked && !cw.shattered) {
-      if (cat.x > cw.x - 16 && cat.x < cw.x + cw.w + 16 && cat.y > cw.y && cat.y < cw.y + cw.h + 26) {
-        if (cat.weight >= this.requiredBreakWeight) {
-          cw.shattered = true;
-          for (let k = 0; k < 24; k++) {
-            this.windowShards.push({
-              x: cw.x + cw.w * 0.5 + (Math.random() - 0.5) * 40,
-              y: cw.y + cw.h * 0.5 + (Math.random() - 0.5) * 50,
-              vx: 110 + Math.random() * 280,
-              vy: -240 + Math.random() * 260,
-              size: 6 + Math.random() * 10,
-              rot: Math.random() * Math.PI * 2,
-              vrot: (Math.random() - 0.5) * 14,
-              life: 1.2
-            });
-          }
-          this._syncHud();
-          this._triggerWin();
-          return;
-        } else if (cat.bonkCooldown <= 0) {
-          cat.bonkCooldown = 0.9;
-          cat.vx = -150;
-          this.sound.cantAfford();
-          this.addPopup(cw.x + cw.w * 0.5, cw.y - 16, `NEED ${this.requiredBreakWeight}+ LBS! (${cat.weight} LBS)`, '#ff8585', 19);
-        }
-      }
-    }
-
-    this._syncHud();
-
-    // Only leave WET paw-print footsteps while Mabel has wet paws from stepping in a water bowl!
-    if (cat.wetTimer > 0) cat.wetTimer = Math.max(0, cat.wetTimer - dt);
-    for (let i = this.pawprints.length - 1; i >= 0; i--) {
-      this.pawprints[i].life -= dt;
-      if (this.pawprints[i].life <= 0) this.pawprints.splice(i, 1);
-    }
-    if (cat.wetTimer > 0 && cat.onGround && !cat.hidden && Math.hypot(cat.x - this.lastPawX, cat.y - this.lastPawY) >= 46) {
-      this.pawprints.push({ id: this.nextPawId++, x: cat.x, y: cat.y, facing: cat.facing, life: 6.5, maxLife: 6.5 });
-      if (this.pawprints.length > 20) this.pawprints.shift();
-      this.lastPawX = cat.x;
-      this.lastPawY = cat.y;
-    }
-
-    // Check Plush Cat Disguises: Mabel becomes INVISIBLE when overlapping a plush cat AND crouching (S / Down)!
-    if (cat.crawling && cat.distractedTimer <= 0) {
-      for (const pc of this.plushCats) {
-        if (Math.abs(cat.x - pc.x) < 28 && Math.abs(cat.y - pc.y) < 24) {
-          cat.hidden = true;
-          break;
-        }
-      }
-    }
-
-    // Update Squeaky Mouse Traps (stepping through alerts the raccoon to the TOY's location, NOT Mabel!)
-    const alertRaccoonToToy = (tx, ty, label) => {
-      const rac = this.raccoon;
-      if (!rac.active || rac.chasing) return;
-      rac.investigateTarget = { x: tx, y: ty };
-      rac.investigateTimer = 4.5;
-      rac.pauseTimer = 0;
-      this.addPopup(rac.x, rac.y - 54, label, '#ffe066', 19);
-    };
-
-    for (const m of this.mouseTraps) {
-      if (m.cooldown > 0) m.cooldown = Math.max(0, m.cooldown - dt);
-      if (m.ringT > 0) m.ringT = Math.max(0, m.ringT - dt);
-      if (m.cooldown <= 0 && Math.abs(cat.x - m.x) < 24 && Math.abs(cat.y - m.y) < 22) {
-        m.cooldown = 4.2;
-        m.ringT = 0.85;
-        this.sound.toySqueak();
-        this.addPopup(m.x, m.y - 32, 'SQUEAK!! 🐭', '#ff8fab', 19);
-        alertRaccoonToToy(m.x, m.y, '? HEARD SQUEAK!');
-      }
-    }
-
-    // Update Water Bowls (walking through makes splash + meow noise, slows Mabel, leaves wet footsteps & draws raccoon to the bowl!)
-    for (const wb of this.waterBowls) {
-      if (wb.cooldown > 0) wb.cooldown = Math.max(0, wb.cooldown - dt);
-      if (wb.ringT > 0) wb.ringT = Math.max(0, wb.ringT - dt);
-      if (wb.cooldown <= 0 && Math.abs(cat.x - wb.x) < 24 && Math.abs(cat.y - wb.y) < 22) {
-        wb.cooldown = 4.5;
-        wb.ringT = 0.9;
-        cat.wetTimer = 4.5;
-        this.lastPawX = wb.x;
-        this.lastPawY = wb.y;
-        this.sound.splash();
-        this.sound.hurt();
-        this.addPopup(wb.x, wb.y - 34, 'SPLASH!! WET PAWS!', '#7ce8ff', 19);
-        alertRaccoonToToy(wb.x, wb.y, '? HEARD SPLASH!');
-      }
-    }
-
-    // Update Hanging Cat-String Traps (passing through silently distracts Mabel for 2s — no noise, does NOT alert raccoon!)
-    for (const s of this.stringTraps) {
-      if (s.cooldown > 0) s.cooldown = Math.max(0, s.cooldown - dt);
-      if (s.swingBoost > 0) s.swingBoost = Math.max(0, s.swingBoost - dt * 0.9);
-      if (
-        s.cooldown <= 0 &&
-        cat.distractedTimer <= 0 &&
-        Math.abs(cat.x - s.x) < 22 &&
-        cat.y >= s.topY + 14 &&
-        cat.y <= s.platY + 12
-      ) {
-        s.cooldown = 6.0;
-        s.swingBoost = 1.0;
-        cat.distractedTimer = 2.0;
-        cat.distractTarget = s;
-        this.addPopup(s.x, s.bottomY - 22, 'OOOOH STRING!! 🧶', '#ffd166', 19);
-      }
-    }
-
-    // Center the screen vertically on the exact room bounds (y=40 ceiling to y=724 rugs -> center 382), scrolling horizontally with Mabel!
+    // Smooth horizontal camera following Mabel through the 3-story mansion
     const z = this._getZoom(viewH);
     const effW = viewW / z;
-    const effH = viewH / z;
-    const roomCenterY = 382;
-    const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
-    const targetCamY = roomCenterY - effH * 0.5;
+    const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.45));
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
-    this.cam.y = targetCamY;
 
-    // Update raccoon walking & jumping strictly on cat trees inside the player's field of view!
-    this._updateRaccoonOnCatTrees(dt, effW, effH);
-
-    // Check raccoon detection: spotting in flashlight triggers "!" CHASE for 3 full seconds after leaving beam;
-    // only goes back to searching once 3s have elapsed AND Mabel is outside the flashlight radius!
-    const rac = this.raccoon;
-    if (rac.active) {
-      const dx = cat.x - rac.x;
-      const dy = cat.y - rac.y;
-      const dist = Math.hypot(dx, dy);
-      const inFront = Math.sign(dx) === rac.facing;
-      const spottedInCone = !cat.hidden && inFront && Math.abs(dx) < 185 && Math.abs(dy) < 62;
-
-      if (spottedInCone) {
-        if (!rac.chasing) {
-          rac.chasing = true;
-          rac.alert = true;
-          rac.investigateTarget = null;
-          rac.investigateTimer = 0;
-          rac.pauseTimer = 0;
-          this.sound.spottedAlert();
-          this.addPopup(rac.x, rac.y - 74, '! SPOTTED!', '#ff5c7a', 24);
-        }
-        // Reset the 3-second chase countdown whenever Mabel is inside the flashlight!
-        rac.chaseTimer = 3.0;
-      } else if (rac.chasing) {
-        rac.chaseTimer -= dt;
-        if (rac.chaseTimer <= 0) {
-          rac.chasing = false;
-          rac.alert = false;
-          this.addPopup(rac.x, rac.y - 68, 'HUH?!', '#ffe066', 20);
-        }
-      }
-
-      // If Mabel stays hidden in a plush cat while the raccoon is near her area for 2 seconds, he gives up & leaves the area!
-      if (cat.hidden && Math.abs(rac.x - cat.x) < 230) {
-        this.hiddenNearTimer += dt;
-        if (this.hiddenNearTimer >= 2.0) {
-          this.hiddenNearTimer = 0;
-          rac.chasing = false;
-          rac.alert = false;
-          rac.chaseTimer = 0;
-          rac.investigateTarget = null;
-          rac.investigateTimer = 0;
-          rac.leaveAreaTimer = 3.2;
-          // Mark all nearby paw prints as visited so he doesn't turn back to them!
-          for (const fp of this.pawprints) {
-            if (Math.abs(fp.x - cat.x) < 260) rac.visitedPaws.add(fp.id);
-          }
-          // Head away from Mabel's hiding spot (preferring whichever side has room inside the viewport!)
-          const spaceRight = (this.cam.x + effW) - rac.x;
-          const spaceLeft = rac.x - this.cam.x;
-          rac.routeDir = (rac.x >= cat.x && spaceRight > 140) || spaceLeft < 140 ? 1 : -1;
-          rac.state = 'pause';
-          rac.pauseTimer = 0.05;
-          this.addPopup(rac.x, rac.y - 52, 'GUESS SHE’S GONE...', '#ffe066', 17);
-        }
-      } else {
-        this.hiddenNearTimer = 0;
-      }
-
-      // Only actually touching the cat (while not hidden inside a plush cat) ends Level 2!
-      if (!cat.hidden && dist < 30) {
-        rac.alert = true;
-        this.sound.dogBark(true);
-        this._triggerFail('THE RACCOON CAUGHT YOU!', 'Outrun him across the upper and lower cat-tree perches to reach the exit window!');
-        return;
-      }
-    }
-  }
-
-  _drawCatThemedWalls(ctx) {
-    // Cozy warm cat-house wallpaper stripes
-    ctx.fillStyle = 'rgba(255, 240, 220, 0.035)';
-    for (let wx = 0; wx < this.worldW; wx += 96) {
-      ctx.fillRect(wx, 48, 44, this.floorY - 48);
-    }
-
-    // Repeating subtle paw-print wallpaper pattern!
-    ctx.fillStyle = 'rgba(255, 224, 178, 0.07)';
-    for (let wx = 48; wx < this.worldW; wx += 140) {
-      for (let wy = 95; wy < this.floorY - 80; wy += 125) {
-        const px = wx + ((Math.floor(wy / 125) % 2) * 70);
-        ctx.beginPath();
-        ctx.arc(px, wy, 7, 0, Math.PI * 2);
-        ctx.arc(px - 8, wy - 8, 3.2, 0, Math.PI * 2);
-        ctx.arc(px, wy - 11, 3.2, 0, Math.PI * 2);
-        ctx.arc(px + 8, wy - 8, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Cozy wooden ceiling with exposed rafters, crown molding, draped fairy lights, hanging plants & pendant lamps!
-    ctx.fillStyle = '#3b2419';
-    ctx.fillRect(0, -300, this.worldW, 344);
-    ctx.fillStyle = '#6b4228';
-    ctx.fillRect(0, 40, this.worldW, 12);
-    ctx.fillStyle = 'rgba(255, 232, 198, 0.22)';
-    ctx.fillRect(0, 50, this.worldW, 3);
-
-    // Draped glowing warm fairy string lights between ceiling rafters!
-    for (let bx = 180; bx < this.worldW - 200; bx += 380) {
-      ctx.strokeStyle = 'rgba(40, 26, 22, 0.65)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(bx, 52);
-      ctx.quadraticCurveTo(bx + 190, 92, bx + 380, 52);
-      ctx.stroke();
-      for (let k = 1; k <= 7; k++) {
-        const t = k / 8;
-        const fx = bx + t * 380;
-        const fy = 52 + Math.sin(t * Math.PI) * 20;
-        const tw = 0.65 + 0.35 * Math.sin(this.time * 4 + bx * 0.01 + k);
-        ctx.fillStyle = `rgba(255, 232, 145, ${tw})`;
-        ctx.beginPath();
-        ctx.arc(fx, fy, 3.2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Ceiling rafters, alternating warm pendant lamps, hanging macramé ivy plants & ceiling fans!
-    for (let bx = 180; bx < this.worldW; bx += 380) {
-      const idx = Math.floor(bx / 380);
-      ctx.fillStyle = '#52321e';
-      ctx.fillRect(bx - 12, 0, 24, 54);
-
-      const lx = bx + 190;
-      if (idx % 3 === 0) {
-        // Warm glowing pendant lamp
-        ctx.strokeStyle = '#241816';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(lx, 52); ctx.lineTo(lx, 102);
-        ctx.stroke();
-        const lg = ctx.createRadialGradient(lx, 114, 6, lx, 126, 130);
-        lg.addColorStop(0, 'rgba(255, 230, 150, 0.28)');
-        lg.addColorStop(1, 'rgba(255, 230, 150, 0)');
-        ctx.fillStyle = lg;
-        ctx.beginPath();
-        ctx.arc(lx, 126, 130, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#f2c166';
-        ctx.beginPath();
-        ctx.moveTo(lx - 20, 112); ctx.lineTo(lx + 20, 112);
-        ctx.lineTo(lx + 11, 96); ctx.lineTo(lx - 11, 96);
-        ctx.closePath();
-        ctx.fill();
-      } else if (idx % 3 === 1) {
-        // Hanging macramé potted ivy plant!
-        ctx.strokeStyle = '#e5d4b8';
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(lx, 52); ctx.lineTo(lx - 14, 96);
-        ctx.moveTo(lx, 52); ctx.lineTo(lx + 14, 96);
-        ctx.stroke();
-        ctx.fillStyle = '#c86442';
-        ctx.beginPath();
-        ctx.moveTo(lx - 16, 96); ctx.lineTo(lx + 16, 96);
-        ctx.lineTo(lx + 11, 118); ctx.lineTo(lx - 11, 118);
-        ctx.closePath();
-        ctx.fill();
-        // Trailing green ivy leaves
-        ctx.fillStyle = '#38a169';
-        const sway = Math.sin(this.time * 2 + idx) * 3;
-        ctx.beginPath();
-        ctx.arc(lx - 10, 94, 9, 0, Math.PI * 2);
-        ctx.arc(lx + 10, 94, 9, 0, Math.PI * 2);
-        ctx.arc(lx, 90, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#2f855a';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(lx - 12, 98); ctx.quadraticCurveTo(lx - 20 + sway, 122, lx - 14 + sway, 144);
-        ctx.moveTo(lx + 12, 98); ctx.quadraticCurveTo(lx + 22 + sway, 126, lx + 16 + sway, 150);
-        ctx.stroke();
-      } else {
-        // Cozy wooden ceiling fan with warm light bulb!
-        ctx.fillStyle = '#4a2e1d';
-        ctx.fillRect(lx - 4, 52, 8, 28);
-        const bladeSpan = 28 + Math.abs(Math.sin(this.time * 4.5 + idx)) * 34;
-        ctx.fillStyle = '#7a4b2a';
-        ctx.beginPath();
-        ctx.ellipse(lx - bladeSpan * 0.55, 80, bladeSpan * 0.5, 5, 0, 0, Math.PI * 2);
-        ctx.ellipse(lx + bladeSpan * 0.55, 80, bladeSpan * 0.5, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fff1b8';
-        ctx.beginPath();
-        ctx.arc(lx, 89, 8.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    // Cozy wooden wainscot / baseboard trim along bottom of wall
-    ctx.fillStyle = '#47314a';
-    ctx.fillRect(0, this.floorY - 64, this.worldW, 64);
-    ctx.fillStyle = 'rgba(255, 230, 200, 0.14)';
-    ctx.fillRect(0, this.floorY - 64, this.worldW, 4);
-
-    // Bright cozy house windows showing live real-time sky (morning -> sunset -> twilight -> night),
-    // with window light shafts & glass color matching the exact time of day outside!
-    const dayPhase = window.getDayPhase ? window.getDayPhase() : 0;
-    const winPal = this.renderer.getPalette(dayPhase);
-
-    // Compute realistic window light-beam color & intensity parallel to the live time of day!
-    let beamColor = 'rgba(255, 244, 198, 0.14)'; // Crisp golden morning sunlight
-    if (dayPhase >= 0.65 && dayPhase < 1.65) {
-      beamColor = 'rgba(255, 166, 106, 0.16)';   // Warm orange-amber sunset light
-    } else if (dayPhase >= 1.65 && dayPhase < 2.55) {
-      beamColor = 'rgba(196, 138, 245, 0.09)';   // Soft purple-rose twilight glow
-    } else if (dayPhase >= 2.55 && dayPhase < 3.55) {
-      beamColor = 'rgba(156, 202, 255, 0.11)';   // Cool silvery-blue moonlight
-    }
-
-    // Draw cozy house windows synced to live outdoor sky!
-    for (const wy of [105]) {
-      for (let wx = 440; wx < this.worldW - 360; wx += 580) {
-        // Live real-time sky glass pane
-        const wGrad = ctx.createLinearGradient(wx, wy, wx, wy + 190);
-        wGrad.addColorStop(0, winPal.top);
-        wGrad.addColorStop(0.55, winPal.mid);
-        wGrad.addColorStop(1, winPal.bot);
-        ctx.fillStyle = wGrad;
-        ctx.fillRect(wx, wy, 150, 190);
-
-        // Show stars through the window at twilight/night, or soft sunlit glow during morning/sunset!
-        if (winPal.starAlpha > 0.05) {
-          ctx.fillStyle = `rgba(255, 250, 232, ${winPal.starAlpha * 0.85})`;
-          ctx.beginPath();
-          ctx.arc(wx + 32, wy + 31, 1.8, 0, Math.PI * 2);
-          ctx.arc(wx + 112, wy + 47, 1.5, 0, Math.PI * 2);
-          ctx.arc(wx + 58, wy + 73, 1.4, 0, Math.PI * 2);
-          ctx.arc(wx + 124, wy + 23, 2.0, 0, Math.PI * 2);
-          ctx.fill();
-        } else {
-          ctx.fillStyle = winPal.sunGlow;
-          ctx.beginPath();
-          ctx.arc(wx + 110, wy + 43, 34, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Diagonal light shaft streaming into the house, colored by the exact live time of day!
-        const shaftBottom = Math.min(this.floorY, wy + 520);
-        const beamGrad = ctx.createLinearGradient(wx + 75, wy, wx + 155, shaftBottom);
-        beamGrad.addColorStop(0, beamColor);
-        beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = beamGrad;
-        ctx.beginPath();
-        ctx.moveTo(wx, wy);
-        ctx.lineTo(wx + 150, wy);
-        ctx.lineTo(wx + 240, shaftBottom);
-        ctx.lineTo(wx + 60, shaftBottom);
-        ctx.closePath();
-        ctx.fill();
-
-        // Cute curtains framing left & right of window
-        ctx.fillStyle = '#8c3b55';
-        ctx.beginPath();
-        ctx.moveTo(wx - 8, wy - 7);
-        ctx.lineTo(wx + 28, wy - 7);
-        ctx.quadraticCurveTo(wx + 18, wy + 90, wx + 2, wy + 193);
-        ctx.lineTo(wx - 8, wy + 193);
-        ctx.closePath();
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(wx + 158, wy - 7);
-        ctx.lineTo(wx + 122, wy - 7);
-        ctx.quadraticCurveTo(wx + 132, wy + 90, wx + 148, wy + 193);
-        ctx.lineTo(wx + 158, wy + 193);
-        ctx.closePath();
-        ctx.fill();
-
-        // Wooden window frame & mullions + windowsill
-        ctx.strokeStyle = '#efe2cc';
-        ctx.lineWidth = 6;
-        ctx.strokeRect(wx, wy, 150, 190);
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(wx + 75, wy); ctx.lineTo(wx + 75, wy + 190);
-        ctx.moveTo(wx, wy + 95); ctx.lineTo(wx + 150, wy + 95);
-        ctx.stroke();
-        ctx.fillStyle = '#dfd0b8';
-        ctx.fillRect(wx - 10, wy + 190, 170, 10);
-      }
-    }
-
-    // Framed cat-art portraits & cat-ear wall clocks spaced nicely between windows!
-    for (const fyOff of [0]) {
-      for (let fx = 280; fx < this.worldW - 260; fx += 580) {
-        const idx = Math.floor(fx / 460) + (fyOff > 0 ? 1 : 0);
-        if (idx % 2 === 0) {
-          // Framed Cat Portrait Painting
-          ctx.fillStyle = '#6e472b';
-          ctx.fillRect(fx - 46, 128 + fyOff, 92, 104);
-          ctx.fillStyle = '#f5e6cc';
-          ctx.fillRect(fx - 38, 136 + fyOff, 76, 88);
-          ctx.fillStyle = '#5c6b82';
-          ctx.beginPath();
-          ctx.arc(fx, 186 + fyOff, 20, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(fx - 18, 174 + fyOff); ctx.lineTo(fx - 14, 152 + fyOff); ctx.lineTo(fx - 2, 168 + fyOff);
-          ctx.moveTo(fx + 18, 174 + fyOff); ctx.lineTo(fx + 14, 152 + fyOff); ctx.lineTo(fx + 2, 168 + fyOff);
-          ctx.fill();
-          ctx.fillStyle = '#ffcf56';
-          ctx.beginPath();
-          ctx.moveTo(fx - 9, 156 + fyOff); ctx.lineTo(fx - 11, 145 + fyOff); ctx.lineTo(fx - 4, 150 + fyOff);
-          ctx.lineTo(fx, 142 + fyOff); ctx.lineTo(fx + 4, 150 + fyOff); ctx.lineTo(fx + 11, 145 + fyOff); ctx.lineTo(fx + 9, 156 + fyOff);
-          ctx.closePath();
-          ctx.fill();
-        } else {
-          // Cute Cat-Shaped Wall Clock!
-          ctx.fillStyle = '#241c30';
-          ctx.beginPath();
-          ctx.moveTo(fx - 24, 154 + fyOff); ctx.lineTo(fx - 20, 128 + fyOff); ctx.lineTo(fx - 4, 144 + fyOff);
-          ctx.moveTo(fx + 24, 154 + fyOff); ctx.lineTo(fx + 20, 128 + fyOff); ctx.lineTo(fx + 4, 144 + fyOff);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(fx, 172 + fyOff, 28, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#fff5e4';
-          ctx.beginPath();
-          ctx.arc(fx, 172 + fyOff, 22, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#241c30';
-          ctx.lineWidth = 2.6;
-          ctx.lineCap = 'round';
-          ctx.beginPath();
-          ctx.moveTo(fx, 172 + fyOff); ctx.lineTo(fx, 157 + fyOff);
-          ctx.moveTo(fx, 172 + fyOff); ctx.lineTo(fx + 11, 176 + fyOff);
-          ctx.stroke();
-        }
-      }
-    }
+    this._syncHud();
   }
 
   render(ctx, viewW, viewH) {
@@ -1637,681 +953,405 @@ class Level2Controller {
     }
 
     ctx.save();
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
-    bgGrad.addColorStop(0, '#2a223b');
-    bgGrad.addColorStop(0.55, '#3b2d4d');
-    bgGrad.addColorStop(1, '#261d33');
-    ctx.fillStyle = bgGrad;
+    ctx.fillStyle = '#191426';
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply Level 2 zoom fitting exact ceiling-to-floor room bounds so there is zero empty top/bottom space!
     const z = this._getZoom(viewH);
+    const effW = viewW / z;
     const effH = viewH / z;
-    const roomCenterY = 382;
-    this.cam.y = roomCenterY - effH * 0.5;
+    this.cam.y = 370 - effH * 0.5;
     ctx.scale(z, z);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
-    // Cat-themed walls & decor!
-    this._drawCatThemedWalls(ctx);
+    const dayPhase = window.getDayPhase ? window.getDayPhase() : 0;
+    const winPal = this.renderer.getPalette(dayPhase);
 
-    // Entry window on top-left (where Mabel jumped in!) synced to live outside sky!
-    const entryPal = this.renderer.getPalette(window.getDayPhase ? window.getDayPhase() : 0);
-    const eGrad = ctx.createLinearGradient(95, 140, 95, 280);
-    eGrad.addColorStop(0, entryPal.top);
-    eGrad.addColorStop(0.6, entryPal.mid);
-    eGrad.addColorStop(1, entryPal.bot);
-    ctx.fillStyle = eGrad;
-    ctx.fillRect(95, 140, 110, 140);
-    ctx.strokeStyle = '#efe2cc';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(95, 140, 110, 140);
+    // 1) Draw 3-Story Cutaway Mansion Rooms, Floors, Ceilings & Interior Walls!
+    ctx.fillStyle = '#251c33';
+    ctx.fillRect(28, 46, this.worldW - 56, 634);
 
-    // Cracked Escape Window — reveals itself farther down the level once Mabel reaches 1,000 points!
-    const cw = this.crackedWindow;
-    if (cw.unlocked) {
-      const canBreak = this.cat.weight >= this.requiredBreakWeight;
-      const pulse = 0.7 + 0.3 * Math.sin(this.time * 5);
-      const cwGlow = ctx.createRadialGradient(cw.x + cw.w / 2, cw.y + cw.h / 2, 10, cw.x + cw.w / 2, cw.y + cw.h / 2, 115);
-      cwGlow.addColorStop(0, canBreak ? `rgba(110, 247, 183, ${0.55 * pulse})` : `rgba(255, 209, 102, ${0.42 * pulse})`);
-      cwGlow.addColorStop(1, 'rgba(110, 247, 183, 0)');
-      ctx.fillStyle = cwGlow;
-      ctx.beginPath();
-      ctx.arc(cw.x + cw.w / 2, cw.y + cw.h / 2, 115, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Live outdoor sky glass behind the cracked window
-      const cwGrad = ctx.createLinearGradient(cw.x, cw.y, cw.x, cw.y + cw.h);
-      cwGrad.addColorStop(0, entryPal.top);
-      cwGrad.addColorStop(0.6, entryPal.mid);
-      cwGrad.addColorStop(1, entryPal.bot);
-      ctx.fillStyle = cwGrad;
-      ctx.fillRect(cw.x, cw.y, cw.w, cw.h);
-
-      // Bold spiderweb glass cracks across the pane!
-      if (!cw.shattered) {
-        const mx = cw.x + cw.w * 0.52;
-        const my = cw.y + cw.h * 0.48;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 6, cw.y + 12);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w - 4, cw.y + 18);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w - 8, cw.y + cw.h - 10);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 10, cw.y + cw.h - 6);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w * 0.45, cw.y + 4);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 4, cw.y + cw.h * 0.56);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(mx, my, 14, 0, Math.PI * 2);
-        ctx.arc(mx, my, 27, 0.3, 5.6);
-        ctx.stroke();
+    for (const r of this.rooms) {
+      const topY = this.floorYs[r.floor] - 190;
+      ctx.fillStyle = r.wall;
+      ctx.fillRect(r.x, topY, r.w, 190);
+      // Subtle vertical wallpaper stripes
+      ctx.fillStyle = 'rgba(255, 240, 220, 0.03)';
+      for (let sx = r.x + 18; sx < r.x + r.w - 18; sx += 56) {
+        ctx.fillRect(sx, topY, 22, 190);
       }
+      // Room divider wall
+      ctx.fillStyle = '#1b1426';
+      ctx.fillRect(r.x - 4, topY, 8, 190);
+      // Subtle room sign plaque
+      ctx.fillStyle = 'rgba(255, 232, 190, 0.22)';
+      ctx.font = "700 11px 'Fredoka', sans-serif";
+      ctx.textAlign = 'left';
+      ctx.fillText(r.name, r.x + 16, topY + 22);
 
-      // Window frame
-      ctx.strokeStyle = canBreak ? '#9ef8d2' : '#fff5e0';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(cw.x, cw.y, cw.w, cw.h);
-
-      // Clear weight requirement label above the cracked window
-      ctx.fillStyle = canBreak ? '#6ef7b7' : '#ffe066';
-      ctx.font = "700 14px 'Fredoka', sans-serif";
-      ctx.textAlign = 'center';
-      ctx.fillText(canBreak ? 'SMASH THROUGH!' : `NEED ${this.requiredBreakWeight}+ LBS TO BREAK`, cw.x + cw.w / 2, cw.y - 12);
-    }
-
-    // Shattered glass shards
-    for (const sh of this.windowShards) {
-      ctx.save();
-      ctx.translate(sh.x, sh.y);
-      ctx.rotate(sh.rot);
-      ctx.fillStyle = `rgba(215, 245, 255, ${Math.min(1, sh.life)})`;
-      ctx.beginPath();
-      ctx.moveTo(0, -sh.size * 0.6);
-      ctx.lineTo(sh.size * 0.5, sh.size * 0.4);
-      ctx.lineTo(-sh.size * 0.5, sh.size * 0.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Hardwood floor with wood planks, cozy woven area rugs, cat beds, bowls, potted plants & yarn balls!
-    ctx.fillStyle = '#5c3824';
-    ctx.fillRect(0, this.floorY, this.worldW, 420);
-    // Hardwood floorboard lines
-    ctx.strokeStyle = 'rgba(32, 16, 8, 0.35)';
-    ctx.lineWidth = 2;
-    for (let fy = this.floorY + 18; fy < this.floorY + 120; fy += 20) {
-      ctx.beginPath();
-      ctx.moveTo(0, fy); ctx.lineTo(this.worldW, fy);
-      ctx.stroke();
-    }
-    ctx.fillStyle = 'rgba(255, 82, 102, 0.32)';
-    ctx.fillRect(0, this.floorY, this.worldW, 5);
-
-    // Cozy patterned carpets/rugs & house floor clutter!
-    const rugColors = [
-      ['#9e354f', '#e5b869'],
-      ['#2d6a6a', '#f2d59b'],
-      ['#6b4585', '#f0a8b8']
-    ];
-    for (let rx = 240; rx < this.worldW - 180; rx += 520) {
-      const idx = Math.floor(rx / 520);
-      const [mainC, trimC] = rugColors[idx % rugColors.length];
-      // Fringed area rug sitting on the hardwood floor
-      ctx.fillStyle = mainC;
-      ctx.beginPath();
-      ctx.roundRect(rx - 95, this.floorY + 2, 190, 26, 6);
-      ctx.fill();
-      ctx.strokeStyle = trimC;
+      // Cozy exterior window synced to live time of day!
+      const wx = r.x + Math.round(r.w * 0.5) - 44;
+      const wy = topY + 34;
+      const wg = ctx.createLinearGradient(wx, wy, wx, wy + 82);
+      wg.addColorStop(0, winPal.top);
+      wg.addColorStop(0.6, winPal.mid);
+      wg.addColorStop(1, winPal.bot);
+      ctx.fillStyle = wg;
+      ctx.fillRect(wx, wy, 88, 82);
+      ctx.strokeStyle = '#dfd0b8';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(wx, wy, 88, 82);
       ctx.lineWidth = 2.5;
-      ctx.strokeRect(rx - 86, this.floorY + 6, 172, 18);
-
-      // Cute floor props beside each rug: cat bowls, potted floor plants, cozy cat beds & yarn balls!
-      const px = rx + 215;
-      if (idx % 3 === 0) {
-        // Food & water bowls
-        ctx.fillStyle = '#ff6b8b';
-        ctx.beginPath();
-        ctx.moveTo(px - 24, this.floorY - 11); ctx.lineTo(px - 4, this.floorY - 11);
-        ctx.lineTo(px, this.floorY); ctx.lineTo(px - 28, this.floorY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#5cc8ff';
-        ctx.beginPath();
-        ctx.moveTo(px + 8, this.floorY - 11); ctx.lineTo(px + 28, this.floorY - 11);
-        ctx.lineTo(px + 32, this.floorY); ctx.lineTo(px + 4, this.floorY);
-        ctx.closePath();
-        ctx.fill();
-      } else if (idx % 3 === 1) {
-        // Potted indoor floor fern/monstera
-        ctx.fillStyle = '#c85d3b';
-        ctx.beginPath();
-        ctx.moveTo(px - 18, this.floorY - 28); ctx.lineTo(px + 18, this.floorY - 28);
-        ctx.lineTo(px + 12, this.floorY); ctx.lineTo(px - 12, this.floorY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#2d9d5f';
-        ctx.beginPath();
-        ctx.ellipse(px - 14, this.floorY - 40, 14, 7, -0.5, 0, Math.PI * 2);
-        ctx.ellipse(px + 14, this.floorY - 40, 14, 7, 0.5, 0, Math.PI * 2);
-        ctx.ellipse(px, this.floorY - 50, 10, 16, 0, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        // Plush round floor cat bed + yarn ball!
-        ctx.fillStyle = '#d98a6c';
-        ctx.beginPath();
-        ctx.ellipse(px, this.floorY - 6, 32, 11, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fff0db';
-        ctx.beginPath();
-        ctx.ellipse(px, this.floorY - 8, 22, 6.5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#ff758f';
-        ctx.beginPath();
-        ctx.arc(px + 42, this.floorY - 9, 9, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.beginPath();
+      ctx.moveTo(wx + 44, wy); ctx.lineTo(wx + 44, wy + 82);
+      ctx.moveTo(wx, wy + 41); ctx.lineTo(wx + 88, wy + 41);
+      ctx.stroke();
     }
 
-    // Draw ONE clean non-overlapping Sisal Scratching Post per unique trunk X (from highest perch down to floor)
-    const trunkTopByX = new Map();
-    for (const p of this.platforms) {
-      if (p.postX) {
-        const topY = p.y + p.h;
-        if (!trunkTopByX.has(p.postX) || topY < trunkTopByX.get(p.postX)) {
-          trunkTopByX.set(p.postX, topY);
-        }
-      }
+    // Thick structural wooden floor beams & roof truss (classic Bob the Robber cutaway!)
+    ctx.fillStyle = '#4e3120';
+    ctx.fillRect(28, 46, this.worldW - 56, 24);
+    for (const fy of this.floorYs) {
+      ctx.fillStyle = '#5e3b25';
+      ctx.fillRect(28, fy, this.worldW - 56, 16);
+      ctx.fillStyle = 'rgba(255, 228, 192, 0.2)';
+      ctx.fillRect(28, fy, this.worldW - 56, 3);
     }
-    for (const [postX, topY] of trunkTopByX.entries()) {
+    // Exterior brick side walls
+    ctx.fillStyle = '#2d1e2f';
+    ctx.fillRect(24, 46, 18, 634);
+    ctx.fillRect(this.worldW - 42, 46, 18, 634);
+
+    // 2) Draw Cat-Tree Climbers / Stairs between floors (with W/S arrow cues!)
+    for (const c of this.climbers) {
+      const botY = this.floorYs[c.fromFloor];
+      const topY = this.floorYs[c.toFloor];
+      // Sisal scratching ladder post
       ctx.fillStyle = '#c29b6c';
-      ctx.fillRect(postX - 9, topY, 18, this.floorY - topY);
-      ctx.strokeStyle = 'rgba(110, 76, 40, 0.42)';
-      ctx.lineWidth = 1.8;
-      for (let ry = topY + 7; ry < this.floorY; ry += 9) {
+      ctx.fillRect(c.x - 10, topY, 20, botY - topY);
+      ctx.strokeStyle = 'rgba(90, 58, 28, 0.55)';
+      ctx.lineWidth = 2;
+      for (let ry = topY + 12; ry < botY; ry += 14) {
         ctx.beginPath();
-        ctx.moveTo(postX - 9, ry);
-        ctx.lineTo(postX + 9, ry);
+        ctx.moveTo(c.x - 10, ry); ctx.lineTo(c.x + 10, ry);
         ctx.stroke();
       }
-      // Cozy wooden floor base plinth under each cat tree trunk
-      ctx.fillStyle = '#8b5e3c';
-      ctx.beginPath();
-      ctx.roundRect(postX - 21, this.floorY - 7, 42, 9, 4);
-      ctx.fill();
-    }
-
-    // Draw wooden wall-brackets under wall-mounted cat shelves (no floor stem!)
-    for (const p of this.platforms) {
-      if (p.wallShelf) {
-        ctx.fillStyle = '#7c4f2e';
+      // Little wooden climbing steps alternating left/right
+      ctx.fillStyle = '#e5c6a8';
+      for (let ry = topY + 34, step = 0; ry < botY - 16; ry += 36, step++) {
+        const ox = step % 2 === 0 ? -24 : 4;
         ctx.beginPath();
-        ctx.moveTo(p.x + 22, p.y + p.h);
-        ctx.lineTo(p.x + 36, p.y + p.h);
-        ctx.lineTo(p.x + 22, p.y + p.h + 24);
-        ctx.closePath();
+        ctx.roundRect(c.x + ox, ry, 20, 7, 3);
         ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(p.x + p.w - 22, p.y + p.h);
-        ctx.lineTo(p.x + p.w - 36, p.y + p.h);
-        ctx.lineTo(p.x + p.w - 22, p.y + p.h + 24);
-        ctx.closePath();
-        ctx.fill();
+      }
+      // Subtle floor hatch opening
+      ctx.fillStyle = '#251a2e';
+      ctx.fillRect(c.x - 24, topY, 48, 16);
+      // Up/Down cue when Mabel is nearby
+      if (Math.abs(this.cat.x - c.x) < 42 && (this.cat.floor === c.fromFloor || this.cat.floor === c.toFloor)) {
+        ctx.fillStyle = '#ffe066';
+        ctx.font = "700 12px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        const cue = this.cat.floor === c.fromFloor ? '▲ W' : '▼ S';
+        ctx.fillText(cue, c.x, this.floorYs[this.cat.floor] - 58);
       }
     }
 
-    // Draw Cat-Tree Perches
-    for (const p of this.platforms) {
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.roundRect(p.x, p.y, p.w, p.h, 8);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-      ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 4);
-    }
-
-    // Draw Mabel's fading WET paw-print footsteps along the cat-tree perches!
-    for (const fp of this.pawprints) {
-      const a = Math.max(0, Math.min(1, fp.life / fp.maxLife)) * 0.8;
-      ctx.save();
-      ctx.translate(fp.x, fp.y + 5);
-      ctx.fillStyle = `rgba(92, 200, 255, ${a})`;
-      // Main wet paw pad + 3 tiny toe beans
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 4.4, 2.9, 0, 0, Math.PI * 2);
-      ctx.arc(-4.2, -3.5, 1.55, 0, Math.PI * 2);
-      ctx.arc(0, -4.5, 1.55, 0, Math.PI * 2);
-      ctx.arc(4.2, -3.5, 1.55, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Draw Water Bowls on cat-tree perches (splashes, slows Mabel & leaves wet footsteps!)
-    for (const wb of this.waterBowls) {
-      ctx.save();
-      ctx.translate(wb.x, wb.y);
-      // Ceramic blue water bowl
-      ctx.fillStyle = '#2b8cbe';
-      ctx.strokeStyle = '#1b4965';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-16, -10); ctx.lineTo(16, -10);
-      ctx.lineTo(13, 0); ctx.lineTo(-13, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Shimmering water surface inside bowl
-      ctx.fillStyle = '#7ce8ff';
-      ctx.beginPath();
-      ctx.ellipse(0, -10, 14, 3.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-      ctx.beginPath();
-      ctx.ellipse(-4, -10.4, 4.5, 1.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-
-      if (wb.ringT > 0) {
-        const p = 1 - wb.ringT / 0.9;
-        ctx.strokeStyle = `rgba(124, 232, 255, ${1 - p})`;
-        ctx.lineWidth = 2.5;
+    // 3) Draw Shadow Nooks & Plush Cat Hiding Spots!
+    for (const hs of this.hideSpots) {
+      const fy = this.floorYs[hs.floor];
+      if (hs.kind === 'shadow') {
+        // Classic Bob the Robber dark shadow archway nook!
+        const sg = ctx.createRadialGradient(hs.x, fy - 42, 8, hs.x, fy - 42, 46);
+        sg.addColorStop(0, 'rgba(8, 5, 16, 0.92)');
+        sg.addColorStop(1, 'rgba(8, 5, 16, 0.35)');
+        ctx.fillStyle = sg;
         ctx.beginPath();
-        ctx.arc(wb.x, wb.y - 10, 10 + p * 52, 0, Math.PI * 2);
+        ctx.roundRect(hs.x - 28, fy - 82, 56, 82, [28, 28, 0, 0]);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 2;
         ctx.stroke();
-      }
-    }
-
-    // Draw Litter Boxes on cat-tree perches (use to drop weight back to 10 lbs!)
-    for (const lb of this.litterBoxes) {
-      ctx.save();
-      ctx.translate(lb.x, lb.y);
-      const ready = lb.cooldown <= 0;
-      ctx.globalAlpha = ready ? 1 : 0.55;
-      // Teal plastic litter tray
-      ctx.fillStyle = '#38a3a5';
-      ctx.strokeStyle = '#22577a';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-22, -12); ctx.lineTo(22, -12);
-      ctx.lineTo(18, 0); ctx.lineTo(-18, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Sandy cat litter mound inside
-      ctx.fillStyle = '#e9d8a6';
-      ctx.beginPath();
-      ctx.ellipse(0, -12, 18, 3.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Little scoop handle sticking out the side
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(11, -13); ctx.lineTo(18, -22);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // Draw Bobbing Golden Fish-Shaped Cat Treats (+100 pts, +stamina, +4 lbs!)
-    for (const tr of this.treats) {
-      if (tr.eaten) continue;
-      const bob = Math.sin(this.time * 4.2 + tr.phase) * 4;
-      ctx.save();
-      ctx.translate(tr.x, tr.y + bob);
-      // Warm treat glow
-      const tg = ctx.createRadialGradient(0, 0, 2, 0, 0, 18);
-      tg.addColorStop(0, 'rgba(255, 224, 102, 0.48)');
-      tg.addColorStop(1, 'rgba(255, 224, 102, 0)');
-      ctx.fillStyle = tg;
-      ctx.beginPath();
-      ctx.arc(0, 0, 18, 0, Math.PI * 2);
-      ctx.fill();
-      // Crunchy golden fish-cracker treat
-      ctx.fillStyle = '#f4a261';
-      ctx.strokeStyle = '#9c5221';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(2, 0, 9.5, 5.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-7, 0); ctx.lineTo(-13, -5); ctx.lineTo(-13, 5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      // Tiny eye dot
-      ctx.fillStyle = '#6e3410';
-      ctx.beginPath();
-      ctx.arc(6.5, -1.2, 1.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // Draw Detailed Stuffed Plush Cat Disguises (crouch inside them to turn invisible!)
-    for (const pc of this.plushCats) {
-      ctx.save();
-      ctx.translate(pc.x, pc.y);
-      ctx.scale(pc.facing, 1);
-
-      // Soft ground contact shadow
-      ctx.fillStyle = 'rgba(20, 12, 28, 0.25)';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 22, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Curled stuffed plush tail behind body
-      ctx.strokeStyle = pc.earColor;
-      ctx.lineWidth = 6.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-14, -7);
-      ctx.quadraticCurveTo(-26, -15, -21, -24);
-      ctx.stroke();
-
-      // Plump stuffed plush body with subtle outline
-      ctx.fillStyle = pc.color;
-      ctx.strokeStyle = 'rgba(42, 26, 46, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(0, -14, 19, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Cream stitched belly patch + dashed seam lines
-      ctx.fillStyle = '#fff3e2';
-      ctx.beginPath();
-      ctx.ellipse(3, -12, 10, 9, 0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.save();
-      ctx.setLineDash([2.5, 2.5]);
-      ctx.strokeStyle = 'rgba(90, 56, 42, 0.5)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.ellipse(3, -12, 10, 9, 0.1, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // Cute felt patchwork square with corner X-stitches on the hip!
-      ctx.fillStyle = pc.earColor;
-      ctx.fillRect(-13, -18, 8, 8);
-      ctx.strokeStyle = '#fff5e4';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-14, -18); ctx.lineTo(-12, -16);
-      ctx.moveTo(-6, -18); ctx.lineTo(-4, -16);
-      ctx.moveTo(-14, -10); ctx.lineTo(-12, -12);
-      ctx.moveTo(-6, -10); ctx.lineTo(-4, -12);
-      ctx.stroke();
-
-      // Little white fabric care-label tag sticking out of the back seam
-      ctx.fillStyle = '#fffaf0';
-      ctx.strokeStyle = 'rgba(60, 40, 50, 0.4)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.roundRect(-24, -13, 7, 4.5, 1.5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Stubby stuffed front paws
-      ctx.fillStyle = pc.color;
-      ctx.strokeStyle = 'rgba(42, 26, 46, 0.4)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(-6, -3.5, 5.5, 3.8, 0, 0, Math.PI * 2);
-      ctx.ellipse(10, -3.5, 5.5, 3.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Stuffed round head + dashed forehead seam
-      ctx.fillStyle = pc.color;
-      ctx.strokeStyle = 'rgba(42, 26, 46, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(10, -26, 11.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Pointed plush ears with pink inner felt triangles
-      ctx.fillStyle = pc.earColor;
-      ctx.beginPath();
-      ctx.moveTo(2, -33); ctx.lineTo(5, -42); ctx.lineTo(11, -35);
-      ctx.moveTo(11, -35); ctx.lineTo(17, -42); ctx.lineTo(20, -32);
-      ctx.fill();
-      ctx.fillStyle = '#ffb3c6';
-      ctx.beginPath();
-      ctx.moveTo(4.2, -34.5); ctx.lineTo(5.6, -39.5); ctx.lineTo(9.2, -35.5);
-      ctx.moveTo(13, -35.5); ctx.lineTo(16.6, -39.5); ctx.lineTo(18.2, -33.5);
-      ctx.fill();
-
-      // Center plush forehead stitch line
-      ctx.save();
-      ctx.setLineDash([2, 2]);
-      ctx.strokeStyle = 'rgba(70, 42, 36, 0.42)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(10, -37); ctx.lineTo(10, -30);
-      ctx.stroke();
-      ctx.restore();
-
-      // Cute sewn button eyes with cross-thread glints!
-      for (const ex of [7, 15.5]) {
+      } else {
+        // Stitched Plush Cat Disguise
+        ctx.save();
+        ctx.translate(hs.x, fy);
+        ctx.fillStyle = hs.color;
+        ctx.strokeStyle = 'rgba(35, 20, 40, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(0, -14, 19, 14, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff3e2';
+        ctx.beginPath();
+        ctx.ellipse(2, -12, 9.5, 8.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = hs.color;
+        ctx.beginPath();
+        ctx.arc(9, -26, 11, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = hs.earColor;
+        ctx.beginPath();
+        ctx.moveTo(2, -33); ctx.lineTo(5, -42); ctx.lineTo(10, -35);
+        ctx.moveTo(10, -35); ctx.lineTo(16, -42); ctx.lineTo(19, -32);
+        ctx.fill();
         ctx.fillStyle = '#241c30';
         ctx.beginPath();
-        ctx.arc(ex, -27, 2.7, 0, Math.PI * 2);
+        ctx.arc(6.5, -27, 2.2, 0, Math.PI * 2);
+        ctx.arc(14.5, -27, 2.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#fff8ee';
-        ctx.lineWidth = 0.9;
+        ctx.restore();
+      }
+      if (this.cat.floor === hs.floor && Math.abs(this.cat.x - hs.x) < 38 && !this.cat.hidden) {
+        ctx.fillStyle = 'rgba(110, 247, 183, 0.85)';
+        ctx.font = "700 11px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText('HOLD S: HIDE', hs.x, fy - 88);
+      }
+    }
+
+    // 4) Draw Locked Doors (with circular scratch-pick progress ring!)
+    for (const d of this.doors) {
+      const fy = this.floorYs[d.floor];
+      if (d.open) {
+        ctx.fillStyle = 'rgba(110, 247, 183, 0.16)';
+        ctx.fillRect(d.x - 6, fy - 112, 12, 112);
+        continue;
+      }
+      ctx.fillStyle = '#7c4b2b';
+      ctx.strokeStyle = '#3b2011';
+      ctx.lineWidth = 3;
+      ctx.fillRect(d.x - 10, fy - 118, 20, 118);
+      ctx.strokeRect(d.x - 10, fy - 118, 20, 118);
+      // Golden padlock badge
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(d.x, fy - 58, 7, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (this.cat.floor === d.floor && Math.abs(this.cat.x - d.x) < 55) {
+        ctx.fillStyle = '#ffe066';
+        ctx.font = "700 12px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText('HOLD E / SPACE: PICK LOCK', d.x, fy - 128);
+      }
+      if (d.progress > 0) {
+        ctx.strokeStyle = '#6ef7b7';
+        ctx.lineWidth = 5;
         ctx.beginPath();
-        ctx.moveTo(ex - 1.1, -28.1); ctx.lineTo(ex + 1.1, -25.9);
-        ctx.moveTo(ex + 1.1, -28.1); ctx.lineTo(ex - 1.1, -25.9);
+        ctx.arc(d.x, fy - 58, 18, -Math.PI * 0.5, -Math.PI * 0.5 + d.progress * Math.PI * 2);
         ctx.stroke();
       }
+    }
 
-      // Rosy felt cheeks + embroidered pink nose & stitched "w" smile
-      ctx.fillStyle = 'rgba(255, 130, 160, 0.45)';
+    // 5) Draw Wall Laser Switches & Active Red Laser Gates!
+    for (const sw of this.switches) {
+      const fy = this.floorYs[sw.floor];
+      ctx.fillStyle = '#2d2640';
+      ctx.strokeStyle = sw.flipped ? '#6ef7b7' : '#ff5c7a';
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.ellipse(4, -23.5, 2.4, 1.5, 0, 0, Math.PI * 2);
-      ctx.ellipse(18.5, -23.5, 2.4, 1.5, 0, 0, Math.PI * 2);
+      ctx.roundRect(sw.x - 14, fy - 62, 28, 36, 6);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = sw.flipped ? '#6ef7b7' : '#ff4757';
+      ctx.beginPath();
+      ctx.arc(sw.x, fy - 44, 6, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ff6b8b';
+      ctx.fillStyle = '#fff5e4';
+      ctx.font = "700 10px 'Fredoka', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText(sw.flipped ? 'OFF' : sw.label, sw.x, fy - 68);
+      if (!sw.flipped && this.cat.floor === sw.floor && Math.abs(this.cat.x - sw.x) < 46) {
+        ctx.fillStyle = '#6ef7b7';
+        ctx.fillText('E / SPACE', sw.x, fy - 82);
+      }
+    }
+
+    for (const l of this.lasers) {
+      const fy = this.floorYs[l.floor];
+      const topY = fy - 186;
+      ctx.fillStyle = '#3d3352';
+      ctx.fillRect(l.x - 10, topY, 20, 12);
+      if (l.active) {
+        const pulse = 0.65 + 0.35 * Math.sin(this.time * 12);
+        ctx.strokeStyle = `rgba(255, 71, 87, ${pulse})`;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(l.x, topY + 12); ctx.lineTo(l.x, fy);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 220, 225, 0.9)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(l.x, topY + 12); ctx.lineTo(l.x, fy);
+        ctx.stroke();
+      }
+    }
+
+    // 6) Draw Sweeping Security Cameras!
+    for (const cam of this.cameras) {
+      const fy = this.floorYs[cam.floor];
+      const topY = fy - 186;
+      const beamX = cam.x + Math.sin(cam.angle) * 186;
+      const cg = ctx.createLinearGradient(cam.x, topY + 10, beamX, fy);
+      cg.addColorStop(0, cam.alertT > 0 ? 'rgba(255, 40, 70, 0.55)' : 'rgba(255, 92, 122, 0.32)');
+      cg.addColorStop(1, 'rgba(255, 92, 122, 0.04)');
+      ctx.fillStyle = cg;
       ctx.beginPath();
-      ctx.moveTo(10, -24.5); ctx.lineTo(13, -24.5); ctx.lineTo(11.5, -22.2);
+      ctx.moveTo(cam.x, topY + 10);
+      ctx.lineTo(beamX - 42, fy);
+      ctx.lineTo(beamX + 42, fy);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#3d2436';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(8.5, -21); ctx.quadraticCurveTo(10, -19.5, 11.5, -21.2);
-      ctx.quadraticCurveTo(13, -19.5, 14.5, -21);
-      ctx.stroke();
 
-      ctx.restore();
-    }
-
-    // Draw Detailed Stuffed Toy Mouse / Rat Traps
-    for (const m of this.mouseTraps) {
+      // Camera housing
       ctx.save();
-      ctx.translate(m.x, m.y);
-      ctx.scale(m.facing, 1);
-
-      // Soft contact shadow
-      ctx.fillStyle = 'rgba(20, 12, 28, 0.25)';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 15, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Braided yarn tail with knotted tuft tip
-      ctx.strokeStyle = '#f48fb1';
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-12, -5);
-      ctx.quadraticCurveTo(-22, -13, -18, -3);
-      ctx.quadraticCurveTo(-24, -1, -26, -6);
-      ctx.stroke();
-      ctx.fillStyle = '#ffd1dc';
-      ctx.beginPath();
-      ctx.arc(-26, -6, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Tiny white stuffed-toy fabric tag near the rear seam
-      ctx.fillStyle = '#fffaf0';
-      ctx.strokeStyle = 'rgba(60, 40, 50, 0.35)';
-      ctx.lineWidth = 0.8;
-      ctx.fillRect(-15, -9, 4.5, 3);
-      ctx.strokeRect(-15, -9, 4.5, 3);
-
-      // Plump stuffed felt mouse body (pear-shaped)
-      ctx.fillStyle = '#a4b0be';
-      ctx.strokeStyle = 'rgba(42, 48, 60, 0.5)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(-1, -7.5, 13.5, 7.8, -0.05, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Lighter felt belly underside
+      ctx.translate(cam.x, topY + 8);
+      ctx.rotate(-cam.angle * 0.6);
       ctx.fillStyle = '#dfe4ea';
+      ctx.fillRect(-10, -5, 20, 12);
+      ctx.fillStyle = cam.alertT > 0 ? '#ff2e4c' : '#ff6b81';
       ctx.beginPath();
-      ctx.ellipse(1, -4.5, 9, 3.8, 0, 0, Math.PI * 2);
+      ctx.arc(0, 7, 3.5, 0, Math.PI * 2);
       ctx.fill();
-
-      // Visible dashed stitching seam along the plush back + tiny felt patch!
-      ctx.save();
-      ctx.setLineDash([2.2, 2.2]);
-      ctx.strokeStyle = 'rgba(55, 62, 76, 0.55)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-11, -10.5);
-      ctx.quadraticCurveTo(-1, -15, 9, -10);
-      ctx.stroke();
       ctx.restore();
-
-      ctx.fillStyle = '#747d8c';
-      ctx.fillRect(-7, -10, 5.5, 5);
-      ctx.strokeStyle = '#fff5e4';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(-7.5, -7.5); ctx.lineTo(-1, -7.5);
-      ctx.moveTo(-4.2, -10.5); ctx.lineTo(-4.2, -4.5);
-      ctx.stroke();
-
-      // Two round felt ears (outer grey + inner pink felt)
-      ctx.fillStyle = '#8b97a8';
-      ctx.beginPath();
-      ctx.arc(3, -14.5, 4.6, 0, Math.PI * 2);
-      ctx.arc(7.5, -13.5, 4.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ff9eb5';
-      ctx.beginPath();
-      ctx.arc(3.3, -14.5, 2.7, 0, Math.PI * 2);
-      ctx.arc(7.8, -13.5, 2.6, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Shiny black button eye with white thread X glint
-      ctx.fillStyle = '#1e1b2e';
-      ctx.beginPath();
-      ctx.arc(8.8, -8.5, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(8, -9.3); ctx.lineTo(9.6, -7.7);
-      ctx.moveTo(9.6, -9.3); ctx.lineTo(8, -7.7);
-      ctx.stroke();
-
-      // Cute pink pom-pom nose + stitched thread whiskers
-      ctx.fillStyle = '#ff5c8a';
-      ctx.beginPath();
-      ctx.arc(13.2, -6.8, 2.4, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 248, 240, 0.78)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(12, -7.5); ctx.lineTo(18, -10);
-      ctx.moveTo(12.5, -6.5); ctx.lineTo(18.5, -6.5);
-      ctx.moveTo(12, -5.5); ctx.lineTo(17.5, -3.5);
-      ctx.stroke();
-
-      ctx.restore();
-
-      if (m.ringT > 0) {
-        const p = 1 - m.ringT / 0.85;
-        ctx.strokeStyle = `rgba(255, 143, 171, ${1 - p})`;
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(m.x, m.y - 8, 10 + p * 48, 0, Math.PI * 2);
-        ctx.stroke();
-      }
     }
 
-    // Draw Hanging Cat-String Toys (silently distract Mabel into playing!)
-    for (const s of this.stringTraps) {
-      const swayAmp = 7 + s.swingBoost * 16;
-      const sway = Math.sin(this.time * (s.swingBoost > 0 ? 14 : 2.6) + s.x * 0.02) * swayAmp;
-      const tipX = s.x + sway;
-      const tipY = s.bottomY;
-      ctx.strokeStyle = '#f5e6cc';
+    // 7) Draw Litter Boxes, Water Bowls, Squeaky Mice, Wet Paw Prints & Cat Treats!
+    for (const fp of this.pawprints) {
+      const a = Math.max(0, Math.min(1, fp.life / fp.maxLife)) * 0.8;
+      ctx.fillStyle = `rgba(92, 200, 255, ${a})`;
+      ctx.beginPath();
+      ctx.ellipse(fp.x, fp.y - 2, 4.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (const lb of this.litterBoxes) {
+      const fy = this.floorYs[lb.floor];
+      ctx.save();
+      ctx.translate(lb.x, fy);
+      ctx.fillStyle = '#38a3a5';
+      ctx.beginPath();
+      ctx.moveTo(-22, -12); ctx.lineTo(22, -12); ctx.lineTo(18, 0); ctx.lineTo(-18, 0);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e9d8a6';
+      ctx.beginPath(); ctx.ellipse(0, -12, 18, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    for (const wb of this.waterBowls) {
+      const fy = this.floorYs[wb.floor];
+      ctx.save();
+      ctx.translate(wb.x, fy);
+      ctx.fillStyle = '#2b8cbe';
+      ctx.beginPath();
+      ctx.moveTo(-15, -10); ctx.lineTo(15, -10); ctx.lineTo(12, 0); ctx.lineTo(-12, 0);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#7ce8ff';
+      ctx.beginPath(); ctx.ellipse(0, -10, 13, 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    for (const m of this.mouseTraps) {
+      const fy = this.floorYs[m.floor];
+      ctx.save();
+      ctx.translate(m.x, fy);
+      ctx.scale(m.facing, 1);
+      ctx.fillStyle = '#a4b0be';
+      ctx.beginPath(); ctx.ellipse(0, -7, 12, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff9eb5';
+      ctx.beginPath(); ctx.arc(5, -13, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff5c8a';
+      ctx.beginPath(); ctx.arc(12, -6, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    for (const tr of this.treats) {
+      if (tr.eaten) continue;
+      const fy = this.floorYs[tr.floor];
+      const bob = Math.sin(this.time * 4.2 + tr.phase) * 4;
+      ctx.save();
+      ctx.translate(tr.x, fy - 24 + bob);
+      const glowR = tr.golden ? 22 : 16;
+      const tg = ctx.createRadialGradient(0, 0, 2, 0, 0, glowR);
+      tg.addColorStop(0, tr.golden ? 'rgba(255, 232, 102, 0.7)' : 'rgba(255, 209, 102, 0.45)');
+      tg.addColorStop(1, 'rgba(255, 224, 102, 0)');
+      ctx.fillStyle = tg;
+      ctx.beginPath(); ctx.arc(0, 0, glowR, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = tr.golden ? '#ffe066' : '#f4a261';
+      ctx.strokeStyle = '#8d481b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(2, 0, tr.golden ? 11 : 9, tr.golden ? 6.5 : 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-7, 0); ctx.lineTo(-14, -5); ctx.lineTo(-14, 5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 8) Draw Cracked Penthouse Escape Window (Floor 3 far right!)
+    const cw = this.crackedWindow;
+    const canBreak = this.cat.weight >= this.requiredBreakWeight;
+    ctx.save();
+    const cwGrad = ctx.createLinearGradient(cw.x, cw.y, cw.x, cw.y + cw.h);
+    cwGrad.addColorStop(0, winPal.top); cwGrad.addColorStop(0.6, winPal.mid); cwGrad.addColorStop(1, winPal.bot);
+    ctx.fillStyle = cwGrad;
+    ctx.fillRect(cw.x, cw.y, cw.w, cw.h);
+    if (cw.unlocked && !cw.shattered) {
+      const mx = cw.x + cw.w * 0.5;
+      const my = cw.y + cw.h * 0.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(s.x, s.topY);
-      ctx.quadraticCurveTo(s.x + sway * 0.45, (s.topY + tipY) * 0.5, tipX, tipY);
+      ctx.moveTo(mx, my); ctx.lineTo(cw.x + 8, cw.y + 10);
+      ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w - 6, cw.y + 18);
+      ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w - 10, cw.y + cw.h - 10);
+      ctx.moveTo(mx, my); ctx.lineTo(cw.x + 12, cw.y + cw.h - 8);
       ctx.stroke();
-      // Fluffy colorful pom-pom at the tip
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.arc(tipX, tipY, 7.5, 0, Math.PI * 2);
-      ctx.fill();
     }
+    ctx.strokeStyle = cw.unlocked ? (canBreak ? '#6ef7b7' : '#ffe066') : '#dfd0b8';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(cw.x, cw.y, cw.w, cw.h);
+    ctx.fillStyle = cw.unlocked ? (canBreak ? '#6ef7b7' : '#ffe066') : 'rgba(255,255,255,0.65)';
+    ctx.font = "700 12px 'Fredoka', sans-serif";
+    ctx.textAlign = 'center';
+    const wLabel = !cw.unlocked
+      ? `LOCKED (${this.score}/${this.targetScore})`
+      : (canBreak ? 'SMASH OUT!' : `NEED ${this.requiredBreakWeight}+ LBS`);
+    ctx.fillText(wLabel, cw.x + cw.w * 0.5, cw.y - 10);
+    ctx.restore();
 
-    // Draw Raccoon walking/jumping on the cat trees + vision cone (scaled to 0.52x!)
-    if (this.raccoon.active) {
-      const r = this.raccoon;
+    // 9) Draw Patrolling Raccoon Guards + Flashlight Cones!
+    for (const g of this.guards) {
       ctx.save();
-      const coneLen = 158;
-      const coneGrad = ctx.createLinearGradient(r.x, r.y - 18, r.x + r.facing * coneLen, r.y - 18);
-      coneGrad.addColorStop(0, r.alert ? 'rgba(255, 70, 90, 0.45)' : 'rgba(255, 232, 128, 0.34)');
+      const coneLen = 175;
+      const coneGrad = ctx.createLinearGradient(g.x, g.y - 22, g.x + g.facing * coneLen, g.y - 22);
+      coneGrad.addColorStop(0, g.alert ? 'rgba(255, 70, 90, 0.45)' : 'rgba(255, 232, 128, 0.34)');
       coneGrad.addColorStop(1, 'rgba(255, 232, 128, 0)');
       ctx.fillStyle = coneGrad;
       ctx.beginPath();
-      ctx.moveTo(r.x + r.facing * 12, r.y - 20);
-      ctx.lineTo(r.x + r.facing * coneLen, r.y - 48);
-      ctx.lineTo(r.x + r.facing * coneLen, r.y + 5);
+      ctx.moveTo(g.x + g.facing * 12, g.y - 22);
+      ctx.lineTo(g.x + g.facing * coneLen, g.y - 52);
+      ctx.lineTo(g.x + g.facing * coneLen, g.y + 4);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
       ctx.save();
-      ctx.translate(r.x, r.y);
-      ctx.scale(r.facing * 0.52, 0.52);
-      this.renderer.drawDog(ctx, { x: 0, y: 0, groundY: 0, runPhase: r.runPhase, stunTimer: 0 }, { fenceY: 0 }, this.time);
+      ctx.translate(g.x, g.y);
+      ctx.scale(g.facing * 0.54, 0.54);
+      this.renderer.drawDog(ctx, { x: 0, y: 0, groundY: 0, runPhase: g.runPhase, stunTimer: 0 }, { fenceY: 0 }, this.time);
       ctx.restore();
 
-      ctx.fillStyle = r.alert ? '#ff4757' : (r.trackingTrail ? '#ffd166' : '#ffe066');
+      ctx.fillStyle = g.alert ? '#ff4757' : '#ffe066';
       ctx.font = "700 18px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText(r.alert ? '!' : (r.trackingTrail ? '🐾' : '?'), r.x, r.y - 38);
+      ctx.fillText(g.alert ? '!' : (g.state === 'investigate' ? '?' : ''), g.x, g.y - 44);
     }
 
-    // Draw Mabel (or equipped cat!) comfortably scaled (0.52x) — with cozy falling-asleep animation when tired or too fat!
+    // 10) Draw Mabel (or equipped cat!)
     const cat = this.cat;
     const isSleeping = this.phase === 'fallingAsleep' || (this.phase === 'failed' && this.sleepReason != null);
     const sp = isSleeping ? Math.min(1, this.sleepAnimT / 0.85) : 0;
-    const sleepSX = isSleeping
-      ? (this.sleepReason === 'fat' ? (1 + sp * 0.28 + Math.sin(this.time * 4) * 0.03) : (1 + sp * 0.18))
-      : 1;
-    const sleepSY = isSleeping
-      ? (this.sleepReason === 'fat' ? (1 + sp * 0.12 - Math.sin(this.time * 4) * 0.03) : (1 - sp * 0.34))
-      : 1;
-    const sleepRot = isSleeping && this.sleepReason === 'fat' ? sp * 0.22 * cat.facing : 0;
-
     ctx.save();
-    if (cat.hidden) ctx.globalAlpha = 0.34;
+    if (cat.hidden) ctx.globalAlpha = 0.28;
     ctx.translate(cat.x, cat.y);
-    if (sleepRot) ctx.rotate(sleepRot);
-    ctx.scale(cat.facing * 0.52 * (cat.crawling ? 1.12 : 1) * sleepSX, 0.52 * (cat.crawling ? 0.62 : 1) * sleepSY);
+    ctx.scale(cat.facing * 0.54 * (cat.crawling ? 1.12 : 1), 0.54 * (cat.crawling ? 0.65 : 1) * (isSleeping ? (1 - sp * 0.25) : 1));
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     this.renderer._drawCatBody(
       ctx,
@@ -2323,7 +1363,7 @@ class Level2Controller {
         runPhase: isSleeping ? 0 : cat.runPhase,
         scaleX: cat.scaleX,
         scaleY: cat.scaleY,
-        displayFatness: Math.min(1.15, 0.08 + cat.displayFatness * 0.78),
+        displayFatness: Math.min(1.1, 0.08 + cat.displayFatness * 0.72),
         chompTimer: 0,
         hurtTimer: 0,
         invulnTimer: 0,
@@ -2334,53 +1374,32 @@ class Level2Controller {
     );
     ctx.restore();
 
-    // Floating Zzz sleep bubbles when Mabel falls asleep from exhaustion or food coma!
     if (isSleeping) {
-      const zColors = this.sleepReason === 'fat' ? '#ffb3c6' : '#a5d8ff';
-      ctx.save();
+      ctx.fillStyle = this.sleepReason === 'fat' ? '#ffb3c6' : '#a5d8ff';
       ctx.font = "700 16px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      for (let k = 0; k < 3; k++) {
-        const phase = (this.sleepAnimT * 0.9 + k * 0.33) % 1;
-        const zx = cat.x + cat.facing * 14 + Math.sin(phase * 5 + k) * 9 + k * 6;
-        const zy = cat.y - 26 - phase * 48;
-        ctx.fillStyle = zColors;
-        ctx.globalAlpha = Math.sin(phase * Math.PI);
-        ctx.fillText(k % 2 === 0 ? 'Z' : 'z', zx, zy);
-      }
-      ctx.restore();
+      ctx.fillText('Z z z', cat.x + cat.facing * 14, cat.y - 42 - Math.sin(this.time * 4) * 5);
     } else if (cat.hidden) {
-      ctx.fillStyle = 'rgba(110, 247, 183, 0.92)';
-      ctx.font = "700 13px 'Fredoka', sans-serif";
+      ctx.fillStyle = '#6ef7b7';
+      ctx.font = "700 12px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText('HIDDEN', cat.x, cat.y - 34);
-    } else if (cat.distractedTimer > 0) {
-      ctx.fillStyle = '#ffd166';
-      ctx.font = "700 13px 'Fredoka', sans-serif";
-      ctx.textAlign = 'center';
-      ctx.fillText('PLAYING!', cat.x, cat.y - 42);
+      ctx.fillText('HIDDEN', cat.x, cat.y - 36);
     } else if (this.phase === 'play' && (cat.stamina <= 28 || cat.weight >= 26)) {
-      const blink = 0.6 + 0.4 * Math.sin(this.time * 9);
-      const warnText = cat.stamina <= 28 ? '⚠ SLEEPY! EAT TREATS!' : '⚠ TOO FAT! LITTER BOX!';
-      ctx.save();
-      ctx.globalAlpha = blink;
       ctx.fillStyle = cat.stamina <= 28 ? '#ff6b81' : '#ff8fab';
-      ctx.font = "700 13px 'Fredoka', sans-serif";
+      ctx.font = "700 12px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText(warnText, cat.x, cat.y - 44);
-      ctx.restore();
+      ctx.fillText(cat.stamina <= 28 ? '⚠ SLEEPY!' : '⚠ TOO FAT!', cat.x, cat.y - 44);
     }
 
     if (this.phase === 'intro') {
-      const effW = viewW / z;
-      ctx.fillStyle = 'rgba(20, 16, 36, 0.8)';
+      ctx.fillStyle = 'rgba(20, 16, 36, 0.84)';
       ctx.beginPath();
-      ctx.roundRect(this.cam.x + effW * 0.5 - 245, this.cam.y + 84, 490, 48, 24);
+      ctx.roundRect(this.cam.x + effW * 0.5 - 265, this.cam.y + 84, 530, 48, 24);
       ctx.fill();
       ctx.fillStyle = '#ffe066';
-      ctx.font = "700 19px 'Fredoka', sans-serif";
+      ctx.font = "700 18px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      const msg = this.introT < 4.25 ? 'Mabel jumped into the Cat Tree House!' : 'The raccoon climbed in elsewhere — DON’T GET CAUGHT!';
+      const msg = this.introT < 4.2 ? 'Mabel snuck into the Cat Burglar Mansion!' : 'Hide in shadows, pick locks & dodge cameras to escape!';
       ctx.fillText(msg, this.cam.x + effW * 0.5, this.cam.y + 114);
     }
 
@@ -2396,7 +1415,6 @@ class Level2Controller {
     const pal = this.renderer.getPalette(window.getDayPhase ? window.getDayPhase() : 0);
 
     ctx.save();
-    // Apply exact same close-up zoom as the main menu title screen (1.55x) centered on the couch & raccoon!
     ctx.translate(w * 0.5, h * 0.64);
     ctx.scale(1.55, 1.55);
     ctx.translate(-cx + 18, -(fy - 68));
@@ -2407,10 +1425,9 @@ class Level2Controller {
     this.renderer.drawNeighborhood(ctx, w, fy, 0, this.time, pal);
     this.renderer.drawGardenBackyard(ctx, w, fy, 0, this.time, pal);
 
-    // Varying fence heights just like Level 1 — spanning 100% edge-to-edge on any screen width, with a wide flat center under the couch!
     const plankW = 54;
     const midStart = Math.floor((cx - 216) / plankW) * plankW;
-    const midW = 8 * plankW; // 432px wide flat section under couch & raccoon
+    const midW = 8 * plankW;
     const leftPlanks = Math.max(16, Math.ceil((midStart + 600) / plankW));
     const leftW = leftPlanks * plankW;
     const leftStart = midStart - leftW;
@@ -2424,27 +1441,20 @@ class Level2Controller {
     ];
     this.renderer.drawFence(ctx, w, h, segs, fy, 0);
 
-    // Level 1 cameos: 2 plants & 2 animals well-separated across the ENTIRE visible left side of the screen!
+    // 2 plants & 2 animals spread across the visible left side
     const leftY = fy - 36;
     const visLeftX = cx - 18 - (w * 0.5) / 1.55;
     const leftSpan = Math.max(180, midStart - visLeftX);
-
-    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.12, w: 56, h: 58, kind: 'rose',   phase: 1.8 }, leftY, this.time);
+    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.12, w: 56, h: 58, kind: 'rose', phase: 1.8 }, leftY, this.time);
     this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.68, w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
-
-    // Animal 1 (lizard) scurrying on the left-center fence, well away from the bird on the upper right!
     const lizX = visLeftX + leftSpan * 0.36 + Math.sin(this.time * 1.3) * Math.min(24, leftSpan * 0.06);
     this.renderer.drawLizard(ctx, { x: lizX, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }, leftY, this.time);
-
-    // Animal 2 (bluebird) gliding across the upper-right portion of the left sky so the two animals stay spread out!
     const bx = visLeftX + leftSpan * 0.90 - ((this.time * 26) % (leftSpan * 0.45));
     const by = leftY - 142 + Math.sin(this.time * 3.0) * 12;
     this.renderer.drawBird(ctx, { x: bx, y: by, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false }, this.time);
 
-    // Draw couch sitting completely flat on the middle fence section
     this.renderer.drawIntroCouchAndBucket(ctx, { mode: 'title', cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx, couchAlpha: 1 } }, this.time);
 
-    // Raccoon creeps up beside couch (0..0.6s) with paws planted right on the fence (ry = fy), waits ~1.1s, then CLANGS at 1.75s!
     const sneakP = Math.min(1, this.introT / 0.6);
     const rx = (cx - 170) + sneakP * 75;
     const ry = fy;
@@ -2474,7 +1484,6 @@ class Level2Controller {
         { skinId, combo: 0 },
         this.time
       );
-
       if (this.introT < 2.38) {
         const rp = (this.introT - 1.78) / 0.6;
         ctx.strokeStyle = `rgba(255, 224, 102, ${1 - rp})`;
@@ -2482,7 +1491,6 @@ class Level2Controller {
         ctx.beginPath();
         ctx.arc(rx + 32, ry - 48, 20 + rp * 95, 0, Math.PI * 2);
         ctx.stroke();
-
         ctx.fillStyle = '#ffe066';
         ctx.font = "700 32px 'Fredoka', sans-serif";
         ctx.textAlign = 'center';
