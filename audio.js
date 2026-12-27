@@ -104,6 +104,20 @@ class SoundEngine {
     this._ensureMusicLoop();
   }
 
+  startLevel2Music() {
+    // Sneaky, jazzy indoor Cat-Tree Caper stealth groove (A minor pizzicato bass + vibraphone)!
+    this.unlock();
+    if (!this.ctx) return;
+    this.musicMode = 'level2';
+    this.musicPaused = false;
+    this.stepIndex = 0;
+    this.nextNoteTime = this.ctx.currentTime + 0.04;
+    if (this.musicGain) {
+      this.musicGain.gain.setValueAtTime(0.4, this.ctx.currentTime);
+    }
+    this._ensureMusicLoop();
+  }
+
   _ensureMusicLoop() {
     if (this.musicPlaying) return;
     this.musicPlaying = true;
@@ -143,6 +157,10 @@ class SoundEngine {
 
     if (this.musicMode === 'lobby') {
       this._scheduleLobbyStep(now);
+      return;
+    }
+    if (this.musicMode === 'level2') {
+      this._scheduleLevel2Step(now);
       return;
     }
 
@@ -193,6 +211,68 @@ class SoundEngine {
         }
 
         if (step % 4 === 0) {
+          this._musicKick(t);
+        }
+      }
+
+      this.nextNoteTime += stepDur;
+      this.stepIndex = (this.stepIndex + 1) % 32;
+    }
+  }
+
+  _scheduleLevel2Step(now) {
+    // Sneaky indoor cat-tree caper groove (jazzy pizzicato bass + playful vibraphone tip-toe)
+    const stepDur = 0.175;
+    const lookahead = 0.18;
+
+    const sneakyBass = [
+      110.0, 0, 130.81, 0, 146.83, 0, 155.56, 146.83,
+      130.81, 0, 110.0, 0, 98.0, 0, 103.83, 0,
+      110.0, 0, 130.81, 0, 164.81, 0, 146.83, 130.81,
+      123.47, 0, 110.0, 0, 164.81, 0, 130.81, 0
+    ];
+
+    const sneakyVibe = [
+      440.0, 0, 0, 523.25, 0, 587.33, 622.25, 0,
+      587.33, 0, 523.25, 0, 440.0, 0, 0, 0,
+      523.25, 0, 659.25, 0, 587.33, 0, 523.25, 493.88,
+      440.0, 0, 392.0, 0, 440.0, 0, 0, 0
+    ];
+
+    const chords = {
+      0: [220.0, 261.63, 329.63],
+      8: [196.0, 246.94, 329.63],
+      16: [174.61, 220.0, 261.63],
+      24: [164.81, 207.65, 246.94]
+    };
+
+    while (this.nextNoteTime < now + lookahead) {
+      const t = this.nextNoteTime;
+      const step = this.stepIndex % 32;
+
+      if (!this.muted && !this.musicPaused) {
+        // Plucky upright pizzicato bass
+        const bFreq = sneakyBass[step];
+        if (bFreq > 0) {
+          this._musicTone({ type: 'triangle', freq: bFreq, time: t, dur: stepDur * 1.15, gain: 0.48 });
+        }
+
+        // Tip-toe vibraphone / celesta notes
+        const vFreq = sneakyVibe[step];
+        if (vFreq > 0) {
+          this._musicTone({ type: 'sine', freq: vFreq, time: t, dur: stepDur * 1.45, gain: 0.24 });
+          this._musicTone({ type: 'sine', freq: vFreq * 2, time: t, dur: stepDur * 0.5, gain: 0.05 });
+        }
+
+        // Warm mysterious minor chords
+        if (chords[step]) {
+          for (const cFreq of chords[step]) {
+            this._musicTone({ type: 'sine', freq: cFreq, time: t, dur: stepDur * 3.6, gain: 0.09 });
+          }
+        }
+
+        // Soft muffled jazz brush kick on beats 0 & 6 of each bar
+        if (step % 8 === 0 || step % 8 === 6) {
           this._musicKick(t);
         }
       }
@@ -366,6 +446,21 @@ class SoundEngine {
   jump() {
     this._tone({ type: 'triangle', freqStart: 240, freqEnd: 560, duration: 0.14, gain: 0.42 });
     this._tone({ type: 'sine', freqStart: 340, freqEnd: 700, duration: 0.1, gain: 0.22, delay: 0.02 });
+  }
+
+  carpetJump() {
+    // Soft, fluffy plush cat-tree spring-off!
+    if (!this._ensureReady()) return;
+    this._noise({ duration: 0.085, gain: 0.16, filterFreq: 680 });
+    this._tone({ type: 'sine', freqStart: 175, freqEnd: 340, duration: 0.13, gain: 0.28 });
+    this._tone({ type: 'triangle', freqStart: 240, freqEnd: 410, duration: 0.09, gain: 0.1, delay: 0.015 });
+  }
+
+  carpetLand() {
+    // Muffled, pillowy carpet landing thump!
+    if (!this._ensureReady()) return;
+    this._noise({ duration: 0.075, gain: 0.18, filterFreq: 420 });
+    this._tone({ type: 'sine', freqStart: 105, freqEnd: 48, duration: 0.09, gain: 0.3 });
   }
 
   doubleJump() {
