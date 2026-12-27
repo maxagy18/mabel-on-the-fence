@@ -1558,109 +1558,130 @@ class GameRenderer {
     ctx.roundRect(cx + 64, cy - 62, 24, 54, 12);
     ctx.fill();
 
-    // --- Mischievous Dog Pouring the Water Bucket (during intro) ---
+    // --- Mischievous Dog Standing Right Behind the Couch Pouring the Bucket ---
     if (state.mode === 'intro' && intro.t < 2.35) {
-      const bx = cx + 8;
-      let by = cy - 230;
+      // Dog peeks up directly behind the couch backrest so his arms naturally hold the bucket!
+      let dogX = cx - 18;
+      let dogY = cy - 95;
+      let bx = cx + 8;
+      let by = cy - 150;
       let tilt = 0;
-      let dogX = cx - 95;
-      let dogY = cy - 68;
 
       if (intro.t < 0.95) {
-        // Dog sneaks up beside the couch holding the bucket high!
+        // Dog pops up right behind the couch backrest carrying the bucket overhead!
         const p = Math.min(1, Math.max(0, (intro.t - 0.1) / 0.85));
         const ease = 1 - Math.pow(1 - p, 3);
-        dogX = cx - 190 + ease * 115;
-        dogY = cy - 66 - Math.sin(p * Math.PI * 3) * 5;
-        by = dogY - 120 + (1 - ease) * 35;
+        dogX = cx - 34 + ease * 18;
+        dogY = cy - 42 - ease * 62;
+        bx = dogX + 26;
+        by = dogY - 38;
         tilt = -0.14 * ease;
       } else if (intro.t < 1.48) {
-        // Dog leans forward and tips the bucket onto sleeping Mabel!
+        // Dog leans slightly forward over the couch and tips the bucket onto Mabel!
         const p = (intro.t - 0.95) / 0.53;
-        dogX = cx - 75 + p * 16;
-        dogY = cy - 66;
-        by = cy - 195;
+        dogX = cx - 16 + p * 8;
+        dogY = cy - 104;
+        bx = dogX + 26;
+        by = dogY - 38 + p * 4;
         tilt = -0.14 - p * 2.25;
       } else {
-        // Dog laughs and drops down ready to chase!
+        // Dog drops back down behind the couch to start the chase!
         const p = Math.min(1, Math.max(0, (intro.t - 1.65) / 0.65));
-        dogX = cx - 59 - p * 45;
-        dogY = cy - 66 + p * 64;
-        by = cy - 195 - p * 180;
+        dogX = cx - 8 - p * 55;
+        dogY = cy - 104 + p * 75;
+        bx = dogX + 26;
+        by = dogY - 38 - p * 90;
         tilt = -2.39;
       }
 
-      // Draw the mischievous dog standing up on hind legs holding the bucket!
+      // Draw the dog peeking over the couch backrest with short, natural bent arms holding the bucket!
       ctx.save();
       ctx.translate(dogX, dogY);
-      const wag = Math.sin(time * 18) * 10;
-      ctx.strokeStyle = '#c47a35';
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-22, 24);
-      ctx.quadraticCurveTo(-40, 14 + wag, -34, -4 + wag);
-      ctx.stroke();
+
+      // Upper torso peeking behind sofa
       ctx.fillStyle = '#d98e45';
       ctx.beginPath();
-      ctx.ellipse(0, 6, 22, 32, 0.18, 0, Math.PI * 2);
+      ctx.ellipse(0, 12, 21, 24, 0.12, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fae1bd';
       ctx.beginPath();
-      ctx.ellipse(7, 10, 12, 22, 0.15, 0, Math.PI * 2);
+      ctx.ellipse(6, 15, 11, 16, 0.12, 0, Math.PI * 2);
       ctx.fill();
+
+      // Red collar + gold tag
       ctx.strokeStyle = '#e63946';
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 5.5;
       ctx.beginPath();
-      ctx.moveTo(-10, -18);
-      ctx.lineTo(14, -14);
+      ctx.moveTo(-10, -4);
+      ctx.lineTo(13, -1);
       ctx.stroke();
       ctx.fillStyle = '#ffd166';
       ctx.beginPath();
-      ctx.arc(8, -11, 4.5, 0, Math.PI * 2);
+      ctx.arc(8, 2, 4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#d98e45';
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      ctx.moveTo(10, -10);
-      ctx.lineTo(bx - dogX - 18, by - dogY + 8);
-      ctx.stroke();
+
+      // Dog head with cheeky grin
       ctx.save();
-      ctx.translate(6, -34);
+      ctx.translate(4, -20);
       ctx.fillStyle = '#d98e45';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 19, 16, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 18, 15, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#f2c894';
       ctx.beginPath();
-      ctx.ellipse(16, 3, 12, 8.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(15, 3, 11.5, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#8f4d1e';
       ctx.beginPath();
-      ctx.ellipse(-12, 5, 8, 15, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(-11, 5, 7.5, 14, 0.25, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#1f1b1a';
       ctx.beginPath();
-      ctx.ellipse(25, 0, 5.2, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(24, 0, 4.8, 3.8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#1f1b1a';
       ctx.beginPath();
-      ctx.arc(6, -5, 3.2, 0, Math.PI * 2);
+      ctx.arc(6, -5, 3, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.beginPath();
-      ctx.arc(5, -6, 1.2, 0, Math.PI * 2);
+      ctx.arc(5, -6, 1.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#3b2416';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(14, 5, 7, 0.1, Math.PI * 0.75);
+      ctx.arc(13, 5, 6.5, 0.1, Math.PI * 0.75);
       ctx.stroke();
       ctx.fillStyle = '#ff6b8b';
       ctx.beginPath();
-      ctx.ellipse(16, 12, 4.2, 5.5, 0.15, 0, Math.PI * 2);
+      ctx.ellipse(15, 11, 3.8, 5, 0.15, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+
+      // Short proportional bent arms gripping the sides of the bucket!
+      const relBx = bx - dogX;
+      const relBy = by - dogY;
+      ctx.strokeStyle = '#c97c35';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Back arm
+      ctx.beginPath();
+      ctx.moveTo(10, 0);
+      ctx.quadraticCurveTo(relBx + 8, relBy + 18, relBx + 14, relBy + 4);
+      ctx.stroke();
+      // Front arm
+      ctx.beginPath();
+      ctx.moveTo(2, 2);
+      ctx.quadraticCurveTo(relBx - 12, relBy + 18, relBx - 14, relBy + 6);
+      ctx.stroke();
+      // Cute paw mitts holding bucket rim
+      ctx.fillStyle = '#e8a25a';
+      ctx.beginPath();
+      ctx.arc(relBx - 14, relBy + 6, 5.5, 0, Math.PI * 2);
+      ctx.arc(relBx + 14, relBy + 4, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.restore();
 
       // Pouring blue water cascade from bucket onto the cat!
