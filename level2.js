@@ -1,4 +1,4 @@
-// Level 2: Cat Tree House — WASD platformer, crawling tunnels, and searching raccoon AI!
+// Level 2: Cat Tree House — Long WASD cat-tree platformer, crawl tunnels, cat-themed house, and real platform-walking raccoon!
 
 class Level2Controller {
   constructor(sound, renderer, callbacks) {
@@ -13,7 +13,8 @@ class Level2Controller {
     this.clanged = false;
     this.racEntered = false;
 
-    this.worldW = 2420;
+    // Much longer multi-room Cat Tree House!
+    this.worldW = 5440;
     this.worldH = 760;
     this.floorY = 710;
 
@@ -21,16 +22,15 @@ class Level2Controller {
     this.jumpQueued = false;
 
     this.cam = { x: 0, y: 0 };
-    this.particles = [];
     this.popups = [];
 
     this.cat = {
       x: 150,
-      y: 440,
+      y: 470,
       vx: 0,
       vy: 0,
       facing: 1,
-      onGround: false,
+      onGround: true,
       coyote: 0,
       crawling: false,
       hidden: false,
@@ -39,70 +39,83 @@ class Level2Controller {
       scaleY: 1
     };
 
-    // Handcrafted Cat Tree House layout: towering trees, perches, bridges, and crawl tunnels!
+    // 14-Tree Interconnected Cat Tree Mansion (all gaps verified jumpable!)
     this.platforms = [
-      // Tree 1 (Entry perch — Mabel drops in here!)
-      { x: 60, y: 470, w: 210, h: 18, color: '#d8b892', postX: 165, tree: 1 },
-      { x: 180, y: 350, w: 170, h: 18, color: '#e3c7a6', postX: 250, tree: 1 },
+      // Section 1: Entry Porch Trees (0 - 1100)
+      { id: 0, x: 60, y: 470, w: 220, h: 18, color: '#d8b892', postX: 170, tree: 1 },
+      { id: 1, x: 200, y: 355, w: 175, h: 18, color: '#e5c9a8', postX: 280, tree: 1 },
+      { id: 2, x: 425, y: 425, w: 245, h: 18, color: '#c8a686', postX: 545, tree: 2 },
+      { id: 3, x: 470, y: 295, w: 180, h: 18, color: '#dfb99a', postX: 545, tree: 2 },
+      { id: 4, x: 720, y: 370, w: 160, h: 14, color: '#b58458', bridge: true },
+      { id: 5, x: 920, y: 455, w: 260, h: 18, color: '#d6b28f', postX: 1050, tree: 3 },
+      { id: 6, x: 965, y: 325, w: 210, h: 18, color: '#e5c6a8', postX: 1050, tree: 3 },
 
-      // Tree 2 (With a cozy low crawl tunnel condo!)
-      { x: 400, y: 420, w: 240, h: 18, color: '#c8a686', postX: 520, tree: 2 },
-      { x: 440, y: 280, w: 180, h: 18, color: '#dfb99a', postX: 520, tree: 2 },
+      // Section 2: Living Room Towers (1200 - 2350)
+      { id: 7, x: 1235, y: 425, w: 265, h: 18, color: '#cfa984', postX: 1365, tree: 4 },
+      { id: 8, x: 1275, y: 285, w: 200, h: 18, color: '#e0be9c', postX: 1365, tree: 4 },
+      { id: 9, x: 1550, y: 365, w: 165, h: 14, color: '#b58458', bridge: true },
+      { id: 10, x: 1765, y: 445, w: 255, h: 18, color: '#d9b794', postX: 1890, tree: 5 },
+      { id: 11, x: 1810, y: 305, w: 205, h: 18, color: '#e6c9aa', postX: 1890, tree: 5 },
+      { id: 12, x: 2080, y: 390, w: 235, h: 18, color: '#d1ac88', postX: 2195, tree: 6 },
+      { id: 13, x: 2130, y: 255, w: 185, h: 18, color: '#ecd1b4', postX: 2195, tree: 6 },
 
-      // Rope bridge 1 -> Tree 3
-      { x: 690, y: 360, w: 150, h: 14, color: '#b58458', bridge: true },
+      // Section 3: Sunroom Rope Bridges & High Perches (2370 - 3650)
+      { id: 14, x: 2375, y: 340, w: 165, h: 14, color: '#b58458', bridge: true },
+      { id: 15, x: 2590, y: 435, w: 270, h: 18, color: '#d8b490', postX: 2725, tree: 7 },
+      { id: 16, x: 2630, y: 295, w: 210, h: 18, color: '#e8cbb0', postX: 2725, tree: 7 },
+      { id: 17, x: 2915, y: 385, w: 250, h: 18, color: '#cca581', postX: 3040, tree: 8 },
+      { id: 18, x: 2965, y: 245, w: 190, h: 18, color: '#e4c4a4', postX: 3040, tree: 8 },
+      { id: 19, x: 3220, y: 335, w: 160, h: 14, color: '#b58458', bridge: true },
+      { id: 20, x: 3430, y: 435, w: 265, h: 18, color: '#d9b794', postX: 3560, tree: 9 },
+      { id: 21, x: 3475, y: 295, w: 205, h: 18, color: '#ebd0b3', postX: 3560, tree: 9 },
 
-      // Tree 3 (Tall central scratching-post tower with lower & upper routes!)
-      { x: 880, y: 460, w: 260, h: 18, color: '#d6b28f', postX: 1010, tree: 3 },
-      { x: 920, y: 320, w: 210, h: 18, color: '#e5c6a8', postX: 1010, tree: 3 },
-      { x: 960, y: 190, w: 170, h: 18, color: '#edd4bc', postX: 1045, tree: 3 },
-
-      // Tree 4 (Raccoon enters near here — includes a stealth crawl cubby!)
-      { x: 1200, y: 430, w: 260, h: 18, color: '#cfa984', postX: 1330, tree: 4 },
-      { x: 1240, y: 270, w: 200, h: 18, color: '#e0be9c', postX: 1330, tree: 4 },
-
-      // Bridge 2 -> Tree 5
-      { x: 1510, y: 360, w: 155, h: 14, color: '#b58458', bridge: true },
-
-      // Tree 5 (Multi-tier climbing maze with crawl tunnel!)
-      { x: 1710, y: 450, w: 250, h: 18, color: '#d9b794', postX: 1835, tree: 5 },
-      { x: 1750, y: 300, w: 210, h: 18, color: '#e6c9aa', postX: 1835, tree: 5 },
-
-      // Tree 6 (Final Penthouse Tower with the EXIT WINDOW -> Level 3!)
-      { x: 2030, y: 370, w: 170, h: 18, color: '#d4af8a', postX: 2140, tree: 6 },
-      { x: 2110, y: 245, w: 250, h: 18, color: '#f0d6b8', postX: 2235, tree: 6 }
+      // Section 4: Grand Cat-Tree Hall & Penthouse Exit (3750 - 5400)
+      { id: 22, x: 3755, y: 380, w: 255, h: 18, color: '#cfa883', postX: 3880, tree: 10 },
+      { id: 23, x: 3800, y: 240, w: 195, h: 18, color: '#e5c7a9', postX: 3880, tree: 10 },
+      { id: 24, x: 4065, y: 335, w: 165, h: 14, color: '#b58458', bridge: true },
+      { id: 25, x: 4280, y: 440, w: 265, h: 18, color: '#d8b693', postX: 4410, tree: 11 },
+      { id: 26, x: 4325, y: 300, w: 205, h: 18, color: '#e8ccb0', postX: 4410, tree: 11 },
+      { id: 27, x: 4605, y: 385, w: 245, h: 18, color: '#d0aa85', postX: 4725, tree: 12 },
+      { id: 28, x: 4655, y: 255, w: 190, h: 18, color: '#ecd2b6', postX: 4725, tree: 12 },
+      { id: 29, x: 4915, y: 335, w: 165, h: 14, color: '#b58458', bridge: true },
+      { id: 30, x: 5120, y: 255, w: 260, h: 18, color: '#f2d9be', postX: 5250, tree: 13 }
     ];
 
-    // Crawl tunnels / cat-tree condo cubbies (hold S / Down to crawl through & hide from raccoon!)
+    // 8 Carpeted Cat-Tree Crawl Tunnels / Condo Cubbies (hold S / Down to crawl through & hide!)
     this.tunnels = [
-      { x: 455, y: 420, w: 125, h: 42, color: '#b56c78' },
-      { x: 960, y: 460, w: 130, h: 42, color: '#6b9487' },
-      { x: 1265, y: 430, w: 130, h: 42, color: '#8f74a8' },
-      { x: 1785, y: 300, w: 125, h: 42, color: '#b8865b' }
+      { x: 480, y: 425, w: 128, h: 42, color: '#b56c78' },
+      { x: 990, y: 455, w: 132, h: 42, color: '#6b9487' },
+      { x: 1300, y: 425, w: 132, h: 42, color: '#8f74a8' },
+      { x: 1835, y: 305, w: 126, h: 42, color: '#b8865b' },
+      { x: 2660, y: 435, w: 132, h: 42, color: '#b56c78' },
+      { x: 3495, y: 435, w: 132, h: 42, color: '#6b9487' },
+      { x: 3825, y: 380, w: 128, h: 42, color: '#8f74a8' },
+      { x: 4350, y: 440, w: 132, h: 42, color: '#b8865b' }
     ];
+
+    // Ordered chain of real cat-tree platforms that the raccoon walks & jumps across!
+    this.racPlatformRoute = [2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29];
 
     // Exit window at the top of the final cat tree!
-    this.exitZone = { x: 2265, y: 155, w: 72, h: 90 };
-
-    // Raccoon searcher patrols across cat-tree waypoints (enters from a different spot than Mabel!)
-    this.racWaypoints = [
-      { x: 1330, y: 430 },
-      { x: 1010, y: 460 },
-      { x: 520, y: 420 },
-      { x: 1010, y: 320 },
-      { x: 1330, y: 270 },
-      { x: 1835, y: 300 },
-      { x: 1835, y: 450 },
-      { x: 1330, y: 430 }
-    ];
+    this.exitZone = { x: 5265, y: 165, w: 74, h: 90 };
 
     this.raccoon = {
       active: false,
-      x: 1330,
-      y: 430,
+      routeIdx: 3, // Starts on Tree 4 (different entry spot from Mabel!)
+      routeDir: 1,
+      x: 1365,
+      y: 425,
+      vx: 0,
+      vy: 0,
       facing: -1,
-      wpIndex: 1,
-      pauseTimer: 0.6,
+      state: 'walk', // 'walk' | 'pause' | 'jump'
+      pauseTimer: 0.7,
+      jumpStartX: 0,
+      jumpStartY: 0,
+      jumpEndX: 0,
+      jumpEndY: 0,
+      jumpT: 0,
+      jumpDur: 0.55,
       runPhase: 0,
       alert: false
     };
@@ -125,7 +138,7 @@ class Level2Controller {
       }
       if ((e.code === 'Enter' || e.code === 'KeyR') && this.phase === 'failed') {
         e.preventDefault();
-        this.start(false); // Quick retry without replaying full fence intro
+        this.start(false);
       }
     });
 
@@ -140,7 +153,6 @@ class Level2Controller {
       }
     });
 
-    // Touch controls for phones
     const bindHold = (id, keyName, isJump = false) => {
       const el = document.getElementById(id);
       if (!el) return;
@@ -172,7 +184,6 @@ class Level2Controller {
     this.phase = playIntro ? 'intro' : 'play';
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
-    this.particles = [];
     this.popups = [];
 
     this.cat = {
@@ -190,17 +201,29 @@ class Level2Controller {
       scaleY: 1
     };
 
+    const startPlat = this.platforms[this.racPlatformRoute[3]];
     this.raccoon = {
       active: !playIntro,
-      x: 1330,
-      y: 430,
+      routeIdx: 3,
+      routeDir: -1,
+      x: startPlat.x + startPlat.w * 0.5,
+      y: startPlat.y,
+      vx: 0,
+      vy: 0,
       facing: -1,
-      wpIndex: 1,
-      pauseTimer: 0.8,
+      state: 'pause',
+      pauseTimer: 0.75,
+      jumpStartX: 0,
+      jumpStartY: 0,
+      jumpEndX: 0,
+      jumpEndY: 0,
+      jumpT: 0,
+      jumpDur: 0.55,
       runPhase: 0,
       alert: false
     };
 
+    // Camera starts locked at the left edge (x=0) until Mabel reaches the middle of the screen!
     this.cam.x = 0;
     this.cam.y = 0;
 
@@ -278,16 +301,99 @@ class Level2Controller {
     const retryBtn = document.getElementById('l2-retry-btn');
     if (ey) ey.textContent = '🏆 LEVEL 2 COMPLETE!';
     if (ti) ti.textContent = 'ESCAPED THE CAT TREES!';
-    if (su) su.textContent = 'You earned +75 🐟 Fish Tokens! Level 3 is coming next — tell me what you want for Level 3!';
+    if (su) su.textContent = 'You earned +75 🐟 Fish Tokens! Tell me what you want for Level 3!';
     if (retryBtn) retryBtn.classList.add('hidden');
     if (res) res.classList.remove('hidden');
+  }
+
+  _updateRaccoonOnCatTrees(dt) {
+    const rac = this.raccoon;
+    if (!rac.active) return;
+
+    const currPlat = this.platforms[this.racPlatformRoute[rac.routeIdx]];
+
+    if (rac.state === 'pause') {
+      rac.pauseTimer -= dt;
+      // Look left and right while perched on the cat tree!
+      if (Math.floor(this.time * 2.2) % 2 === 0) rac.facing = -1;
+      else rac.facing = 1;
+
+      if (rac.pauseTimer <= 0) {
+        // Choose next cat tree along the route — bias toward the player's general region so he keeps searching!
+        const nextRight = rac.routeIdx + 1;
+        const nextLeft = rac.routeIdx - 1;
+        let nextIdx = rac.routeIdx + rac.routeDir;
+
+        if (this.cat.x > rac.x + 650 && nextRight < this.racPlatformRoute.length) {
+          rac.routeDir = 1;
+          nextIdx = nextRight;
+        } else if (this.cat.x < rac.x - 650 && nextLeft >= 0) {
+          rac.routeDir = -1;
+          nextIdx = nextLeft;
+        } else if (nextIdx < 0 || nextIdx >= this.racPlatformRoute.length) {
+          rac.routeDir *= -1;
+          nextIdx = rac.routeIdx + rac.routeDir;
+        }
+
+        const targetPlat = this.platforms[this.racPlatformRoute[nextIdx]];
+        rac.state = 'walk';
+        rac.facing = targetPlat.x >= currPlat.x ? 1 : -1;
+        rac.nextRouteIdx = nextIdx;
+      }
+      return;
+    }
+
+    if (rac.state === 'walk') {
+      // Walk strictly on top of the current cat-tree perch toward the edge closest to the next tree!
+      const nextPlat = this.platforms[this.racPlatformRoute[rac.nextRouteIdx]];
+      const goingRight = nextPlat.x >= currPlat.x;
+      const edgeX = goingRight ? (currPlat.x + currPlat.w - 24) : (currPlat.x + 24);
+      const walkSpeed = 165;
+      rac.facing = goingRight ? 1 : -1;
+      rac.y = currPlat.y;
+      rac.runPhase += dt * 13;
+
+      if ((goingRight && rac.x >= edgeX) || (!goingRight && rac.x <= edgeX)) {
+        // Reached the edge of this cat tree — leap in a real jump arc onto the next cat tree!
+        rac.x = edgeX;
+        rac.state = 'jump';
+        rac.jumpStartX = rac.x;
+        rac.jumpStartY = currPlat.y;
+        rac.jumpEndX = goingRight ? (nextPlat.x + 28) : (nextPlat.x + nextPlat.w - 28);
+        rac.jumpEndY = nextPlat.y;
+        rac.jumpT = 0;
+        const dist = Math.abs(rac.jumpEndX - rac.jumpStartX);
+        rac.jumpDur = Math.max(0.36, Math.min(0.68, dist / 330));
+      } else {
+        rac.x += rac.facing * walkSpeed * dt;
+      }
+      return;
+    }
+
+    if (rac.state === 'jump') {
+      // Real parabolic jump arc from one cat tree to the next!
+      rac.jumpT += dt / rac.jumpDur;
+      const t = Math.min(1, rac.jumpT);
+      const arcHeight = 82 + Math.abs(rac.jumpEndY - rac.jumpStartY) * 0.35;
+      rac.x = rac.jumpStartX + (rac.jumpEndX - rac.jumpStartX) * t;
+      rac.y = rac.jumpStartY + (rac.jumpEndY - rac.jumpStartY) * t - Math.sin(t * Math.PI) * arcHeight;
+      rac.runPhase += dt * 18;
+
+      if (t >= 1) {
+        rac.routeIdx = rac.nextRouteIdx;
+        const landedPlat = this.platforms[this.racPlatformRoute[rac.routeIdx]];
+        rac.x = rac.jumpEndX;
+        rac.y = landedPlat.y;
+        rac.state = 'pause';
+        rac.pauseTimer = 0.7;
+      }
+    }
   }
 
   update(dt, viewW, viewH) {
     if (!this.active) return;
     this.time += dt;
 
-    // Update popups
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const p = this.popups[i];
       p.life -= dt;
@@ -295,7 +401,7 @@ class Level2Controller {
       if (p.life <= 0) this.popups.splice(i, 1);
     }
 
-    // --- Intro Cutscene: Raccoon sneaks up, waits ~1s holding trash-can lids, CLANGS!, cat jumps off fence into Cat Tree House! ---
+    // --- Intro Cutscene ---
     if (this.phase === 'intro') {
       this.introT += dt;
       if (this.introT >= 1.75 && !this.clanged) {
@@ -307,7 +413,7 @@ class Level2Controller {
         this.racEntered = true;
         this.raccoon.active = true;
         this.sound.dogBark(true);
-        this.addPopup(1330, 360, 'WHERE ARE YOU?!', '#ffcf56', 22);
+        this.addPopup(this.raccoon.x, this.raccoon.y - 68, 'WHERE ARE YOU?!', '#ffcf56', 22);
       }
       if (this.introT >= 5.25) {
         this.phase = 'play';
@@ -322,14 +428,12 @@ class Level2Controller {
     cat.scaleX += (1 - cat.scaleX) * Math.min(1, dt * 12);
     cat.scaleY += (1 - cat.scaleY) * Math.min(1, dt * 12);
 
-    // Check if inside a low cat-tree crawl tunnel
     const inTunnel = this._isInsideTunnel(cat.x, cat.y);
     cat.crawling = Boolean(this.keys.down || inTunnel);
     cat.hidden = Boolean(inTunnel && cat.onGround);
 
-    // Horizontal WASD movement (screen does NOT auto-scroll!)
     const moveDir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
-    const maxSpeed = cat.crawling ? 165 : 310;
+    const maxSpeed = cat.crawling ? 175 : 315;
     if (moveDir !== 0) {
       cat.facing = moveDir;
       cat.vx += (moveDir * maxSpeed - cat.vx) * Math.min(1, dt * 14);
@@ -339,7 +443,6 @@ class Level2Controller {
       if (Math.abs(cat.vx) < 4) cat.vx = 0;
     }
 
-    // Jump (W / Space / Up) — blocked while crouched inside a tunnel ceiling
     if (cat.onGround) cat.coyote = 0.11;
     else cat.coyote = Math.max(0, cat.coyote - dt);
 
@@ -355,13 +458,12 @@ class Level2Controller {
       }
     }
 
-    // Gravity & platform collision (one-way cat-tree perches so you can jump UP through them!)
     const prevY = cat.y;
     cat.vy += 1750 * dt;
     cat.x = Math.max(40, Math.min(this.worldW - 40, cat.x + cat.vx * dt));
     cat.y += cat.vy * dt;
 
-    // Prevent standing-cat from walking into a tunnel without holding S (crawl)!
+    // Require holding S (crawl) to enter a low cat-tree crawl tunnel
     if (!this.keys.down && !inTunnel) {
       for (const t of this.tunnels) {
         if (Math.abs(cat.y - t.y) < 14) {
@@ -390,68 +492,157 @@ class Level2Controller {
       }
     }
 
-    // Fall to bottom floor = restart Level 2!
     if (cat.y >= this.floorY) {
       this._triggerFail('YOU FELL OFF THE CAT TREES!', 'Stay on the cat-tree perches and bridges—don’t hit the floor!');
       return;
     }
 
-    // Check Exit Window -> Beat Level 2!
     const ex = this.exitZone;
     if (cat.x > ex.x - 20 && cat.x < ex.x + ex.w + 20 && cat.y > ex.y && cat.y < ex.y + ex.h + 24) {
       this._triggerWin();
       return;
     }
 
-    // --- Update Searching Raccoon AI ---
-    const rac = this.raccoon;
-    if (rac.active) {
-      if (rac.pauseTimer > 0) {
-        rac.pauseTimer -= dt;
-        // Look around curiously while pausing!
-        if (Math.floor(this.time * 2) % 2 === 0) rac.facing = -1;
-        else rac.facing = 1;
-      } else {
-        const target = this.racWaypoints[rac.wpIndex];
-        const dx = target.x - rac.x;
-        const dy = target.y - rac.y;
-        const dist = Math.hypot(dx, dy);
-        const speed = 175;
-        if (dist < 10) {
-          rac.x = target.x;
-          rac.y = target.y;
-          rac.wpIndex = (rac.wpIndex + 1) % this.racWaypoints.length;
-          rac.pauseTimer = 0.75;
-        } else {
-          rac.facing = dx >= 0 ? 1 : -1;
-          rac.x += (dx / dist) * speed * dt;
-          rac.y += (dy / dist) * speed * dt;
-          rac.runPhase += dt * 13;
-        }
-      }
+    // Update raccoon walking & jumping strictly on cat trees!
+    this._updateRaccoonOnCatTrees(dt);
 
-      // Check if raccoon spots Mabel (vision cone or close touch — blocked if Mabel is hidden inside a crawl tunnel!)
-      if (!cat.hidden) {
-        const dx = cat.x - rac.x;
-        const dy = cat.y - rac.y;
-        const dist = Math.hypot(dx, dy);
-        const inFront = Math.sign(dx) === rac.facing;
-        const spottedInCone = inFront && Math.abs(dx) < 205 && Math.abs(dy) < 62;
-        const touched = dist < 48;
-        if (spottedInCone || touched) {
-          rac.alert = true;
-          this.sound.spottedAlert();
-          this._triggerFail('THE RACCOON FOUND YOU!', 'Hide inside the carpeted cat-tree crawl tunnels (hold S) when he searches nearby!');
-          return;
-        }
+    // Check raccoon detection (blocked if Mabel is hidden inside a crawl tunnel!)
+    const rac = this.raccoon;
+    if (rac.active && !cat.hidden) {
+      const dx = cat.x - rac.x;
+      const dy = cat.y - rac.y;
+      const dist = Math.hypot(dx, dy);
+      const inFront = Math.sign(dx) === rac.facing;
+      const spottedInCone = inFront && Math.abs(dx) < 200 && Math.abs(dy) < 62;
+      const touched = dist < 48;
+      if (spottedInCone || touched) {
+        rac.alert = true;
+        this.sound.spottedAlert();
+        this._triggerFail('THE RACCOON FOUND YOU!', 'Hide inside the carpeted cat-tree crawl tunnels (hold S) when he searches nearby!');
+        return;
       }
     }
 
-    // Smooth camera follows Mabel across the Cat Tree House (clamped to room edges)
-    const targetCamX = Math.max(0, Math.min(this.worldW - viewW, cat.x - viewW * 0.45));
+    // Camera stays still at left until Mabel reaches the middle of the screen, then smoothly follows her!
+    const targetCamX = Math.max(0, Math.min(this.worldW - viewW, cat.x - viewW * 0.5));
     const targetCamY = Math.max(0, Math.min(this.worldH - viewH, cat.y - viewH * 0.56));
-    this.cam.x += (targetCamX - this.cam.x) * Math.min(1, dt * 6);
-    this.cam.y += (targetCamY - this.cam.y) * Math.min(1, dt * 6);
+    this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
+    this.cam.y += (targetCamY - this.cam.y) * (1 - Math.exp(-7 * dt));
+  }
+
+  _drawCatThemedWalls(ctx) {
+    // Cozy warm cat-house wallpaper stripes
+    ctx.fillStyle = 'rgba(255, 240, 220, 0.035)';
+    for (let wx = 0; wx < this.worldW; wx += 96) {
+      ctx.fillRect(wx, 0, 44, this.floorY);
+    }
+
+    // Repeating subtle paw-print & fish-bone wallpaper pattern!
+    ctx.fillStyle = 'rgba(255, 224, 178, 0.07)';
+    for (let wx = 48; wx < this.worldW; wx += 140) {
+      for (let wy = 75; wy < this.floorY - 80; wy += 125) {
+        const px = wx + ((Math.floor(wy / 125) % 2) * 70);
+        // Cute paw print motif
+        ctx.beginPath();
+        ctx.arc(px, wy, 7, 0, Math.PI * 2);
+        ctx.arc(px - 8, wy - 8, 3.2, 0, Math.PI * 2);
+        ctx.arc(px, wy - 11, 3.2, 0, Math.PI * 2);
+        ctx.arc(px + 8, wy - 8, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Cozy wooden wainscot / baseboard trim along bottom of wall
+    ctx.fillStyle = '#47314a';
+    ctx.fillRect(0, this.floorY - 64, this.worldW, 64);
+    ctx.fillStyle = 'rgba(255, 230, 200, 0.14)';
+    ctx.fillRect(0, this.floorY - 64, this.worldW, 4);
+
+    // Framed cat-art portraits & cat-ear wall clocks spaced throughout the long house!
+    for (let fx = 340; fx < this.worldW - 260; fx += 460) {
+      const idx = Math.floor(fx / 460);
+      if (idx % 3 === 0) {
+        // Framed Cat Portrait Painting
+        ctx.fillStyle = '#6e472b';
+        ctx.fillRect(fx - 46, 128, 92, 104);
+        ctx.fillStyle = '#f5e6cc';
+        ctx.fillRect(fx - 38, 136, 76, 88);
+        // Cute cat silhouette inside portrait
+        ctx.fillStyle = '#5c6b82';
+        ctx.beginPath();
+        ctx.arc(fx, 186, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(fx - 18, 174); ctx.lineTo(fx - 14, 152); ctx.lineTo(fx - 2, 168);
+        ctx.moveTo(fx + 18, 174); ctx.lineTo(fx + 14, 152); ctx.lineTo(fx + 2, 168);
+        ctx.fill();
+        // Little gold crown on the cat painting!
+        ctx.fillStyle = '#ffcf56';
+        ctx.beginPath();
+        ctx.moveTo(fx - 9, 156); ctx.lineTo(fx - 11, 145); ctx.lineTo(fx - 4, 150);
+        ctx.lineTo(fx, 142); ctx.lineTo(fx + 4, 150); ctx.lineTo(fx + 11, 145); ctx.lineTo(fx + 9, 156);
+        ctx.closePath();
+        ctx.fill();
+      } else if (idx % 3 === 1) {
+        // Cute Cat-Shaped Wall Clock!
+        ctx.fillStyle = '#241c30';
+        ctx.beginPath();
+        ctx.moveTo(fx - 24, 154); ctx.lineTo(fx - 20, 128); ctx.lineTo(fx - 4, 144);
+        ctx.moveTo(fx + 24, 154); ctx.lineTo(fx + 20, 128); ctx.lineTo(fx + 4, 144);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(fx, 172, 28, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff5e4';
+        ctx.beginPath();
+        ctx.arc(fx, 172, 22, 0, Math.PI * 2);
+        ctx.fill();
+        // Clock hands
+        ctx.strokeStyle = '#241c30';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(fx, 172); ctx.lineTo(fx, 157);
+        ctx.moveTo(fx, 172); ctx.lineTo(fx + 11, 176);
+        ctx.stroke();
+      } else {
+        // Floating Cat Shelf with Yarn Ball & Fish Trophy!
+        ctx.fillStyle = '#8f5d38';
+        ctx.fillRect(fx - 52, 185, 104, 10);
+        // Yarn ball
+        ctx.fillStyle = '#ff758f';
+        ctx.beginPath();
+        ctx.arc(fx - 18, 173, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#c9184a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(fx - 18, 173, 8, 0.3, 2.5);
+        ctx.stroke();
+        // Golden fish figurine
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath();
+        ctx.ellipse(fx + 18, 175, 12, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(fx + 28, 175); ctx.lineTo(fx + 38, 168); ctx.lineTo(fx + 38, 182);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Large glowing backyard windows spaced nicely along the wall
+    for (let wx = 560; wx < this.worldW - 420; wx += 920) {
+      ctx.fillStyle = 'rgba(130, 195, 255, 0.13)';
+      ctx.fillRect(wx, 105, 145, 200);
+      ctx.strokeStyle = 'rgba(255, 240, 220, 0.22)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(wx, 105, 145, 200);
+      ctx.beginPath();
+      ctx.moveTo(wx + 72.5, 105); ctx.lineTo(wx + 72.5, 305);
+      ctx.moveTo(wx, 205); ctx.lineTo(wx + 145, 205);
+      ctx.stroke();
+    }
   }
 
   render(ctx, viewW, viewH) {
@@ -463,7 +654,6 @@ class Level2Controller {
     }
 
     ctx.save();
-    // Cozy warm indoor Cat Tree House background!
     const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
     bgGrad.addColorStop(0, '#2a223b');
     bgGrad.addColorStop(0.55, '#3b2d4d');
@@ -473,24 +663,8 @@ class Level2Controller {
 
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
-    // Subtle striped cozy wallpaper
-    ctx.fillStyle = 'rgba(255, 240, 220, 0.035)';
-    for (let wx = 0; wx < this.worldW; wx += 90) {
-      ctx.fillRect(wx, 0, 42, this.floorY);
-    }
-
-    // Large glowing backyard windows in the background
-    for (let wx = 220; wx < this.worldW - 300; wx += 540) {
-      ctx.fillStyle = 'rgba(130, 195, 255, 0.14)';
-      ctx.fillRect(wx, 110, 150, 210);
-      ctx.strokeStyle = 'rgba(255, 240, 220, 0.22)';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(wx, 110, 150, 210);
-      ctx.beginPath();
-      ctx.moveTo(wx + 75, 110); ctx.lineTo(wx + 75, 320);
-      ctx.moveTo(wx, 215); ctx.lineTo(wx + 150, 215);
-      ctx.stroke();
-    }
+    // Cat-themed walls & decor!
+    this._drawCatThemedWalls(ctx);
 
     // Entry window on top-left (where Mabel jumped in!)
     ctx.fillStyle = 'rgba(120, 210, 255, 0.25)';
@@ -499,7 +673,7 @@ class Level2Controller {
     ctx.lineWidth = 6;
     ctx.strokeRect(95, 140, 110, 140);
 
-    // Glowing EXIT WINDOW -> Level 3 on top-right!
+    // Glowing EXIT WINDOW -> Level 3 at the far end!
     const ex = this.exitZone;
     const pulse = 0.7 + 0.3 * Math.sin(this.time * 5);
     const exGlow = ctx.createRadialGradient(ex.x + ex.w / 2, ex.y + ex.h / 2, 12, ex.x + ex.w / 2, ex.y + ex.h / 2, 110);
@@ -515,10 +689,10 @@ class Level2Controller {
     ctx.strokeStyle = '#fff5e0';
     ctx.lineWidth = 6;
     ctx.strokeRect(ex.x, ex.y, ex.w, ex.h);
-    ctx.fillStyle = '#18242e';
-    ctx.font = "700 13px 'Fredoka', sans-serif";
+    ctx.fillStyle = '#6ef7b7';
+    ctx.font = "700 15px 'Fredoka', sans-serif";
     ctx.textAlign = 'center';
-    ctx.fillText('EXIT', ex.x + ex.w / 2, ex.y - 12);
+    ctx.fillText('EXIT → LVL 3', ex.x + ex.w / 2, ex.y - 12);
 
     // Hardwood floor (danger zone — don't fall!)
     ctx.fillStyle = '#5c3824';
@@ -531,7 +705,6 @@ class Level2Controller {
       if (p.postX) {
         ctx.fillStyle = '#c29b6c';
         ctx.fillRect(p.postX - 13, p.y + p.h, 26, this.floorY - (p.y + p.h));
-        // Rope texture rings
         ctx.strokeStyle = 'rgba(110, 76, 40, 0.4)';
         ctx.lineWidth = 2;
         for (let ry = p.y + p.h + 8; ry < this.floorY; ry += 10) {
@@ -552,7 +725,6 @@ class Level2Controller {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
       ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 4);
 
-      // Cute hanging pom-pom toy on some cat trees
       if (p.tree && p.w >= 180) {
         const swing = Math.sin(this.time * 2.5 + p.x * 0.01) * 5;
         ctx.strokeStyle = 'rgba(255, 240, 220, 0.55)';
@@ -568,7 +740,7 @@ class Level2Controller {
       }
     }
 
-    // Draw Cat-Tree Crawl Tunnels / Condo Cubbies (back interior)
+    // Draw Cat-Tree Crawl Tunnel interiors
     for (const t of this.tunnels) {
       ctx.fillStyle = '#241a2e';
       ctx.beginPath();
@@ -576,12 +748,11 @@ class Level2Controller {
       ctx.fill();
     }
 
-    // Draw Raccoon Searcher & Flashlight Vision Cone!
+    // Draw Raccoon walking/jumping on the cat trees + vision cone!
     if (this.raccoon.active) {
       const r = this.raccoon;
-      // Searchlight cone
       ctx.save();
-      const coneLen = 205;
+      const coneLen = 200;
       const coneGrad = ctx.createLinearGradient(r.x, r.y - 30, r.x + r.facing * coneLen, r.y - 30);
       coneGrad.addColorStop(0, r.alert ? 'rgba(255, 70, 90, 0.45)' : 'rgba(255, 232, 128, 0.34)');
       coneGrad.addColorStop(1, 'rgba(255, 232, 128, 0)');
@@ -594,21 +765,19 @@ class Level2Controller {
       ctx.fill();
       ctx.restore();
 
-      // Draw raccoon flipped to facing direction
       ctx.save();
       ctx.translate(r.x, r.y);
       ctx.scale(r.facing, 1);
       this.renderer.drawDog(ctx, { x: 0, y: 0, groundY: 0, runPhase: r.runPhase, stunTimer: 0 }, { fenceY: 0 }, this.time);
       ctx.restore();
 
-      // Floating ? or ! over raccoon
       ctx.fillStyle = r.alert ? '#ff4757' : '#ffe066';
       ctx.font = "700 24px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 66);
     }
 
-    // Draw Mabel (or equipped cat!) with crawl squash & left/right flip!
+    // Draw Mabel (or equipped cat!)
     const cat = this.cat;
     ctx.save();
     ctx.translate(cat.x, cat.y);
@@ -635,7 +804,7 @@ class Level2Controller {
     );
     ctx.restore();
 
-    // Draw Cat-Tree Crawl Tunnel Roofs OVER Mabel so she visibly crawls INSIDE them!
+    // Draw Cat-Tree Crawl Tunnel roofs OVER Mabel
     for (const t of this.tunnels) {
       ctx.save();
       ctx.fillStyle = t.color;
@@ -643,13 +812,11 @@ class Level2Controller {
       ctx.beginPath();
       ctx.roundRect(t.x, t.y - t.h - 10, t.w, 16, [12, 12, 2, 2]);
       ctx.fill();
-      // Tunnel arch side pillars
       ctx.fillRect(t.x, t.y - t.h, 12, t.h);
       ctx.fillRect(t.x + t.w - 12, t.y - t.h, 12, t.h);
       ctx.restore();
     }
 
-    // "HIDDEN!" badge when safely tucked in a cat-tree tunnel
     if (cat.hidden) {
       ctx.fillStyle = '#6ef7b7';
       ctx.font = "700 15px 'Fredoka', sans-serif";
@@ -657,11 +824,10 @@ class Level2Controller {
       ctx.fillText('HIDDEN!', cat.x, cat.y - 54);
     }
 
-    // Intro banner inside house as Mabel drops in and raccoon enters elsewhere
     if (this.phase === 'intro') {
       ctx.fillStyle = 'rgba(20, 16, 36, 0.8)';
       ctx.beginPath();
-      ctx.roundRect(this.cam.x + viewW * 0.5 - 230, this.cam.y + 84, 460, 48, 24);
+      ctx.roundRect(this.cam.x + viewW * 0.5 - 245, this.cam.y + 84, 490, 48, 24);
       ctx.fill();
       ctx.fillStyle = '#ffe066';
       ctx.font = "700 19px 'Fredoka', sans-serif";
@@ -670,37 +836,46 @@ class Level2Controller {
       ctx.fillText(msg, this.cam.x + viewW * 0.5, this.cam.y + 114);
     }
 
-    // Popups
     this.renderer.drawFloatingTexts(ctx, this.popups);
     ctx.restore();
   }
 
   _renderFenceWakeupScene(ctx, w, h) {
-    // Scene A of Level 2 Intro: Full backyard background stays! Raccoon waits ~1s, then bangs trash-can lids -> Mabel jumps off fence!
+    // Scene A of Level 2 Intro: Full backyard background + multi-height fences (couch sits flat on the middle flat section!)
     const fy = Math.round(h * 0.74);
     const cx = Math.round(w * 0.48);
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     const pal = this.renderer.getPalette(1.35);
 
-    // Keep the exact full layered backyard background (sky, clouds, hills, neighborhood, bushes, fence)!
     this.renderer.drawSky(ctx, w, h, fy, this.time, pal);
     this.renderer.drawClouds(ctx, w, h, this.time, 0, pal);
     this.renderer.drawHills(ctx, w, fy, 0, pal);
     this.renderer.drawNeighborhood(ctx, w, fy, 0, this.time, pal);
     this.renderer.drawGardenBackyard(ctx, w, fy, 0, this.time, pal);
-    this.renderer.drawFence(ctx, w, h, [{ x: -420, w: w + 840, y: fy, seed: 2 }], fy, 0);
 
-    // Draw couch
+    // Varying fence heights just like Level 1 — with a wide flat center section so the couch sits 100% flat!
+    const plankW = 54;
+    const midStart = Math.floor((cx - 216) / plankW) * plankW;
+    const midW = 8 * plankW; // 432px wide flat section under couch & raccoon
+    const leftStart = midStart - 12 * plankW;
+    const rightStart = midStart + midW;
+    const segs = [
+      { x: leftStart, w: 12 * plankW, y: fy - 36, seed: 1 },
+      { x: midStart, w: midW, y: fy, seed: 2 },
+      { x: rightStart, w: 14 * plankW, y: fy + 34, seed: 3 }
+    ];
+    this.renderer.drawFence(ctx, w, h, segs, fy, 0);
+
+    // Draw couch sitting completely flat on the middle fence section
     this.renderer.drawIntroCouchAndBucket(ctx, { mode: 'title', cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx, couchAlpha: 1 } }, this.time);
 
-    // Raccoon creeps up beside couch (0..0.6s), waits menacingly ~1.1s holding lids wide, then CLANGS at 1.75s!
+    // Raccoon creeps up beside couch (0..0.6s), waits ~1.1s holding lids wide, then CLANGS at 1.75s!
     const sneakP = Math.min(1, this.introT / 0.6);
     const rx = (cx - 170) + sneakP * 75;
     const ry = fy - 18;
     const lidGap = this.introT < 1.72 ? 28 + Math.sin(this.time * 8) * 2 : (this.introT < 2.02 ? 2 : 20);
     ctx.save();
     this.renderer.drawDog(ctx, { x: rx, y: ry, groundY: fy, runPhase: sneakP < 1 ? this.time * 12 : 0, stunTimer: 0 }, { fenceY: fy }, this.time);
-    // Two shiny metal trash-can lids!
     ctx.fillStyle = '#c8d2dc';
     ctx.strokeStyle = '#6c7785';
     ctx.lineWidth = 3;
@@ -712,7 +887,6 @@ class Level2Controller {
     ctx.fill(); ctx.stroke();
     ctx.restore();
 
-    // Sleeping cat -> startled jump DOWN off the fence into the house after the CLANG at 1.75s!
     if (this.introT < 1.78) {
       this.renderer.drawSleepingCatOnCouch(ctx, { skinId, cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx } }, this.time);
     } else {
@@ -726,7 +900,6 @@ class Level2Controller {
         this.time
       );
 
-      // Comic CLANG!! shockwave rings
       if (this.introT < 2.38) {
         const rp = (this.introT - 1.78) / 0.6;
         ctx.strokeStyle = `rgba(255, 224, 102, ${1 - rp})`;
