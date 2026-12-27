@@ -1538,12 +1538,10 @@
           cat.fartFuel = 0;
           cat.slowTimer = 0;
           cat.boostTimer = 2.2;
-          cat.scaleX = 1.28;
-          cat.scaleY = 0.78;
-          if (cat.onGround) {
-            cat.vy = -310;
-            cat.onGround = false;
-          }
+          cat.coyoteTimer = 0.14;
+          cat.jumpsLeft = 1;
+          cat.scaleX = 1.24;
+          cat.scaleY = 0.82;
           const lostLbs = prevWeight - 12;
           sound.litterBox();
           state.shake = Math.max(state.shake, 5);
