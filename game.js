@@ -932,8 +932,8 @@
       y: getFenceYAt(x),
       climbing: false,
       climbDir: 0,
-      speedOffset: (Math.random() < 0.5 ? -1 : 1) * (25 + Math.random() * 45),
-      facing: Math.random() < 0.5 ? -1 : 1,
+      speedOffset: -(28 + Math.random() * 44), // always scurry forward (away from the cat!)
+      facing: 1, // head always facing right, away from the cat
       phase: Math.random() * Math.PI * 2
     });
   }
