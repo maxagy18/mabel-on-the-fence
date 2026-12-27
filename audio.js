@@ -193,8 +193,6 @@ class SoundEngine {
 
         if (step % 4 === 0) {
           this._musicKick(t);
-        } else if (step % 2 === 1) {
-          this._musicHat(t, step % 4 === 3 ? 0.12 : 0.065);
         }
       }
 
@@ -275,14 +273,15 @@ class SoundEngine {
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(125, time);
+    osc.frequency.setValueAtTime(110, time);
     osc.frequency.exponentialRampToValueAtTime(42, time + 0.09);
-    g.gain.setValueAtTime(0.36, time);
-    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.linearRampToValueAtTime(0.32, time + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, time + 0.12);
     osc.connect(g);
     g.connect(this.musicGain);
     osc.start(time);
-    osc.stop(time + 0.12);
+    osc.stop(time + 0.13);
   }
 
   _musicHat(time, gain) {
