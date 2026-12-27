@@ -523,49 +523,45 @@ class SoundEngine {
   }
 
   dogBark(doubleBark = false) {
+    // Mischievous raccoon chittering trill / sneaky snicker!
     if (!this._ensureReady()) return;
-    const playOne = (delay) => {
+    const chirps = doubleBark ? [0, 0.075, 0.15, 0.24] : [0, 0.08, 0.16];
+    chirps.forEach((delay, i) => {
       const now = this.ctx.currentTime + delay;
-      const dur = 0.16;
+      const dur = 0.07;
+      const base = 540 + (i % 2) * 180 + Math.random() * 60;
       const osc = this.ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(175, now);
-      osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
-      osc.frequency.exponentialRampToValueAtTime(130, now + dur);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(base, now);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.48, now + dur * 0.45);
+      osc.frequency.exponentialRampToValueAtTime(base * 0.85, now + dur);
 
       const bp = this.ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.Q.value = 2.2;
-      bp.frequency.setValueAtTime(620, now);
-      bp.frequency.exponentialRampToValueAtTime(980, now + 0.045);
-      bp.frequency.exponentialRampToValueAtTime(380, now + dur);
+      bp.Q.value = 2.4;
+      bp.frequency.setValueAtTime(1150, now);
 
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.55, now + 0.018);
+      g.gain.linearRampToValueAtTime(0.42, now + 0.012);
       g.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
       osc.connect(bp);
       bp.connect(g);
       g.connect(this.sfxGain);
       osc.start(now);
-      osc.stop(now + dur + 0.02);
-
-      this._noise({ duration: 0.09, gain: 0.2, filterFreq: 750, delay });
-    };
-
-    playOne(0);
-    if (doubleBark) playOne(0.19);
+      osc.stop(now + dur + 0.015);
+    });
+    this._noise({ duration: 0.08, gain: 0.14, filterFreq: 1900 });
   }
 
   dogCough() {
-    // Comical dog gag/whine when Mabel farts in his face!
+    // Comical raccoon gag/wheeze when Mabel farts in his face!
     if (!this._ensureReady()) return;
-    const now = this.ctx.currentTime;
-    this._noise({ duration: 0.12, gain: 0.26, filterFreq: 680 });
-    this._noise({ duration: 0.14, gain: 0.24, filterFreq: 520, delay: 0.14 });
-    this._tone({ type: 'sawtooth', freqStart: 320, freqEnd: 145, duration: 0.26, gain: 0.22, delay: 0.04 });
-    this._tone({ type: 'triangle', freqStart: 420, freqEnd: 190, duration: 0.28, gain: 0.24, delay: 0.12 });
+    this._noise({ duration: 0.11, gain: 0.24, filterFreq: 900 });
+    this._noise({ duration: 0.13, gain: 0.22, filterFreq: 650, delay: 0.13 });
+    this._tone({ type: 'triangle', freqStart: 460, freqEnd: 210, duration: 0.22, gain: 0.24, delay: 0.03 });
+    this._tone({ type: 'sawtooth', freqStart: 380, freqEnd: 170, duration: 0.24, gain: 0.16, delay: 0.11 });
   }
 
   litterBox() {
