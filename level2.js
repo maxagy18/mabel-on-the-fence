@@ -1185,22 +1185,45 @@ class Level2Controller {
     ];
     this.renderer.drawFence(ctx, w, h, segs, fy, 0);
 
-    // Level 1 cameos on the left side of the couch: potted cactus, thorny rose, scurrying lizard & flying birds!
+    // Level 1 cameos densely spread across the left side of the couch: varied plants, lizards & a flock of birds!
     const leftY = fy - 36;
-    this.renderer.drawPlant(ctx, { x: midStart - 135, w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
-    this.renderer.drawPlant(ctx, { x: midStart - 290, w: 56, h: 58, kind: 'rose', phase: 1.8 }, leftY, this.time);
-    const lizX = midStart - 205 + Math.sin(this.time * 1.4) * 24;
-    this.renderer.drawLizard(ctx, { x: lizX, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }, leftY, this.time);
-    this.renderer.drawBird(
-      ctx,
-      { x: ((midStart - 90 - this.time * 55) % (w + 180) + (w + 180)) % (w + 180) - 90, y: leftY - 145 + Math.sin(this.time * 3) * 14, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false },
-      this.time
-    );
-    this.renderer.drawBird(
-      ctx,
-      { x: ((midStart - 260 - this.time * 72) % (w + 180) + (w + 180)) % (w + 180) - 90, y: leftY - 210 + Math.cos(this.time * 3.4) * 16, flapSpeed: 18, phase: 2.1, species: 'cardinal', isGolden: false },
-      this.time
-    );
+    const leftPlants = [
+      { dx: -48,  w: 50, h: 52, kind: 'agave',  phase: 0.2 },
+      { dx: -152, w: 46, h: 66, kind: 'cactus', phase: 0.7 },
+      { dx: -256, w: 56, h: 58, kind: 'rose',   phase: 1.5 },
+      { dx: -362, w: 52, h: 56, kind: 'agave',  phase: 2.3 },
+      { dx: -468, w: 48, h: 68, kind: 'cactus', phase: 3.1 },
+      { dx: -572, w: 54, h: 56, kind: 'rose',   phase: 4.0 }
+    ];
+    for (const p of leftPlants) {
+      this.renderer.drawPlant(ctx, { x: midStart + p.dx, w: p.w, h: p.h, kind: p.kind, phase: p.phase }, leftY, this.time);
+    }
+
+    const leftLizards = [
+      { dx: -100, amp: 18, spd: 1.6, phase: 0.3 },
+      { dx: -204, amp: 20, spd: 1.4, phase: 1.5 },
+      { dx: -310, amp: 20, spd: 1.8, phase: 2.7 },
+      { dx: -416, amp: 18, spd: 1.5, phase: 3.9 },
+      { dx: -520, amp: 18, spd: 1.7, phase: 5.1 }
+    ];
+    for (const l of leftLizards) {
+      const lx = midStart + l.dx + Math.sin(this.time * l.spd + l.phase) * l.amp;
+      this.renderer.drawLizard(ctx, { x: lx, facing: 1, phase: l.phase, climbing: false, climbDir: 0 }, leftY, this.time);
+    }
+
+    const birdSpan = 640;
+    const leftBirds = [
+      { offset: 40,  dy: -92,  spd: 52, flap: 16, phase: 0.4, species: 'bluebird', isGolden: false },
+      { offset: 175, dy: -148, spd: 66, flap: 18, phase: 1.3, species: 'cardinal', isGolden: false },
+      { offset: 310, dy: -115, spd: 58, flap: 17, phase: 2.4, species: 'finch',    isGolden: false },
+      { offset: 445, dy: -182, spd: 74, flap: 19, phase: 3.6, species: 'bluebird', isGolden: false },
+      { offset: 565, dy: -215, spd: 62, flap: 18, phase: 4.8, species: 'finch',    isGolden: true  }
+    ];
+    for (const b of leftBirds) {
+      const bx = midStart + 35 - (((b.offset + this.time * b.spd) % birdSpan + birdSpan) % birdSpan);
+      const by = leftY + b.dy + Math.sin(this.time * 3.1 + b.phase) * 12;
+      this.renderer.drawBird(ctx, { x: bx, y: by, flapSpeed: b.flap, phase: b.phase, species: b.species, isGolden: b.isGolden }, this.time);
+    }
 
     // Draw couch sitting completely flat on the middle fence section
     this.renderer.drawIntroCouchAndBucket(ctx, { mode: 'title', cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx, couchAlpha: 1 } }, this.time);
