@@ -24,6 +24,10 @@ class Level2Controller {
 
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
+    this.dropQueued = false;
+    this.lastDownTapT = -10;
+    this.tiredWarned = false;
+    this.fatWarned = false;
 
     this.cam = { x: 0, y: 0 };
     this.popups = [];
@@ -50,6 +54,8 @@ class Level2Controller {
       weight: 10,
       displayFatness: 0,
       bonkCooldown: 0,
+      dropPlatId: -1,
+      dropTimer: 0,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
@@ -315,7 +321,17 @@ class Level2Controller {
       if (!this.active) return;
       if (e.code === 'KeyA' || e.code === 'ArrowLeft') this.keys.left = true;
       if (e.code === 'KeyD' || e.code === 'ArrowRight') this.keys.right = true;
-      if (e.code === 'KeyS' || e.code === 'ArrowDown') this.keys.down = true;
+      if (e.code === 'KeyS' || e.code === 'ArrowDown') {
+        if (!e.repeat) {
+          if (this.time - this.lastDownTapT < 0.32) {
+            this.dropQueued = true;
+            this.lastDownTapT = -10;
+          } else {
+            this.lastDownTapT = this.time;
+          }
+        }
+        this.keys.down = true;
+      }
       if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') {
         if (!e.repeat) {
           this.jumpQueued = true;
@@ -372,6 +388,10 @@ class Level2Controller {
     this.phase = playIntro ? 'intro' : 'play';
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
+    this.dropQueued = false;
+    this.lastDownTapT = -10;
+    this.tiredWarned = false;
+    this.fatWarned = false;
     this.popups = [];
     this.pawprints = [];
     this.nextPawId = 1;
@@ -397,6 +417,8 @@ class Level2Controller {
       weight: 10,
       displayFatness: 0,
       bonkCooldown: 0,
+      dropPlatId: -1,
+      dropTimer: 0,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
@@ -479,6 +501,10 @@ class Level2Controller {
     this.paused = paused;
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
+    this.dropQueued = false;
+    this.lastDownTapT = -10;
+    this.tiredWarned = false;
+    this.fatWarned = false;
     this.sound.setMusicPaused(paused);
   }
 
@@ -501,9 +527,11 @@ class Level2Controller {
     if (stamEl) {
       const pct = Math.max(0, Math.min(100, this.cat.stamina));
       stamEl.style.width = `${pct.toFixed(1)}%`;
-      stamEl.style.background = pct < 25
+      stamEl.style.background = pct < 28
         ? 'linear-gradient(90deg, #ff4757, #ff7b89)'
         : (pct < 50 ? 'linear-gradient(90deg, #ffa502, #ffd166)' : 'linear-gradient(90deg, #52e5a8, #8ef5d0)');
+      const stamPill = stamEl.closest('.l2-bar-pill');
+      if (stamPill) stamPill.classList.toggle('l2-warn-pulse', pct <= 28);
     }
     if (wtEl && wtValEl) {
       const wPct = Math.max(0, Math.min(100, ((this.cat.weight - 10) / (this.maxWeight - 10)) * 100));
@@ -512,18 +540,20 @@ class Level2Controller {
         ? 'linear-gradient(90deg, #ff4757, #ff6b81)'
         : (this.cat.weight >= this.requiredBreakWeight ? 'linear-gradient(90deg, #6ef7b7, #38d9a9)' : 'linear-gradient(90deg, #ffd166, #ff9f43)');
       wtValEl.textContent = `${Math.round(this.cat.weight)} LBS`;
+      const wtPill = wtEl.closest('.l2-bar-pill');
+      if (wtPill) wtPill.classList.toggle('l2-warn-pulse', this.cat.weight >= 26);
     }
     if (hintEl) {
-      if (this.crackedWindow.unlocked) {
+      if (this.cat.stamina <= 28) {
+        hintEl.textContent = '⚠ GETTING TOO TIRED! Eat cat treats before you fall asleep!';
+      } else if (this.cat.weight >= 26) {
+        hintEl.textContent = '⚠ ALMOST TOO FAT! Use a litter box before hitting 30 lbs!';
+      } else if (this.crackedWindow.unlocked) {
         hintEl.textContent = this.cat.weight >= this.requiredBreakWeight
           ? 'Cracked Window ahead → Jump through to SMASH OUT!'
           : `Cracked Window ahead → Reach ${this.requiredBreakWeight}+ lbs to break through!`;
-      } else if (this.cat.stamina < 28) {
-        hintEl.textContent = 'Getting sleepy! Eat cat treats to restore stamina!';
-      } else if (this.cat.weight >= 26) {
-        hintEl.textContent = 'Almost too fat! Use a litter box before hitting 30 lbs!';
       } else {
-        hintEl.textContent = `Eat treats for ${this.targetScore.toLocaleString()} pts • Stay awake & under 30 lbs!`;
+        hintEl.textContent = `Eat treats (${this.targetScore.toLocaleString()} pts) • S + Space / Double-tap S: Drop down`;
       }
     }
   }
@@ -1001,8 +1031,39 @@ class Level2Controller {
         if (Math.abs(cat.vx) < 4) cat.vx = 0;
       }
 
+      if (cat.dropTimer > 0) {
+        cat.dropTimer = Math.max(0, cat.dropTimer - dt);
+        if (cat.dropTimer <= 0) cat.dropPlatId = -1;
+      }
+
       if (cat.onGround) cat.coyote = 0.11;
       else cat.coyote = Math.max(0, cat.coyote - dt);
+
+      // Drop down to lower cat-tree levels via (S + Space/W) OR double-tapping S/Down!
+      const wantsDrop = this.dropQueued || (this.jumpQueued && this.keys.down);
+      if (wantsDrop && cat.onGround) {
+        this.dropQueued = false;
+        const standingPlat = this.platforms.find(
+          (p) => Math.abs(cat.y - p.y) <= 6 && cat.x >= p.x - 14 && cat.x <= p.x + p.w + 14
+        );
+        const hasLowerPerch = standingPlat && this.platforms.some(
+          (p) => p.id !== standingPlat.id && p.y > standingPlat.y + 10 && cat.x >= p.x - 42 && cat.x <= p.x + p.w + 42
+        );
+        if (hasLowerPerch) {
+          this.jumpQueued = false;
+          cat.dropPlatId = standingPlat.id;
+          cat.dropTimer = 0.24;
+          cat.onGround = false;
+          cat.coyote = 0;
+          cat.y += 4;
+          cat.vy = 115;
+          cat.scaleX = 0.9;
+          cat.scaleY = 1.12;
+          this.sound.carpetJump();
+        }
+      } else {
+        this.dropQueued = false;
+      }
 
       if (this.jumpQueued) {
         this.jumpQueued = false;
@@ -1026,6 +1087,7 @@ class Level2Controller {
     cat.onGround = false;
     if (cat.vy >= 0) {
       for (const p of this.platforms) {
+        if (cat.dropTimer > 0 && p.id === cat.dropPlatId) continue;
         if (cat.x >= p.x - 12 && cat.x <= p.x + p.w + 12) {
           if (prevY <= p.y + 12 && cat.y >= p.y) {
             cat.y = p.y;
@@ -1055,6 +1117,18 @@ class Level2Controller {
     const moving = Math.abs(cat.vx) > 25 || !cat.onGround;
     const drainRate = moving ? 6.4 : 3.6;
     cat.stamina = Math.max(0, cat.stamina - drainRate * dt);
+    if (cat.stamina <= 28 && !this.tiredWarned) {
+      this.tiredWarned = true;
+      this.addPopup(cat.x, cat.y - 54, '⚠ GETTING SLEEPY! EAT TREATS!', '#ff6b81', 19);
+    } else if (cat.stamina > 36) {
+      this.tiredWarned = false;
+    }
+    if (cat.weight >= 26 && !this.fatWarned) {
+      this.fatWarned = true;
+      this.addPopup(cat.x, cat.y - 54, '⚠ TOO FULL! FIND LITTER BOX!', '#ff8fab', 19);
+    } else if (cat.weight < 24) {
+      this.fatWarned = false;
+    }
     if (cat.stamina <= 0) {
       this._startSleepFail('tired');
       return;
@@ -2289,6 +2363,16 @@ class Level2Controller {
       ctx.font = "700 13px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText('PLAYING!', cat.x, cat.y - 42);
+    } else if (this.phase === 'play' && (cat.stamina <= 28 || cat.weight >= 26)) {
+      const blink = 0.6 + 0.4 * Math.sin(this.time * 9);
+      const warnText = cat.stamina <= 28 ? '⚠ SLEEPY! EAT TREATS!' : '⚠ TOO FAT! LITTER BOX!';
+      ctx.save();
+      ctx.globalAlpha = blink;
+      ctx.fillStyle = cat.stamina <= 28 ? '#ff6b81' : '#ff8fab';
+      ctx.font = "700 13px 'Fredoka', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText(warnText, cat.x, cat.y - 44);
+      ctx.restore();
     }
 
     if (this.phase === 'intro') {
