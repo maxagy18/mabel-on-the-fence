@@ -1166,3 +1166,18 @@ kbd {
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
 }
+
+@keyframes l2WarnPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(255, 71, 87, 0.45), 0 0 10px rgba(255, 71, 87, 0.35);
+    border-color: rgba(255, 92, 122, 0.85);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(255, 71, 87, 0.95), 0 0 18px rgba(255, 71, 87, 0.75);
+    border-color: #ff6b81;
+  }
+}
+
+.l2-warn-pulse {
+  animation: l2WarnPulse 0.75s ease-in-out infinite;
+}
