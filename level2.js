@@ -732,19 +732,22 @@ class Level2Controller {
     ctx.fillStyle = 'rgba(255, 230, 200, 0.14)';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 4);
 
-    // Bright cozy house windows showing live real-time sky (morning -> sunset -> night), curtains & sunbeams!
-    const winPal = this.renderer.getPalette(window.getDayPhase ? window.getDayPhase() : 0);
-    for (let wx = 440; wx < this.worldW - 360; wx += 580) {
-      // Soft window sunbeam shaft
-      ctx.fillStyle = winPal.isNight ? 'rgba(170, 205, 255, 0.04)' : 'rgba(255, 236, 178, 0.055)';
-      ctx.beginPath();
-      ctx.moveTo(wx, 105);
-      ctx.lineTo(wx + 150, 105);
-      ctx.lineTo(wx + 240, this.floorY);
-      ctx.lineTo(wx + 70, this.floorY);
-      ctx.closePath();
-      ctx.fill();
+    // Bright cozy house windows showing live real-time sky (morning -> sunset -> twilight -> night),
+    // with window light shafts & glass color matching the exact time of day outside!
+    const dayPhase = window.getDayPhase ? window.getDayPhase() : 0;
+    const winPal = this.renderer.getPalette(dayPhase);
 
+    // Compute realistic window light-beam color & intensity parallel to the live time of day!
+    let beamColor = 'rgba(255, 244, 198, 0.14)'; // Crisp golden morning sunlight
+    if (dayPhase >= 0.65 && dayPhase < 1.65) {
+      beamColor = 'rgba(255, 166, 106, 0.16)';   // Warm orange-amber sunset light
+    } else if (dayPhase >= 1.65 && dayPhase < 2.55) {
+      beamColor = 'rgba(196, 138, 245, 0.09)';   // Soft purple-rose twilight glow
+    } else if (dayPhase >= 2.55 && dayPhase < 3.55) {
+      beamColor = 'rgba(156, 202, 255, 0.11)';   // Cool silvery-blue moonlight
+    }
+
+    for (let wx = 440; wx < this.worldW - 360; wx += 580) {
       // Live real-time sky glass pane
       const wGrad = ctx.createLinearGradient(wx, 105, wx, 295);
       wGrad.addColorStop(0, winPal.top);
@@ -752,6 +755,35 @@ class Level2Controller {
       wGrad.addColorStop(1, winPal.bot);
       ctx.fillStyle = wGrad;
       ctx.fillRect(wx, 105, 150, 190);
+
+      // Show stars through the window at twilight/night, or soft sunlit glow during morning/sunset!
+      if (winPal.starAlpha > 0.05) {
+        ctx.fillStyle = `rgba(255, 250, 232, ${winPal.starAlpha * 0.85})`;
+        ctx.beginPath();
+        ctx.arc(wx + 32, 136, 1.8, 0, Math.PI * 2);
+        ctx.arc(wx + 112, 152, 1.5, 0, Math.PI * 2);
+        ctx.arc(wx + 58, 178, 1.4, 0, Math.PI * 2);
+        ctx.arc(wx + 124, 128, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = winPal.sunGlow;
+        ctx.beginPath();
+        ctx.arc(wx + 110, 148, 34, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Diagonal light shaft streaming into the house, colored by the exact live time of day!
+      const beamGrad = ctx.createLinearGradient(wx + 75, 105, wx + 155, this.floorY);
+      beamGrad.addColorStop(0, beamColor);
+      beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.beginPath();
+      ctx.moveTo(wx, 105);
+      ctx.lineTo(wx + 150, 105);
+      ctx.lineTo(wx + 250, this.floorY);
+      ctx.lineTo(wx + 65, this.floorY);
+      ctx.closePath();
+      ctx.fill();
 
       // Cute curtains framing left & right of window
       ctx.fillStyle = '#8c3b55';
@@ -885,10 +917,15 @@ class Level2Controller {
     // Cat-themed walls & decor!
     this._drawCatThemedWalls(ctx);
 
-    // Entry window on top-left (where Mabel jumped in!)
-    ctx.fillStyle = 'rgba(120, 210, 255, 0.25)';
+    // Entry window on top-left (where Mabel jumped in!) synced to live outside sky!
+    const entryPal = this.renderer.getPalette(window.getDayPhase ? window.getDayPhase() : 0);
+    const eGrad = ctx.createLinearGradient(95, 140, 95, 280);
+    eGrad.addColorStop(0, entryPal.top);
+    eGrad.addColorStop(0.6, entryPal.mid);
+    eGrad.addColorStop(1, entryPal.bot);
+    ctx.fillStyle = eGrad;
     ctx.fillRect(95, 140, 110, 140);
-    ctx.strokeStyle = '#d9c2a3';
+    ctx.strokeStyle = '#efe2cc';
     ctx.lineWidth = 6;
     ctx.strokeRect(95, 140, 110, 140);
 
