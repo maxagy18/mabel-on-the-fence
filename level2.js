@@ -81,18 +81,6 @@ class Level2Controller {
       { id: 30, x: 5120, y: 255, w: 260, h: 18, color: '#f2d9be', postX: 5250, tree: 13 }
     ];
 
-    // 8 Carpeted Cat-Tree Crawl Tunnels / Condo Cubbies (hold S / Down to crawl through & hide!)
-    this.tunnels = [
-      { x: 480, y: 425, w: 128, h: 42, color: '#b56c78' },
-      { x: 990, y: 455, w: 132, h: 42, color: '#6b9487' },
-      { x: 1300, y: 425, w: 132, h: 42, color: '#8f74a8' },
-      { x: 1835, y: 305, w: 126, h: 42, color: '#b8865b' },
-      { x: 2660, y: 435, w: 132, h: 42, color: '#b56c78' },
-      { x: 3495, y: 435, w: 132, h: 42, color: '#6b9487' },
-      { x: 3825, y: 380, w: 128, h: 42, color: '#8f74a8' },
-      { x: 4350, y: 440, w: 132, h: 42, color: '#b8865b' }
-    ];
-
     // Ordered chain of real cat-tree platforms that the raccoon walks & jumps across!
     this.racPlatformRoute = [2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29];
 
@@ -241,7 +229,7 @@ class Level2Controller {
     if (playIntro) {
       this.sound.stopMusic();
     } else {
-      this.sound.startMusic();
+      this.sound.startLevel2Music();
     }
   }
 
@@ -258,15 +246,6 @@ class Level2Controller {
 
   addPopup(x, y, text, color = '#fff', size = 22) {
     this.popups.push({ x, y, vy: -52, text, color, size, life: 1.15, maxLife: 1.15 });
-  }
-
-  _isInsideTunnel(x, y) {
-    for (const t of this.tunnels) {
-      if (x > t.x + 8 && x < t.x + t.w - 8 && Math.abs(y - t.y) < 12) {
-        return t;
-      }
-    }
-    return null;
   }
 
   _triggerFail(title, sub) {
@@ -461,7 +440,7 @@ class Level2Controller {
       }
       if (this.introT >= 5.25) {
         this.phase = 'play';
-        this.sound.startMusic();
+        this.sound.startLevel2Music();
       }
       return;
     }
@@ -472,9 +451,8 @@ class Level2Controller {
     cat.scaleX += (1 - cat.scaleX) * Math.min(1, dt * 12);
     cat.scaleY += (1 - cat.scaleY) * Math.min(1, dt * 12);
 
-    const inTunnel = this._isInsideTunnel(cat.x, cat.y);
-    cat.crawling = Boolean(this.keys.down || inTunnel);
-    cat.hidden = Boolean(inTunnel && cat.onGround);
+    cat.crawling = Boolean(this.keys.down);
+    cat.hidden = false;
 
     const moveDir = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
     const maxSpeed = cat.crawling ? 175 : 315;
@@ -492,35 +470,21 @@ class Level2Controller {
 
     if (this.jumpQueued) {
       this.jumpQueued = false;
-      if ((cat.onGround || cat.coyote > 0) && !inTunnel) {
+      if (cat.onGround || cat.coyote > 0) {
         cat.vy = -665;
         cat.onGround = false;
         cat.coyote = 0;
         cat.scaleX = 0.84;
         cat.scaleY = 1.22;
-        this.sound.jump();
+        this.sound.carpetJump();
       }
     }
 
+    const wasOnGround = cat.onGround;
     const prevY = cat.y;
     cat.vy += 1750 * dt;
     cat.x = Math.max(40, Math.min(this.worldW - 40, cat.x + cat.vx * dt));
     cat.y += cat.vy * dt;
-
-    // Require holding S (crawl) to enter a low cat-tree crawl tunnel
-    if (!this.keys.down && !inTunnel) {
-      for (const t of this.tunnels) {
-        if (Math.abs(cat.y - t.y) < 14) {
-          if (cat.x > t.x - 16 && cat.x < t.x + 12 && cat.vx > 0) {
-            cat.x = t.x - 16;
-            cat.vx = 0;
-          } else if (cat.x < t.x + t.w + 16 && cat.x > t.x + t.w - 12 && cat.vx < 0) {
-            cat.x = t.x + t.w + 16;
-            cat.vx = 0;
-          }
-        }
-      }
-    }
 
     cat.onGround = false;
     if (cat.vy >= 0) {
@@ -530,6 +494,11 @@ class Level2Controller {
             cat.y = p.y;
             cat.vy = 0;
             cat.onGround = true;
+            if (!wasOnGround) {
+              cat.scaleX = 1.2;
+              cat.scaleY = 0.82;
+              this.sound.carpetLand();
+            }
             break;
           }
         }
@@ -578,10 +547,10 @@ class Level2Controller {
       }
 
       // Only actually touching the cat ends Level 2!
-      if (!cat.hidden && dist < 44) {
+      if (dist < 44) {
         rac.alert = true;
         this.sound.dogBark(true);
-        this._triggerFail('THE RACCOON CAUGHT YOU!', 'Run away or hide inside a cat-tree crawl tunnel (hold S) when he spots you!');
+        this._triggerFail('THE RACCOON CAUGHT YOU!', 'Outrun him across the upper and lower cat-tree perches to reach the exit window!');
         return;
       }
     }
@@ -803,14 +772,6 @@ class Level2Controller {
       }
     }
 
-    // Draw Cat-Tree Crawl Tunnel interiors
-    for (const t of this.tunnels) {
-      ctx.fillStyle = '#241a2e';
-      ctx.beginPath();
-      ctx.roundRect(t.x, t.y - t.h, t.w, t.h, [18, 18, 2, 2]);
-      ctx.fill();
-    }
-
     // Draw Raccoon walking/jumping on the cat trees + vision cone!
     if (this.raccoon.active) {
       const r = this.raccoon;
@@ -866,26 +827,6 @@ class Level2Controller {
       this.time
     );
     ctx.restore();
-
-    // Draw Cat-Tree Crawl Tunnel roofs OVER Mabel
-    for (const t of this.tunnels) {
-      ctx.save();
-      ctx.fillStyle = t.color;
-      ctx.globalAlpha = cat.hidden && this._isInsideTunnel(cat.x, cat.y) === t ? 0.62 : 0.94;
-      ctx.beginPath();
-      ctx.roundRect(t.x, t.y - t.h - 10, t.w, 16, [12, 12, 2, 2]);
-      ctx.fill();
-      ctx.fillRect(t.x, t.y - t.h, 12, t.h);
-      ctx.fillRect(t.x + t.w - 12, t.y - t.h, 12, t.h);
-      ctx.restore();
-    }
-
-    if (cat.hidden) {
-      ctx.fillStyle = '#6ef7b7';
-      ctx.font = "700 15px 'Fredoka', sans-serif";
-      ctx.textAlign = 'center';
-      ctx.fillText('HIDDEN!', cat.x, cat.y - 54);
-    }
 
     if (this.phase === 'intro') {
       ctx.fillStyle = 'rgba(20, 16, 36, 0.8)';
