@@ -296,20 +296,24 @@
     return Math.round(state.width * (state.width < 560 ? 0.42 : 0.46));
   }
 
-  function setCameraImmediate(zoom, worldX, worldY) {
+  function getTitleScreenX() {
+    return state.width < 760 ? state.width * 0.24 : state.width * 0.16;
+  }
+
+  function setCameraImmediate(zoom, worldX, worldY, screenX = state.width * 0.5) {
     state.camera.zoom = zoom;
     state.camera.worldX = worldX;
     state.camera.worldY = worldY;
-    state.camera.screenX = state.width * 0.5;
+    state.camera.screenX = screenX;
     state.camera.screenY = state.height * 0.64;
   }
 
-  function lerpCamera(targetZoom, targetWorldX, targetWorldY, rate, dt) {
+  function lerpCamera(targetZoom, targetWorldX, targetWorldY, rate, dt, targetScreenX = state.width * 0.5) {
     const k = 1 - Math.exp(-rate * dt);
     state.camera.zoom += (targetZoom - state.camera.zoom) * k;
     state.camera.worldX += (targetWorldX - state.camera.worldX) * k;
     state.camera.worldY += (targetWorldY - state.camera.worldY) * k;
-    state.camera.screenX = state.width * 0.5;
+    state.camera.screenX += (targetScreenX - state.camera.screenX) * k;
     state.camera.screenY = state.height * 0.64;
   }
 
@@ -343,7 +347,7 @@
         couchX: state.cat.x,
         couchAlpha: 1
       };
-      setCameraImmediate(1.85, state.cat.x, state.catFenceY - 68);
+      setCameraImmediate(1.55, state.cat.x, state.catFenceY - 68, getTitleScreenX());
     }
     if (state.cat.onGround || state.mode === 'title') {
       state.cat.y = state.catFenceY;
@@ -656,7 +660,6 @@
     };
     state.cat.y = state.catFenceY - 40;
     state.cat.onGround = false;
-    setCameraImmediate(1.85, state.cat.x, state.catFenceY - 68);
     titleScreen.classList.add('hidden');
     pauseScreen.classList.add('hidden');
     gameoverScreen.classList.add('hidden');
@@ -1215,13 +1218,13 @@
       state.catFenceY = getFenceYAt(state.cat.x);
       const cat = state.cat;
 
-      // One clean, continuous zoom-out from close-up (1.85x) on the couch down to 1.0x!
+      // One clean, continuous pan to center & zoom-out from close-up on the couch down to 1.0x!
       const zoomOutProg = Math.min(1, Math.max(0, (intro.t - 0.35) / 1.85));
       const smooth = zoomOutProg * zoomOutProg * (3 - 2 * zoomOutProg);
-      const targetZoom = 1.85 - smooth * 0.85;
+      const targetZoom = 1.75 - smooth * 0.75;
       const targetWorldX = intro.couchX + smooth * (getCatCenterX() - intro.couchX + 24);
       const targetWorldY = state.catFenceY - 68;
-      lerpCamera(targetZoom, targetWorldX, targetWorldY, 6, dt);
+      lerpCamera(targetZoom, targetWorldX, targetWorldY, 5.5, dt, state.width * 0.5);
 
       if (intro.t >= 1.35 && !intro.splashed) {
         intro.splashed = true;
@@ -1320,7 +1323,7 @@
         state.intro.couchX = state.cat.x;
         state.intro.couchAlpha = 1;
       }
-      lerpCamera(1.85, state.cat.x, state.catFenceY - 68, 5, dt);
+      lerpCamera(1.55, state.cat.x, state.catFenceY - 68, 5, dt, getTitleScreenX());
       state.phaseFloat += dt * 0.02;
       updateParticles(dt);
       updatePopups(dt);
