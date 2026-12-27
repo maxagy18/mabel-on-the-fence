@@ -115,11 +115,12 @@
   }
 
   const state = {
-    mode: 'title', // 'title' | 'intro' | 'playing' | 'paused' | 'gameover' | 'victory' | 'shop'
+    mode: 'title', // 'title' | 'intro' | 'playing' | 'outro' | 'paused' | 'gameover' | 'victory' | 'shop'
     gameMode: 'story', // 'story' (beat Level 1 at 100k) | 'endless' (play forever on Level 1)
     skinId: shop.equipped,
     runTreats: 0,
     intro: null,
+    outro: null,
     camera: {
       zoom: 1.55,
       worldX: 200,
@@ -208,7 +209,7 @@
     nextLitterDist: 8500,
     nextHazardDist: 700,
     movingHazardsAnnounced: false,
-    endless100kAnnounced: false
+    reached100k: false
   };
 
   bestValEl.textContent = state.bestScore.toLocaleString();
@@ -611,7 +612,8 @@
     state.nextLitterDist = 7500 + Math.random() * 5500;
     state.nextHazardDist = 650;
     state.movingHazardsAnnounced = false;
-    state.endless100kAnnounced = false;
+    state.reached100k = false;
+    state.outro = null;
 
     initFenceSegments();
     state.playTime = 0;
@@ -904,6 +906,30 @@
     summaryBirds.textContent = state.birdsEaten;
     summaryWeight.textContent = `${getCatWeightLbs()} lbs`;
     summaryDistance.textContent = `${Math.floor(state.distance / 18)}m`;
+  }
+
+  function start100kCouchOutro() {
+    state.reached100k = true;
+    state.mode = 'outro';
+    state.hawkCarry = null;
+    state.plants = [];
+    state.hazards = [];
+    state.birds = [];
+    state.hawks = [];
+    state.catFenceY = getFenceYAt(state.cat.x);
+    state.dog.active = false;
+    sound.victory();
+
+    const couchX = state.cat.x + 110;
+    state.outro = {
+      t: 0,
+      startCatX: state.cat.x,
+      startCatY: state.cat.y,
+      couchX,
+      racX: state.cat.x - 165,
+      targetRacX: couchX - 115,
+      spoke: false
+    };
   }
 
   function triggerLevelComplete() {
@@ -1413,6 +1439,73 @@
       return;
     }
 
+    // 100,000 Couch Victory / Milestone Outro (happens in BOTH modes!)
+    if (state.mode === 'outro' && state.outro) {
+      const outro = state.outro;
+      outro.t += dt;
+      state.catFenceY = getFenceYAt(outro.couchX);
+      const cat = state.cat;
+
+      // Smoothly frame the couch & sitting raccoon
+      lerpCamera(1.48, outro.couchX - 24, state.catFenceY - 68, 3.5, dt, state.width * 0.5);
+
+      if (outro.t < 0.95) {
+        // Cat arcs gracefully through the air onto the couch cushions!
+        const p = Math.min(1, outro.t / 0.95);
+        const arc = Math.sin(p * Math.PI) * 110;
+        cat.x = outro.startCatX + (outro.couchX - outro.startCatX) * p;
+        cat.y = outro.startCatY * (1 - p) + (state.catFenceY - 40) * p - arc;
+        cat.onGround = false;
+        cat.vy = (0.5 - p) * 500;
+        cat.runPhase += dt * 14;
+      } else {
+        // Curled up sleeping on the couch!
+        cat.x = outro.couchX;
+        cat.y = state.catFenceY - 40;
+        cat.vy = 0;
+        cat.onGround = true;
+      }
+
+      // Raccoon trots up beside the couch and sits down!
+      const rp = Math.min(1, outro.t / 1.25);
+      const rEase = 1 - Math.pow(1 - rp, 3);
+      outro.racX = (outro.startCatX - 165) + (outro.targetRacX - (outro.startCatX - 165)) * rEase;
+
+      if (outro.t >= 1.35 && !outro.spoke) {
+        outro.spoke = true;
+        sound.dogBark(false);
+      }
+
+      updateParticles(dt);
+      updatePopups(dt);
+      updateHUD();
+
+      if (outro.t >= 3.85) {
+        if (state.gameMode === 'story') {
+          state.outro = null;
+          triggerLevelComplete();
+        } else {
+          // Endless Mode: hop right back off the couch and keep running forever!
+          const savedCouchX = outro.couchX;
+          state.outro = null;
+          state.mode = 'playing';
+          state.intro = { couchX: savedCouchX, couchAlpha: 1, onTitleCouch: false };
+          cat.x = getCatCenterX();
+          cat.y = state.catFenceY;
+          cat.vy = -420;
+          cat.onGround = false;
+          cat.jumpsLeft = 1;
+          cat.invulnTimer = 2.0;
+          state.dog.active = true;
+          state.dog.offset = -220;
+          state.dog.stunTimer = 0;
+          sound.dogBark(true);
+          addPopup(cat.x, cat.y - 96, '100,000! KEEP GOING!!', '#ffe066', 26);
+        }
+      }
+      return;
+    }
+
     // Title screen / shop-from-title: close-up camera on cat sleeping peacefully on the couch!
     if (state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch)) {
       state.catFenceY = getFenceYAt(state.cat.x);
@@ -1482,16 +1575,10 @@
     state.score += dx * 0.045;
     state.phaseFloat = (state.distance / 5200) % 4;
 
-    // 100,000 Score Milestone: Beat Level 1 in Mabel's Revenge story mode, or keep going in Endless mode!
-    if (state.score >= 100000) {
-      if (state.gameMode === 'story') {
-        triggerLevelComplete();
-        return;
-      } else if (!state.endless100kAnnounced) {
-        state.endless100kAnnounced = true;
-        sound.victory();
-        addPopup(state.cat.x + 20, state.cat.y - 110, '100,000! ENDLESS LEGEND!', '#ffe066', 26);
-      }
+    // 100,000 Score Milestone: Trigger the couch sleep + raccoon "Just you wait..." cutscene in BOTH modes!
+    if (state.score >= 100000 && !state.reached100k) {
+      start100kCouchOutro();
+      return;
     }
 
     // 50,000 Score Milestone: Moving Hazards Begin!
