@@ -446,9 +446,9 @@ class Level2Controller {
     }
   }
 
-  _getZoom(viewH) {
-    // Scale cleanly to viewport height so the ceiling sits at the top & floor sits at the bottom with zero empty space!
-    return Math.max(0.95, viewH / 700);
+  _getZoom() {
+    // Exact same zoom as Level 1 while running (1.16x)!
+    return 1.16;
   }
 
   update(dt, viewW, viewH) {
