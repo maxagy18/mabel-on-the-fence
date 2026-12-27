@@ -1358,7 +1358,12 @@
 
     const baseSpeed = Math.min(720, 385 + state.distance * 0.0085);
     const slowMult = state.cat.slowTimer > 0 ? 0.68 : 1.0;
-    const boostMult = state.cat.boostTimer > 0 ? 1.35 : 1.0;
+    let boostStrength = 0;
+    if (state.cat.boostTimer > 0) {
+      const fade = Math.min(1, state.cat.boostTimer / 1.1);
+      boostStrength = fade * fade * (3 - 2 * fade);
+    }
+    const boostMult = 1 + 0.35 * boostStrength;
     state.speed = state.hawkCarry ? baseSpeed * 1.48 : baseSpeed * slowMult * boostMult;
     const dx = state.speed * dt;
     state.scroll += dx;
@@ -1625,7 +1630,7 @@
           cat.maxFarts = 0;
           cat.animalsSinceFart = 0;
           cat.slowTimer = 0;
-          cat.boostTimer = 2.2;
+          cat.boostTimer = 2.4;
           cat.coyoteTimer = 0.14;
           cat.jumpsLeft = 1;
           cat.scaleX = 1.24;
@@ -1803,7 +1808,8 @@
         dog.runPhase += dt * 7;
       } else if (state.hawkCarry || cat.boostTimer > 0) {
         // Pulling ahead while soaring on the rare hawk or zooming from a litter box boost!
-        dog.offset -= (state.hawkCarry ? 36 : 44) * dt;
+        const pushRate = state.hawkCarry ? 36 : (44 * Math.min(1, cat.boostTimer / 1.1));
+        dog.offset -= pushRate * dt;
         dog.runPhase += dt * 16;
       } else {
         // Dog matches the cat's speed until the cat eats its first lizard or bird,
