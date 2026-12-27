@@ -1636,6 +1636,7 @@
           cat.animalsSinceFart = 0;
           cat.slowTimer = 0;
           cat.boostTimer = 2.4;
+          cat.invulnTimer = Math.max(cat.invulnTimer, 1.0);
           cat.coyoteTimer = 0.14;
           cat.jumpsLeft = 1;
           cat.scaleX = 1.24;
