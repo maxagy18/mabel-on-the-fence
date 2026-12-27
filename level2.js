@@ -446,6 +446,11 @@ class Level2Controller {
     }
   }
 
+  _getZoom(viewH) {
+    // Scale cleanly to viewport height so the ceiling sits at the top & floor sits at the bottom with zero empty space!
+    return Math.max(0.95, viewH / 700);
+  }
+
   update(dt, viewW, viewH) {
     if (!this.active || this.paused) return;
     this.time += dt;
@@ -588,13 +593,14 @@ class Level2Controller {
       }
     }
 
-    // Balanced camera (0.90x): centers the room cleanly between ceiling and floor with zero empty space!
-    const effW = viewW / this.zoom;
-    const effH = viewH / this.zoom;
+    // Dynamic room-fit zoom: fills viewport cleanly from ceiling to floor with zero empty space!
+    const z = this._getZoom(viewH);
+    const effW = viewW / z;
+    const effH = viewH / z;
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
     const targetCamY = effH >= this.worldH
       ? (this.worldH - effH) * 0.5
-      : Math.max(0, Math.min(this.worldH - effH, cat.y - effH * 0.55));
+      : Math.max(20, Math.min(this.worldH - effH, cat.y - effH * 0.54));
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
     this.cam.y += (targetCamY - this.cam.y) * (1 - Math.exp(-7 * dt));
   }
@@ -867,12 +873,13 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply balanced camera zoom (0.90x) cleanly centered between ceiling and floor!
-    const effH = viewH / this.zoom;
-    if (this.phase === 'intro' && effH >= this.worldH) {
-      this.cam.y = (this.worldH - effH) * 0.5;
+    // Apply dynamic room-fit zoom so ceiling sits at the top and floor sits at the bottom cleanly!
+    const z = this._getZoom(viewH);
+    const effH = viewH / z;
+    if (this.phase === 'intro') {
+      this.cam.y = Math.max(20, (this.worldH - effH) * 0.5);
     }
-    ctx.scale(this.zoom, this.zoom);
+    ctx.scale(z, z);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
     // Cat-themed walls & decor!
@@ -1082,7 +1089,7 @@ class Level2Controller {
     ctx.restore();
 
     if (this.phase === 'intro') {
-      const effW = viewW / this.zoom;
+      const effW = viewW / z;
       ctx.fillStyle = 'rgba(20, 16, 36, 0.8)';
       ctx.beginPath();
       ctx.roundRect(this.cam.x + effW * 0.5 - 245, this.cam.y + 84, 490, 48, 24);
