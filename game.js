@@ -53,7 +53,7 @@
   const startLevel2Btn = document.getElementById('start-level2-btn');
   const startEndlessBtn = document.getElementById('start-endless-btn');
   const victoryLevel2Btn = document.getElementById('victory-level2-btn');
-  const l2MenuBtn = document.getElementById('l2-menu-btn');
+  const l2PauseBtn = document.getElementById('l2-pause-btn');
   const l2RetryBtn = document.getElementById('l2-retry-btn');
   const l2BackBtn = document.getElementById('l2-back-btn');
   const resumeBtn = document.getElementById('resume-btn');
@@ -896,6 +896,12 @@
   }
 
   function togglePause() {
+    if (state.mode === 'level2' && level2 && level2.phase === 'play') {
+      const nextPaused = !level2.paused;
+      level2.setPaused(nextPaused);
+      pauseScreen.classList.toggle('hidden', !nextPaused);
+      return;
+    }
     if (state.mode === 'playing') {
       state.mode = 'paused';
       sound.setMusicPaused(true);
@@ -2225,7 +2231,7 @@
     } else if (e.code === 'KeyP' || e.code === 'Escape') {
       if (state.mode === 'shop' && e.code === 'Escape') {
         closeShop();
-      } else if (state.mode === 'playing' || state.mode === 'paused') {
+      } else if (state.mode === 'playing' || state.mode === 'paused' || (state.mode === 'level2' && level2 && level2.phase === 'play')) {
         togglePause();
       }
     } else if (e.code === 'Enter' || e.code === 'KeyR') {
@@ -2317,7 +2323,7 @@
   }
   if (startEndlessBtn) startEndlessBtn.addEventListener('click', () => startGame('endless'));
   if (victoryLevel2Btn) victoryLevel2Btn.addEventListener('click', () => startLevel2(true));
-  if (l2MenuBtn) l2MenuBtn.addEventListener('click', returnToTitle);
+  if (l2PauseBtn) l2PauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePause(); });
   if (l2RetryBtn) l2RetryBtn.addEventListener('click', () => startLevel2(false));
   if (l2BackBtn) l2BackBtn.addEventListener('click', returnToTitle);
   resumeBtn.addEventListener('click', togglePause);
