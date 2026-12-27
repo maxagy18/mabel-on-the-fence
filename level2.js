@@ -7,16 +7,20 @@ class Level2Controller {
     this.callbacks = callbacks; // { getSkinId, onVictory, onReturnMenu }
 
     this.active = false;
+    this.paused = false;
     this.phase = 'intro'; // 'intro' | 'play' | 'failed' | 'won'
     this.time = 0;
     this.introT = 0;
     this.clanged = false;
     this.racEntered = false;
 
+    // Panned-out camera zoom (0.78x) so much more of the Cat Tree House fits on screen at once!
+    this.zoom = 0.78;
+
     // Much longer multi-room Cat Tree House!
     this.worldW = 5440;
-    this.worldH = 760;
-    this.floorY = 710;
+    this.worldH = 820;
+    this.floorY = 760;
 
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
@@ -39,53 +43,73 @@ class Level2Controller {
       scaleY: 1
     };
 
-    // 14-Tree Interconnected Cat Tree Mansion (all gaps verified jumpable!)
+    // Dense, multi-layered 14-Tree Cat Tree Mansion with high, mid, and low routes & extra bridges!
     this.platforms = [
-      // Section 1: Entry Porch Trees (0 - 1100)
-      { id: 0, x: 60, y: 470, w: 220, h: 18, color: '#d8b892', postX: 170, tree: 1 },
-      { id: 1, x: 200, y: 355, w: 175, h: 18, color: '#e5c9a8', postX: 280, tree: 1 },
-      { id: 2, x: 425, y: 425, w: 245, h: 18, color: '#c8a686', postX: 545, tree: 2 },
-      { id: 3, x: 470, y: 295, w: 180, h: 18, color: '#dfb99a', postX: 545, tree: 2 },
-      { id: 4, x: 720, y: 370, w: 160, h: 14, color: '#b58458', bridge: true },
-      { id: 5, x: 920, y: 455, w: 260, h: 18, color: '#d6b28f', postX: 1050, tree: 3 },
-      { id: 6, x: 965, y: 325, w: 210, h: 18, color: '#e5c6a8', postX: 1050, tree: 3 },
+      // Section 1: Entry Porch Trees (0 - 1150)
+      { id: 0, x: 50, y: 500, w: 230, h: 18, color: '#d8b892', postX: 165, tree: 1 },
+      { id: 1, x: 190, y: 380, w: 185, h: 18, color: '#e5c9a8', postX: 275, tree: 1 },
+      { id: 2, x: 425, y: 455, w: 245, h: 18, color: '#c8a686', postX: 545, tree: 2 },
+      { id: 3, x: 465, y: 325, w: 185, h: 18, color: '#dfb99a', postX: 545, tree: 2 },
+      { id: 4, x: 720, y: 395, w: 160, h: 14, color: '#b58458', bridge: true },
+      { id: 5, x: 920, y: 480, w: 260, h: 18, color: '#d6b28f', postX: 1050, tree: 3 },
+      { id: 6, x: 960, y: 350, w: 215, h: 18, color: '#e5c6a8', postX: 1050, tree: 3 },
 
       // Section 2: Living Room Towers (1200 - 2350)
-      { id: 7, x: 1235, y: 425, w: 265, h: 18, color: '#cfa984', postX: 1365, tree: 4 },
-      { id: 8, x: 1275, y: 285, w: 200, h: 18, color: '#e0be9c', postX: 1365, tree: 4 },
-      { id: 9, x: 1550, y: 365, w: 165, h: 14, color: '#b58458', bridge: true },
-      { id: 10, x: 1765, y: 445, w: 255, h: 18, color: '#d9b794', postX: 1890, tree: 5 },
-      { id: 11, x: 1810, y: 305, w: 205, h: 18, color: '#e6c9aa', postX: 1890, tree: 5 },
-      { id: 12, x: 2080, y: 390, w: 235, h: 18, color: '#d1ac88', postX: 2195, tree: 6 },
-      { id: 13, x: 2130, y: 255, w: 185, h: 18, color: '#ecd1b4', postX: 2195, tree: 6 },
+      { id: 7, x: 1235, y: 455, w: 265, h: 18, color: '#cfa984', postX: 1365, tree: 4 },
+      { id: 8, x: 1270, y: 315, w: 205, h: 18, color: '#e0be9c', postX: 1365, tree: 4 },
+      { id: 9, x: 1550, y: 390, w: 165, h: 14, color: '#b58458', bridge: true },
+      { id: 10, x: 1765, y: 470, w: 255, h: 18, color: '#d9b794', postX: 1890, tree: 5 },
+      { id: 11, x: 1805, y: 330, w: 210, h: 18, color: '#e6c9aa', postX: 1890, tree: 5 },
+      { id: 12, x: 2080, y: 415, w: 235, h: 18, color: '#d1ac88', postX: 2195, tree: 6 },
+      { id: 13, x: 2125, y: 280, w: 190, h: 18, color: '#ecd1b4', postX: 2195, tree: 6 },
 
       // Section 3: Sunroom Rope Bridges & High Perches (2370 - 3650)
-      { id: 14, x: 2375, y: 340, w: 165, h: 14, color: '#b58458', bridge: true },
-      { id: 15, x: 2590, y: 435, w: 270, h: 18, color: '#d8b490', postX: 2725, tree: 7 },
-      { id: 16, x: 2630, y: 295, w: 210, h: 18, color: '#e8cbb0', postX: 2725, tree: 7 },
-      { id: 17, x: 2915, y: 385, w: 250, h: 18, color: '#cca581', postX: 3040, tree: 8 },
-      { id: 18, x: 2965, y: 245, w: 190, h: 18, color: '#e4c4a4', postX: 3040, tree: 8 },
-      { id: 19, x: 3220, y: 335, w: 160, h: 14, color: '#b58458', bridge: true },
-      { id: 20, x: 3430, y: 435, w: 265, h: 18, color: '#d9b794', postX: 3560, tree: 9 },
-      { id: 21, x: 3475, y: 295, w: 205, h: 18, color: '#ebd0b3', postX: 3560, tree: 9 },
+      { id: 14, x: 2375, y: 365, w: 165, h: 14, color: '#b58458', bridge: true },
+      { id: 15, x: 2590, y: 460, w: 270, h: 18, color: '#d8b490', postX: 2725, tree: 7 },
+      { id: 16, x: 2625, y: 320, w: 215, h: 18, color: '#e8cbb0', postX: 2725, tree: 7 },
+      { id: 17, x: 2915, y: 410, w: 250, h: 18, color: '#cca581', postX: 3040, tree: 8 },
+      { id: 18, x: 2960, y: 270, w: 195, h: 18, color: '#e4c4a4', postX: 3040, tree: 8 },
+      { id: 19, x: 3220, y: 360, w: 160, h: 14, color: '#b58458', bridge: true },
+      { id: 20, x: 3430, y: 460, w: 265, h: 18, color: '#d9b794', postX: 3560, tree: 9 },
+      { id: 21, x: 3470, y: 320, w: 210, h: 18, color: '#ebd0b3', postX: 3560, tree: 9 },
 
       // Section 4: Grand Cat-Tree Hall & Penthouse Exit (3750 - 5400)
-      { id: 22, x: 3755, y: 380, w: 255, h: 18, color: '#cfa883', postX: 3880, tree: 10 },
-      { id: 23, x: 3800, y: 240, w: 195, h: 18, color: '#e5c7a9', postX: 3880, tree: 10 },
-      { id: 24, x: 4065, y: 335, w: 165, h: 14, color: '#b58458', bridge: true },
-      { id: 25, x: 4280, y: 440, w: 265, h: 18, color: '#d8b693', postX: 4410, tree: 11 },
-      { id: 26, x: 4325, y: 300, w: 205, h: 18, color: '#e8ccb0', postX: 4410, tree: 11 },
-      { id: 27, x: 4605, y: 385, w: 245, h: 18, color: '#d0aa85', postX: 4725, tree: 12 },
-      { id: 28, x: 4655, y: 255, w: 190, h: 18, color: '#ecd2b6', postX: 4725, tree: 12 },
-      { id: 29, x: 4915, y: 335, w: 165, h: 14, color: '#b58458', bridge: true },
-      { id: 30, x: 5120, y: 255, w: 260, h: 18, color: '#f2d9be', postX: 5250, tree: 13 }
+      { id: 22, x: 3755, y: 405, w: 255, h: 18, color: '#cfa883', postX: 3880, tree: 10 },
+      { id: 23, x: 3795, y: 265, w: 200, h: 18, color: '#e5c7a9', postX: 3880, tree: 10 },
+      { id: 24, x: 4065, y: 360, w: 165, h: 14, color: '#b58458', bridge: true },
+      { id: 25, x: 4280, y: 465, w: 265, h: 18, color: '#d8b693', postX: 4410, tree: 11 },
+      { id: 26, x: 4320, y: 325, w: 210, h: 18, color: '#e8ccb0', postX: 4410, tree: 11 },
+      { id: 27, x: 4605, y: 410, w: 245, h: 18, color: '#d0aa85', postX: 4725, tree: 12 },
+      { id: 28, x: 4650, y: 280, w: 195, h: 18, color: '#ecd2b6', postX: 4725, tree: 12 },
+      { id: 29, x: 4915, y: 360, w: 165, h: 14, color: '#b58458', bridge: true },
+      { id: 30, x: 5120, y: 275, w: 260, h: 18, color: '#f2d9be', postX: 5250, tree: 13 },
+
+      // --- Extra Dense Upper-Canopy Perches, Stepping Shelves & Sky Bridges! ---
+      { id: 31, x: 110, y: 255, w: 155, h: 16, color: '#f0d7bd', postX: 185, tree: 1 },
+      { id: 32, x: 325, y: 210, w: 150, h: 14, color: '#b58458', bridge: true },
+      { id: 33, x: 690, y: 235, w: 175, h: 16, color: '#e9cfb2', postX: 775, tree: 2 },
+      { id: 34, x: 985, y: 215, w: 175, h: 16, color: '#f2dac1', postX: 1050, tree: 3 },
+      { id: 35, x: 1240, y: 585, w: 195, h: 16, color: '#c49d77', postX: 1365, tree: 4 },
+      { id: 36, x: 1515, y: 225, w: 180, h: 14, color: '#b58458', bridge: true },
+      { id: 37, x: 1825, y: 195, w: 175, h: 16, color: '#f0d8be', postX: 1890, tree: 5 },
+      { id: 38, x: 2045, y: 545, w: 205, h: 16, color: '#c7a17c', postX: 2195, tree: 6 },
+      { id: 39, x: 2365, y: 210, w: 170, h: 14, color: '#b58458', bridge: true },
+      { id: 40, x: 2655, y: 185, w: 175, h: 16, color: '#f2dac1', postX: 2725, tree: 7 },
+      { id: 41, x: 2890, y: 550, w: 210, h: 16, color: '#c49d77', postX: 3040, tree: 8 },
+      { id: 42, x: 3205, y: 210, w: 175, h: 14, color: '#b58458', bridge: true },
+      { id: 43, x: 3495, y: 185, w: 175, h: 16, color: '#f0d8be', postX: 3560, tree: 9 },
+      { id: 44, x: 3735, y: 545, w: 215, h: 16, color: '#c7a17c', postX: 3880, tree: 10 },
+      { id: 45, x: 4050, y: 210, w: 175, h: 14, color: '#b58458', bridge: true },
+      { id: 46, x: 4345, y: 190, w: 175, h: 16, color: '#f2dac1', postX: 4410, tree: 11 },
+      { id: 47, x: 4585, y: 545, w: 210, h: 16, color: '#c49d77', postX: 4725, tree: 12 },
+      { id: 48, x: 4895, y: 205, w: 170, h: 14, color: '#b58458', bridge: true }
     ];
 
     // Ordered chain of real cat-tree platforms that the raccoon walks & jumps across!
     this.racPlatformRoute = [2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29];
 
     // Exit window at the top of the final cat tree!
-    this.exitZone = { x: 5265, y: 165, w: 74, h: 90 };
+    this.exitZone = { x: 5265, y: 185, w: 74, h: 90 };
 
     this.raccoon = {
       active: false,
@@ -167,6 +191,7 @@ class Level2Controller {
 
   start(playIntro = true) {
     this.active = true;
+    this.paused = false;
     this.time = 0;
     this.introT = 0;
     this.clanged = false;
@@ -178,7 +203,7 @@ class Level2Controller {
 
     this.cat = {
       x: 150,
-      y: 470,
+      y: 500,
       vx: 0,
       vy: 0,
       facing: 1,
@@ -235,6 +260,7 @@ class Level2Controller {
 
   stop() {
     this.active = false;
+    this.paused = false;
     this.keys = { left: false, right: false, up: false, down: false };
     const l2Hud = document.getElementById('l2-hud');
     const l2Touch = document.getElementById('l2-touch');
@@ -242,6 +268,13 @@ class Level2Controller {
     if (l2Hud) l2Hud.classList.add('hidden');
     if (l2Touch) l2Touch.classList.add('hidden');
     if (l2Res) l2Res.classList.add('hidden');
+  }
+
+  setPaused(paused) {
+    this.paused = paused;
+    this.keys = { left: false, right: false, up: false, down: false };
+    this.jumpQueued = false;
+    this.sound.setMusicPaused(paused);
   }
 
   addPopup(x, y, text, color = '#fff', size = 22) {
@@ -414,7 +447,7 @@ class Level2Controller {
   }
 
   update(dt, viewW, viewH) {
-    if (!this.active) return;
+    if (!this.active || this.paused) return;
     this.time += dt;
 
     for (let i = this.popups.length - 1; i >= 0; i--) {
@@ -555,9 +588,11 @@ class Level2Controller {
       }
     }
 
-    // Camera stays still at left until Mabel reaches the middle of the screen, then smoothly follows her!
-    const targetCamX = Math.max(0, Math.min(this.worldW - viewW, cat.x - viewW * 0.5));
-    const targetCamY = Math.max(0, Math.min(this.worldH - viewH, cat.y - viewH * 0.56));
+    // Panned-out camera (0.78x): stays still until Mabel reaches the middle of the screen, then smoothly follows her!
+    const effW = viewW / this.zoom;
+    const effH = viewH / this.zoom;
+    const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
+    const targetCamY = Math.max(0, Math.min(Math.max(0, this.worldH - effH), cat.y - effH * 0.58));
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
     this.cam.y += (targetCamY - this.cam.y) * (1 - Math.exp(-7 * dt));
   }
@@ -693,6 +728,8 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
+    // Apply panned-out camera zoom (0.78x) so more cat trees & paths are visible at once!
+    ctx.scale(this.zoom, this.zoom);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
     // Cat-themed walls & decor!
@@ -829,15 +866,16 @@ class Level2Controller {
     ctx.restore();
 
     if (this.phase === 'intro') {
+      const effW = viewW / this.zoom;
       ctx.fillStyle = 'rgba(20, 16, 36, 0.8)';
       ctx.beginPath();
-      ctx.roundRect(this.cam.x + viewW * 0.5 - 245, this.cam.y + 84, 490, 48, 24);
+      ctx.roundRect(this.cam.x + effW * 0.5 - 245, this.cam.y + 84, 490, 48, 24);
       ctx.fill();
       ctx.fillStyle = '#ffe066';
       ctx.font = "700 19px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
       const msg = this.introT < 4.25 ? 'Mabel jumped into the Cat Tree House!' : 'The raccoon climbed in elsewhere — DON’T GET CAUGHT!';
-      ctx.fillText(msg, this.cam.x + viewW * 0.5, this.cam.y + 114);
+      ctx.fillText(msg, this.cam.x + effW * 0.5, this.cam.y + 114);
     }
 
     this.renderer.drawFloatingTexts(ctx, this.popups);
