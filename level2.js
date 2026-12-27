@@ -620,43 +620,104 @@ class Level2Controller {
       }
     }
 
-    // Cozy wooden ceiling with exposed rafters, crown molding & warm hanging pendant lights!
+    // Cozy wooden ceiling with exposed rafters, crown molding, draped fairy lights, hanging plants & pendant lamps!
     ctx.fillStyle = '#3b2419';
     ctx.fillRect(0, -300, this.worldW, 344);
-    // Crown molding trim
     ctx.fillStyle = '#6b4228';
     ctx.fillRect(0, 40, this.worldW, 12);
     ctx.fillStyle = 'rgba(255, 232, 198, 0.22)';
     ctx.fillRect(0, 50, this.worldW, 3);
-    // Vertical ceiling beams & glowing warm pendant lamps
+
+    // Draped glowing warm fairy string lights between ceiling rafters!
+    for (let bx = 180; bx < this.worldW - 200; bx += 380) {
+      ctx.strokeStyle = 'rgba(40, 26, 22, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx, 52);
+      ctx.quadraticCurveTo(bx + 190, 92, bx + 380, 52);
+      ctx.stroke();
+      for (let k = 1; k <= 7; k++) {
+        const t = k / 8;
+        const fx = bx + t * 380;
+        const fy = 52 + Math.sin(t * Math.PI) * 20;
+        const tw = 0.65 + 0.35 * Math.sin(this.time * 4 + bx * 0.01 + k);
+        ctx.fillStyle = `rgba(255, 232, 145, ${tw})`;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Ceiling rafters, alternating warm pendant lamps, hanging macramé ivy plants & ceiling fans!
     for (let bx = 180; bx < this.worldW; bx += 380) {
+      const idx = Math.floor(bx / 380);
       ctx.fillStyle = '#52321e';
       ctx.fillRect(bx - 12, 0, 24, 54);
-      // Warm hanging lamp
+
       const lx = bx + 190;
-      ctx.strokeStyle = '#241816';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(lx, 52);
-      ctx.lineTo(lx, 96);
-      ctx.stroke();
-      // Soft lamp glow cone
-      const lg = ctx.createRadialGradient(lx, 108, 6, lx, 120, 120);
-      lg.addColorStop(0, 'rgba(255, 230, 150, 0.24)');
-      lg.addColorStop(1, 'rgba(255, 230, 150, 0)');
-      ctx.fillStyle = lg;
-      ctx.beginPath();
-      ctx.arc(lx, 120, 120, 0, Math.PI * 2);
-      ctx.fill();
-      // Lampshade
-      ctx.fillStyle = '#f2c166';
-      ctx.beginPath();
-      ctx.moveTo(lx - 18, 106);
-      ctx.lineTo(lx + 18, 106);
-      ctx.lineTo(lx + 10, 92);
-      ctx.lineTo(lx - 10, 92);
-      ctx.closePath();
-      ctx.fill();
+      if (idx % 3 === 0) {
+        // Warm glowing pendant lamp
+        ctx.strokeStyle = '#241816';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(lx, 52); ctx.lineTo(lx, 102);
+        ctx.stroke();
+        const lg = ctx.createRadialGradient(lx, 114, 6, lx, 126, 130);
+        lg.addColorStop(0, 'rgba(255, 230, 150, 0.28)');
+        lg.addColorStop(1, 'rgba(255, 230, 150, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath();
+        ctx.arc(lx, 126, 130, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f2c166';
+        ctx.beginPath();
+        ctx.moveTo(lx - 20, 112); ctx.lineTo(lx + 20, 112);
+        ctx.lineTo(lx + 11, 96); ctx.lineTo(lx - 11, 96);
+        ctx.closePath();
+        ctx.fill();
+      } else if (idx % 3 === 1) {
+        // Hanging macramé potted ivy plant!
+        ctx.strokeStyle = '#e5d4b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(lx, 52); ctx.lineTo(lx - 14, 96);
+        ctx.moveTo(lx, 52); ctx.lineTo(lx + 14, 96);
+        ctx.stroke();
+        ctx.fillStyle = '#c86442';
+        ctx.beginPath();
+        ctx.moveTo(lx - 16, 96); ctx.lineTo(lx + 16, 96);
+        ctx.lineTo(lx + 11, 118); ctx.lineTo(lx - 11, 118);
+        ctx.closePath();
+        ctx.fill();
+        // Trailing green ivy leaves
+        ctx.fillStyle = '#38a169';
+        const sway = Math.sin(this.time * 2 + idx) * 3;
+        ctx.beginPath();
+        ctx.arc(lx - 10, 94, 9, 0, Math.PI * 2);
+        ctx.arc(lx + 10, 94, 9, 0, Math.PI * 2);
+        ctx.arc(lx, 90, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2f855a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(lx - 12, 98); ctx.quadraticCurveTo(lx - 20 + sway, 122, lx - 14 + sway, 144);
+        ctx.moveTo(lx + 12, 98); ctx.quadraticCurveTo(lx + 22 + sway, 126, lx + 16 + sway, 150);
+        ctx.stroke();
+      } else {
+        // Cozy wooden ceiling fan with warm light bulb!
+        ctx.fillStyle = '#4a2e1d';
+        ctx.fillRect(lx - 4, 52, 8, 28);
+        const bladeSpan = 28 + Math.abs(Math.sin(this.time * 4.5 + idx)) * 34;
+        ctx.fillStyle = '#7a4b2a';
+        ctx.beginPath();
+        ctx.ellipse(lx - bladeSpan * 0.55, 80, bladeSpan * 0.5, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(lx + bladeSpan * 0.55, 80, bladeSpan * 0.5, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff1b8';
+        ctx.beginPath();
+        ctx.arc(lx, 89, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Cozy wooden wainscot / baseboard trim along bottom of wall
@@ -844,11 +905,84 @@ class Level2Controller {
     ctx.textAlign = 'center';
     ctx.fillText('EXIT → LVL 3', ex.x + ex.w / 2, ex.y - 12);
 
-    // Hardwood floor (danger zone — extended downward so bottom is always solid!)
+    // Hardwood floor with wood planks, cozy woven area rugs, cat beds, bowls, potted plants & yarn balls!
     ctx.fillStyle = '#5c3824';
     ctx.fillRect(0, this.floorY, this.worldW, 420);
-    ctx.fillStyle = 'rgba(255, 82, 102, 0.35)';
-    ctx.fillRect(0, this.floorY, this.worldW, 6);
+    // Hardwood floorboard lines
+    ctx.strokeStyle = 'rgba(32, 16, 8, 0.35)';
+    ctx.lineWidth = 2;
+    for (let fy = this.floorY + 18; fy < this.floorY + 120; fy += 20) {
+      ctx.beginPath();
+      ctx.moveTo(0, fy); ctx.lineTo(this.worldW, fy);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255, 82, 102, 0.32)';
+    ctx.fillRect(0, this.floorY, this.worldW, 5);
+
+    // Cozy patterned carpets/rugs & house floor clutter!
+    const rugColors = [
+      ['#9e354f', '#e5b869'],
+      ['#2d6a6a', '#f2d59b'],
+      ['#6b4585', '#f0a8b8']
+    ];
+    for (let rx = 240; rx < this.worldW - 180; rx += 520) {
+      const idx = Math.floor(rx / 520);
+      const [mainC, trimC] = rugColors[idx % rugColors.length];
+      // Fringed area rug sitting on the hardwood floor
+      ctx.fillStyle = mainC;
+      ctx.beginPath();
+      ctx.roundRect(rx - 95, this.floorY + 2, 190, 26, 6);
+      ctx.fill();
+      ctx.strokeStyle = trimC;
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(rx - 86, this.floorY + 6, 172, 18);
+
+      // Cute floor props beside each rug: cat bowls, potted floor plants, cozy cat beds & yarn balls!
+      const px = rx + 215;
+      if (idx % 3 === 0) {
+        // Food & water bowls
+        ctx.fillStyle = '#ff6b8b';
+        ctx.beginPath();
+        ctx.moveTo(px - 24, this.floorY - 11); ctx.lineTo(px - 4, this.floorY - 11);
+        ctx.lineTo(px, this.floorY); ctx.lineTo(px - 28, this.floorY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#5cc8ff';
+        ctx.beginPath();
+        ctx.moveTo(px + 8, this.floorY - 11); ctx.lineTo(px + 28, this.floorY - 11);
+        ctx.lineTo(px + 32, this.floorY); ctx.lineTo(px + 4, this.floorY);
+        ctx.closePath();
+        ctx.fill();
+      } else if (idx % 3 === 1) {
+        // Potted indoor floor fern/monstera
+        ctx.fillStyle = '#c85d3b';
+        ctx.beginPath();
+        ctx.moveTo(px - 18, this.floorY - 28); ctx.lineTo(px + 18, this.floorY - 28);
+        ctx.lineTo(px + 12, this.floorY); ctx.lineTo(px - 12, this.floorY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#2d9d5f';
+        ctx.beginPath();
+        ctx.ellipse(px - 14, this.floorY - 40, 14, 7, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(px + 14, this.floorY - 40, 14, 7, 0.5, 0, Math.PI * 2);
+        ctx.ellipse(px, this.floorY - 50, 10, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        // Plush round floor cat bed + yarn ball!
+        ctx.fillStyle = '#d98a6c';
+        ctx.beginPath();
+        ctx.ellipse(px, this.floorY - 6, 32, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff0db';
+        ctx.beginPath();
+        ctx.ellipse(px, this.floorY - 8, 22, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ff758f';
+        ctx.beginPath();
+        ctx.arc(px + 42, this.floorY - 9, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     // Draw Sisal Scratching Posts underneath each cat-tree platform
     for (const p of this.platforms) {
@@ -964,11 +1098,17 @@ class Level2Controller {
   }
 
   _renderFenceWakeupScene(ctx, w, h) {
-    // Scene A of Level 2 Intro: Full backyard background + multi-height fences (couch sits flat on the middle flat section!)
+    // Scene A of Level 2 Intro: Same close-up zoom (1.55x) as the main menu! Full backyard + Level 1 cameos!
     const fy = Math.round(h * 0.74);
     const cx = Math.round(w * 0.48);
     const skinId = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     const pal = this.renderer.getPalette(1.35);
+
+    ctx.save();
+    // Apply exact same close-up zoom as the main menu title screen (1.55x) centered on the couch & raccoon!
+    ctx.translate(w * 0.5, h * 0.64);
+    ctx.scale(1.55, 1.55);
+    ctx.translate(-cx + 18, -(fy - 68));
 
     this.renderer.drawSky(ctx, w, h, fy, this.time, pal);
     this.renderer.drawClouds(ctx, w, h, this.time, 0, pal);
@@ -1058,6 +1198,7 @@ class Level2Controller {
         ctx.fillText('CLANG!!', rx + 36, ry - 92);
       }
     }
+    ctx.restore();
   }
 }
 
