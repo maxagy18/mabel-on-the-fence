@@ -27,6 +27,9 @@ class Level2Controller {
 
     this.cam = { x: 0, y: 0 };
     this.popups = [];
+    this.pawprints = [];
+    this.lastPawX = 150;
+    this.lastPawY = 500;
 
     this.cat = {
       x: 150,
@@ -287,6 +290,9 @@ class Level2Controller {
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
     this.popups = [];
+    this.pawprints = [];
+    this.lastPawX = 150;
+    this.lastPawY = 500;
 
     const firstPlat = this.platforms[0];
     this.cat = {
@@ -488,7 +494,25 @@ class Level2Controller {
       }
     }
 
-    const activeTarget = rac.chasing ? { x: this.cat.x, y: this.cat.y } : rac.investigateTarget;
+    // If not chasing or investigating a noisy toy, check if the raccoon sees Mabel's fresh paw-print footsteps!
+    let trailTarget = null;
+    if (!rac.chasing && !rac.investigateTarget && this.pawprints.length > 0) {
+      // Pick the freshest visible paw print that isn't already right under the raccoon's feet
+      for (let i = this.pawprints.length - 1; i >= 0; i--) {
+        const fp = this.pawprints[i];
+        if (fp.x < minVisX || fp.x > maxVisX) continue;
+        const d = Math.hypot(fp.x - rac.x, fp.y - rac.y);
+        if (d > 28 && d < 360) {
+          trailTarget = { x: fp.x, y: fp.y };
+          break;
+        }
+      }
+    }
+    rac.trackingTrail = Boolean(trailTarget);
+
+    const activeTarget = rac.chasing
+      ? { x: this.cat.x, y: this.cat.y }
+      : (rac.investigateTarget || trailTarget);
     const hasGoal = Boolean(activeTarget);
 
     if (rac.state === 'pause') {
@@ -553,9 +577,10 @@ class Level2Controller {
 
     if (rac.state === 'walk') {
       // Walk strictly on top of the current cat-tree perch!
-      const walkSpeed = rac.chasing ? 205 : (rac.investigateTarget ? 182 : 132);
+      // Slightly slower when chasing Mabel (170), brisk when checking a toy (168), slow & methodical when tracking footsteps (115)!
+      const walkSpeed = rac.chasing ? 170 : (rac.investigateTarget ? 168 : (rac.trackingTrail ? 115 : 132));
       rac.y = currPlat.y;
-      rac.runPhase += dt * (rac.chasing ? 16 : (rac.investigateTarget ? 14.5 : 11));
+      rac.runPhase += dt * (rac.chasing ? 14 : (rac.investigateTarget ? 14 : (rac.trackingTrail ? 9.5 : 11)));
 
       // If chasing Mabel or investigating a toy on the EXACT same perch, walk right up to it!
       const onSameLevel = hasGoal && Math.abs(activeTarget.y - currPlat.y) <= 28;
@@ -631,7 +656,8 @@ class Level2Controller {
         rac.facing = rac.jumpEndX >= rac.jumpStartX ? 1 : -1;
         rac.jumpT = 0;
         const dist = Math.hypot(rac.jumpEndX - rac.jumpStartX, rac.jumpEndY - rac.jumpStartY);
-        rac.jumpDur = Math.max(0.32, Math.min(0.66, dist / (hasGoal ? 375 : 285)));
+        const jumpSpd = rac.chasing ? 325 : (rac.investigateTarget ? 335 : (rac.trackingTrail ? 255 : 285));
+        rac.jumpDur = Math.max(0.34, Math.min(0.72, dist / jumpSpd));
       } else {
         rac.facing = dxToEdge >= 0 ? 1 : -1;
         rac.x += rac.facing * walkSpeed * dt;
@@ -794,6 +820,18 @@ class Level2Controller {
     if (cat.x > ex.x - 20 && cat.x < ex.x + ex.w + 20 && cat.y > ex.y && cat.y < ex.y + ex.h + 24) {
       this._triggerWin();
       return;
+    }
+
+    // Drop soft paw-print footsteps on cat-tree perches as Mabel walks/lands so the raccoon can slowly follow her trail!
+    for (let i = this.pawprints.length - 1; i >= 0; i--) {
+      this.pawprints[i].life -= dt;
+      if (this.pawprints[i].life <= 0) this.pawprints.splice(i, 1);
+    }
+    if (cat.onGround && !cat.hidden && Math.hypot(cat.x - this.lastPawX, cat.y - this.lastPawY) >= 52) {
+      this.pawprints.push({ x: cat.x, y: cat.y, facing: cat.facing, life: 7.5, maxLife: 7.5 });
+      if (this.pawprints.length > 26) this.pawprints.shift();
+      this.lastPawX = cat.x;
+      this.lastPawY = cat.y;
     }
 
     // Check Plush Cat Disguises: Mabel becomes INVISIBLE when overlapping a plush cat AND crouching (S / Down)!
@@ -1358,6 +1396,22 @@ class Level2Controller {
       ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 4);
     }
 
+    // Draw Mabel's fading paw-print footsteps along the cat-tree perches!
+    for (const fp of this.pawprints) {
+      const a = Math.max(0, Math.min(1, fp.life / fp.maxLife)) * 0.72;
+      ctx.save();
+      ctx.translate(fp.x, fp.y + 5);
+      ctx.fillStyle = `rgba(92, 56, 36, ${a})`;
+      // Main paw pad + 3 tiny toe beans
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4.2, 2.8, 0, 0, Math.PI * 2);
+      ctx.arc(-4.2, -3.4, 1.5, 0, Math.PI * 2);
+      ctx.arc(0, -4.4, 1.5, 0, Math.PI * 2);
+      ctx.arc(4.2, -3.4, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Draw Detailed Stuffed Plush Cat Disguises (crouch inside them to turn invisible!)
     for (const pc of this.plushCats) {
       ctx.save();
@@ -1669,10 +1723,10 @@ class Level2Controller {
       this.renderer.drawDog(ctx, { x: 0, y: 0, groundY: 0, runPhase: r.runPhase, stunTimer: 0 }, { fenceY: 0 }, this.time);
       ctx.restore();
 
-      ctx.fillStyle = r.alert ? '#ff4757' : '#ffe066';
+      ctx.fillStyle = r.alert ? '#ff4757' : (r.trackingTrail ? '#ffd166' : '#ffe066');
       ctx.font = "700 18px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText(r.alert ? '!' : '?', r.x, r.y - 38);
+      ctx.fillText(r.alert ? '!' : (r.trackingTrail ? '🐾' : '?'), r.x, r.y - 38);
     }
 
     // Draw Mabel (or equipped cat!) comfortably scaled (0.52x) — translucent & invisible when crouched in a plush cat!
