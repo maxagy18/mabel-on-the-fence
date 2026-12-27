@@ -605,12 +605,12 @@
     state.popups = [];
     state.runTreats = 0;
 
-    state.nextPlantDist = 450;
+    state.nextPlantDist = 680;
     state.nextLizardDist = 580;
     state.nextBirdDist = 520;
     state.nextHawkDist = 11000 + Math.random() * 9000;
     state.nextLitterDist = 7500 + Math.random() * 5500;
-    state.nextHazardDist = 650;
+    state.nextHazardDist = 920;
     state.movingHazardsAnnounced = false;
     state.reached100k = false;
     state.outro = null;
@@ -1002,7 +1002,8 @@
     }
 
     const x = state.width + 80;
-    // Leave plenty of room on both sides of fence height changes & litter boxes!
+    // Keep well away from any visible couch, fence height changes, and litter boxes!
+    if (state.intro && state.intro.couchAlpha > 0 && Math.abs((x + w * 0.5) - state.intro.couchX) < 360) return;
     if (isNearFenceSeam(x + w * 0.5, 225)) return;
     for (const box of state.litterBoxes) {
       if (Math.abs(box.x - (x + w * 0.5)) < 260) return;
@@ -1061,6 +1062,7 @@
 
   function spawnMovingHazard() {
     const spawnX = state.width + 90;
+    if (state.intro && state.intro.couchAlpha > 0 && Math.abs(spawnX - state.intro.couchX) < 380) return;
     const localFenceY = getFenceYAt(spawnX);
     const kind = Math.random() < 0.55 ? 'tumbleweed' : 'wasp';
     if (kind === 'tumbleweed') {
@@ -1499,6 +1501,8 @@
           state.dog.active = true;
           state.dog.offset = -220;
           state.dog.stunTimer = 0;
+          state.nextPlantDist = 680;
+          state.nextHazardDist = 960;
           sound.dogBark(true);
           addPopup(cat.x, cat.y - 96, '100,000! KEEP GOING!!', '#ffe066', 26);
         }
