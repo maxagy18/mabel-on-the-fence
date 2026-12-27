@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
 </head>
 <body>
   <div id="game-shell">
@@ -161,7 +161,10 @@
       <div class="card mini-card">
         <h2 id="pause-title">MABEL'S CAT NAP</h2>
         <p>Take a breather on the fence.</p>
-        <button id="resume-btn" class="primary-btn" type="button">RESUME <kbd>P</kbd></button>
+        <div class="btn-row">
+          <button id="resume-btn" class="primary-btn" type="button">RESUME <kbd>P</kbd></button>
+          <button id="pause-menu-btn" class="secondary-btn" type="button">RETURN TO MENU</button>
+        </div>
       </div>
     </section>
 
@@ -229,8 +232,8 @@
     </section>
   </div>
 
-  <script src="audio.js?v=26"></script>
-  <script src="renderer.js?v=26"></script>
-  <script src="game.js?v=26"></script>
+  <script src="audio.js?v=27"></script>
+  <script src="renderer.js?v=27"></script>
+  <script src="game.js?v=27"></script>
 </body>
 </html>
