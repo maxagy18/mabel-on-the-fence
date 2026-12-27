@@ -359,7 +359,7 @@
   resize();
 
   function getCatWeightLbs() {
-    return Math.round(12 + state.cat.foodEaten * 2.2);
+    return Math.max(10, Math.round(10 + state.cat.foodEaten * 2.2));
   }
 
   function updateHUD() {
@@ -369,7 +369,7 @@
     birdCountEl.textContent = state.birdsEaten;
 
     chonkWeightEl.textContent = `${getCatWeightLbs()} lbs`;
-    const pct = Math.min(100, Math.round(8 + state.cat.fatness * 92));
+    const pct = Math.max(0, Math.min(100, Math.round(state.cat.fatness * 100)));
     chonkBarEl.style.width = `${pct}%`;
     if (treatsHudEl) treatsHudEl.textContent = shop.treats.toLocaleString();
 
@@ -520,7 +520,8 @@
       }
       const fartWords = ['PFFFT!', 'TOOT BOOST!', 'BRAAAP!'];
       const word = fartWords[Math.floor(Math.random() * fartWords.length)];
-      addPopup(buttX - 10, buttY - 18, `${word} -${lostLbs} lbs`, '#c4ff70', 22);
+      const fartText = lostLbs > 0 ? `${word} -${lostLbs} lbs` : word;
+      addPopup(buttX - 10, buttY - 18, fartText, '#c4ff70', 22);
 
       // Farting blasts the chasing dog in the face — slowly less effective as the dog gets used to it!
       if (state.dog && state.dog.active) {
@@ -1639,7 +1640,7 @@
           cat.jumpsLeft = 1;
           cat.scaleX = 1.24;
           cat.scaleY = 0.82;
-          const lostLbs = prevWeight - 12;
+          const lostLbs = Math.max(0, prevWeight - 10);
           sound.litterBox();
           state.shake = Math.max(state.shake, 5);
           const msg = lostLbs > 0 ? `LITTER BOX! -${lostLbs} lbs + BOOST!` : 'LITTER BOX BOOST!';
