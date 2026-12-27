@@ -52,7 +52,7 @@ class Level2Controller {
     const lastTop = this.platforms[this.platforms.length - 1];
     this.exitZone = { x: lastTop.x + Math.round(lastTop.w * 0.5) - 34, y: lastTop.y - 88, w: 68, h: 86 };
 
-    const initRacRouteIdx = Math.min(3, this.racPlatformRoute.length - 1);
+    const initRacRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
     const initRacPlatId = this.racPlatformRoute[initRacRouteIdx];
     const initRacPlat = this.platforms[initRacPlatId];
     this.raccoon = {
@@ -98,10 +98,10 @@ class Level2Controller {
       ['#cfa984', '#e3c3a2', '#f0d7bd', '#bf9874']
     ];
 
-    const numTrees = 20;
+    const numTrees = 21;
     const startX = 145;
-    const stepX = 268; // 20 sleek trees spanning x=145..5237 with zero overlapping stems!
-    const midYs = [495, 450, 480, 440, 470, 425, 465, 435, 475, 430, 465, 420, 460, 435, 475, 430, 465, 425, 450, 410];
+    const stepX = 248; // 21 real cat trees spanning x=145..5105 with zero floating platforms or shelves!
+    const midYs = [495, 450, 480, 440, 470, 425, 465, 435, 475, 430, 465, 420, 460, 435, 475, 430, 465, 425, 455, 430, 405];
 
     for (let i = 0; i < numTrees; i++) {
       const cx = startX + i * stepX;
@@ -123,7 +123,7 @@ class Level2Controller {
       this.racPlatformRoute.push(midPlat.id);
 
       // 2) Upper perch on every tree (106px above mid — super comfortable jump!)
-      const highW = isLast ? 175 : (136 + ((i * 13) % 24));
+      const highW = isLast ? 175 : (138 + ((i * 13) % 24));
       const highY = midY - 106;
       const highOff = (i % 2 === 0 ? 12 : -12);
       addPlat({
@@ -136,9 +136,9 @@ class Level2Controller {
         tree: i + 1
       });
 
-      // 3) Top canopy perch on most trees (104px above high -> y ~ 200-275)
+      // 3) Top canopy perch on most trees (104px above high -> y ~ 198-275)
       if (isLast || i % 2 === 0 || i % 3 === 1) {
-        const topW = isLast ? 190 : (126 + ((i * 11) % 20));
+        const topW = isLast ? 190 : (130 + ((i * 11) % 20));
         const topY = Math.max(198, highY - 104);
         addPlat({
           x: Math.round(cx - topW * 0.5 + (isLast ? 0 : -highOff * 0.6)),
@@ -153,7 +153,7 @@ class Level2Controller {
 
       // 4) Low under-route perch on alternating trees (above the floor at y ~ 560-595)
       if (!isLast && i > 0 && i % 2 === 1 && midY <= 485) {
-        const lowW = 140 + ((i * 17) % 22);
+        const lowW = 142 + ((i * 17) % 22);
         const lowY = Math.min(595, midY + 104);
         addPlat({
           x: Math.round(cx - lowW * 0.5 - highOff * 0.5),
@@ -164,35 +164,6 @@ class Level2Controller {
           postX: cx,
           tree: i + 1
         });
-      }
-
-      // 5) Sleek Rope Bridges & Wall-Mounted Shelves between adjacent trees (zero floor stems!)
-      if (!isLast) {
-        const gapMidX = cx + Math.round(stepX * 0.5);
-        const nextMidY = midYs[i + 1];
-        if (i % 2 === 0) {
-          const bW = 112;
-          const bPlat = addPlat({
-            x: gapMidX - Math.round(bW * 0.5),
-            y: Math.round((midY + nextMidY) * 0.5) - 24,
-            w: bW,
-            h: 11,
-            color: '#b58458',
-            bridge: true
-          });
-          this.racPlatformRoute.push(bPlat.id);
-        }
-        if (i % 3 === 1) {
-          const sW = 118;
-          addPlat({
-            x: gapMidX - Math.round(sW * 0.5),
-            y: Math.max(210, Math.round((midY + nextMidY) * 0.5) - 188),
-            w: sW,
-            h: 13,
-            color: '#ebd0b3',
-            wallShelf: true
-          });
-        }
       }
     }
   }
@@ -277,7 +248,7 @@ class Level2Controller {
       scaleY: 1
     };
 
-    const startRouteIdx = Math.min(3, this.racPlatformRoute.length - 1);
+    const startRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
     const startPlat = this.platforms[this.racPlatformRoute[startRouteIdx]];
     this.raccoon = {
       active: !playIntro,
@@ -988,7 +959,7 @@ class Level2Controller {
     // Framed cat-art portraits & cat-ear wall clocks spaced nicely between windows!
     for (let fx = 280; fx < this.worldW - 260; fx += 580) {
       const idx = Math.floor(fx / 460);
-      if (idx % 3 === 0) {
+      if (idx % 2 === 0) {
         // Framed Cat Portrait Painting
         ctx.fillStyle = '#6e472b';
         ctx.fillRect(fx - 46, 128, 92, 104);
@@ -1010,7 +981,7 @@ class Level2Controller {
         ctx.lineTo(fx, 142); ctx.lineTo(fx + 4, 150); ctx.lineTo(fx + 11, 145); ctx.lineTo(fx + 9, 156);
         ctx.closePath();
         ctx.fill();
-      } else if (idx % 3 === 1) {
+      } else {
         // Cute Cat-Shaped Wall Clock!
         ctx.fillStyle = '#241c30';
         ctx.beginPath();
@@ -1032,29 +1003,6 @@ class Level2Controller {
         ctx.moveTo(fx, 172); ctx.lineTo(fx, 157);
         ctx.moveTo(fx, 172); ctx.lineTo(fx + 11, 176);
         ctx.stroke();
-      } else {
-        // Floating Cat Shelf with Yarn Ball & Fish Trophy!
-        ctx.fillStyle = '#8f5d38';
-        ctx.fillRect(fx - 52, 185, 104, 10);
-        // Yarn ball
-        ctx.fillStyle = '#ff758f';
-        ctx.beginPath();
-        ctx.arc(fx - 18, 173, 12, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#c9184a';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(fx - 18, 173, 8, 0.3, 2.5);
-        ctx.stroke();
-        // Golden fish figurine
-        ctx.fillStyle = '#ffd166';
-        ctx.beginPath();
-        ctx.ellipse(fx + 18, 175, 12, 7, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(fx + 28, 175); ctx.lineTo(fx + 38, 168); ctx.lineTo(fx + 38, 182);
-        ctx.closePath();
-        ctx.fill();
       }
     }
   }
