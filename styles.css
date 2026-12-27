@@ -197,7 +197,8 @@ html, body {
 
 .fart-pill {
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
   gap: 4px;
   padding: 7px 13px;
   min-width: 96px;
@@ -209,12 +210,15 @@ html, body {
   letter-spacing: 0.12em;
   color: var(--muted);
   line-height: 1;
+  text-align: center;
 }
 
 .fart-pips {
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  width: 100%;
+  gap: 6px;
   min-height: 16px;
 }
 
