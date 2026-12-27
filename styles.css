@@ -553,6 +553,39 @@ html, body {
   gap: 12px;
 }
 
+.shop-row {
+  margin-top: 10px;
+}
+
+.endless-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 15px 24px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(92, 200, 255, 0.55);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(110, 247, 183, 0.22));
+  color: #e6fbff;
+  font-family: 'Fredoka', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(56, 189, 248, 0.25);
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.endless-btn:hover {
+  transform: translateY(-3px) scale(1.03);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.36), rgba(110, 247, 183, 0.32));
+  box-shadow: 0 14px 30px rgba(56, 189, 248, 0.38);
+}
+
+.endless-btn:active {
+  transform: scale(0.97);
+}
+
 .secondary-btn {
   display: inline-flex;
   align-items: center;
