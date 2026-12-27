@@ -383,14 +383,16 @@ class Level2Controller {
       rac.runPhase += dt * (rac.chasing ? 19 : 13);
 
       // If chasing on the same platform as Mabel, chase right after her across the perch!
-      if (rac.chasing && this.cat.x >= currPlat.x - 16 && this.cat.x <= currPlat.x + currPlat.w + 16 && Math.abs(this.cat.y - currPlat.y) < 90) {
-        const dir = this.cat.x >= rac.x ? 1 : -1;
-        rac.facing = dir;
-        rac.x = Math.max(currPlat.x + 20, Math.min(currPlat.x + currPlat.w - 20, rac.x + dir * walkSpeed * dt));
+      if (rac.chasing && this.cat.x >= currPlat.x - 18 && this.cat.x <= currPlat.x + currPlat.w + 18) {
+        const dxOnPlat = this.cat.x - rac.x;
+        if (Math.abs(dxOnPlat) > 6) {
+          rac.facing = dxOnPlat >= 0 ? 1 : -1;
+          rac.x = Math.max(currPlat.x + 18, Math.min(currPlat.x + currPlat.w - 18, rac.x + rac.facing * walkSpeed * dt));
+        }
         return;
       }
 
-      // If chasing and Mabel moved to the opposite side, redirect toward her!
+      // If chasing and Mabel is on another tree, always pursue in her direction!
       if (rac.chasing) {
         const wantRight = this.cat.x > rac.x;
         const targetIdx = wantRight
@@ -401,8 +403,13 @@ class Level2Controller {
 
       const nextPlat = this.platforms[this.racPlatformRoute[rac.nextRouteIdx]];
       if (!nextPlat || nextPlat === currPlat) {
+        if (rac.chasing) {
+          // Stay locked facing Mabel at the edge of the last tree while chasing!
+          rac.facing = this.cat.x >= rac.x ? 1 : -1;
+          return;
+        }
         rac.state = 'pause';
-        rac.pauseTimer = rac.chasing ? 0.12 : 0.7;
+        rac.pauseTimer = 0.7;
         return;
       }
 
@@ -557,14 +564,15 @@ class Level2Controller {
     // Update raccoon walking & jumping strictly on cat trees!
     this._updateRaccoonOnCatTrees(dt);
 
-    // Check raccoon detection: spotting in flashlight triggers "!" CHASE mode; only TOUCHING catches you!
+    // Check raccoon detection: spotting in flashlight triggers "!" CHASE for 3 full seconds after leaving beam;
+    // only goes back to searching once 3s have elapsed AND Mabel is outside the flashlight radius!
     const rac = this.raccoon;
     if (rac.active) {
       const dx = cat.x - rac.x;
       const dy = cat.y - rac.y;
       const dist = Math.hypot(dx, dy);
       const inFront = Math.sign(dx) === rac.facing;
-      const spottedInCone = !cat.hidden && inFront && Math.abs(dx) < 210 && Math.abs(dy) < 68;
+      const spottedInCone = inFront && Math.abs(dx) < 185 && Math.abs(dy) < 62;
 
       if (spottedInCone) {
         if (!rac.chasing) {
@@ -572,15 +580,16 @@ class Level2Controller {
           rac.alert = true;
           rac.pauseTimer = 0;
           this.sound.spottedAlert();
-          this.addPopup(rac.x, rac.y - 84, '! SPOTTED!', '#ff5c7a', 24);
+          this.addPopup(rac.x, rac.y - 74, '! SPOTTED!', '#ff5c7a', 24);
         }
-        rac.chaseTimer = 6.0;
+        // Reset the 3-second chase countdown whenever Mabel is inside the flashlight!
+        rac.chaseTimer = 3.0;
       } else if (rac.chasing) {
         rac.chaseTimer -= dt;
-        if (rac.chaseTimer <= 0 || (cat.hidden && dist > 180)) {
+        if (rac.chaseTimer <= 0) {
           rac.chasing = false;
           rac.alert = false;
-          this.addPopup(rac.x, rac.y - 78, 'HUH?!', '#ffe066', 20);
+          this.addPopup(rac.x, rac.y - 68, 'HUH?!', '#ffe066', 20);
         }
       }
 
@@ -593,12 +602,13 @@ class Level2Controller {
       }
     }
 
-    // Keep screen vertically centered on the cat trees — only scroll side-to-side with Mabel!
+    // Center the screen vertically on the middle of the Cat Tree House room — only scroll side-to-side with Mabel!
     const z = this._getZoom(viewH);
     const effW = viewW / z;
     const effH = viewH / z;
+    const roomCenterY = (48 + this.floorY) * 0.5;
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
-    const targetCamY = Math.max(20, Math.min(this.worldH - effH, (this.worldH - effH) * 0.52));
+    const targetCamY = roomCenterY - effH * 0.5;
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
     this.cam.y = targetCamY;
   }
@@ -903,10 +913,11 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply Level 2 zoom (1.42x) and keep room vertically centered!
+    // Apply Level 2 zoom (1.42x) and center the screen vertically right on the middle of the room!
     const z = this._getZoom(viewH);
     const effH = viewH / z;
-    this.cam.y = Math.max(20, Math.min(this.worldH - effH, (this.worldH - effH) * 0.52));
+    const roomCenterY = (48 + this.floorY) * 0.5;
+    this.cam.y = roomCenterY - effH * 0.5;
     ctx.scale(z, z);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
