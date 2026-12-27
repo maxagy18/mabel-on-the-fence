@@ -244,9 +244,9 @@ class Level2Controller {
           }
         }
 
-        // Litter Boxes spread across low, mid, and upper stories!
-        if (i % 2 === 1) {
-          const lp = claimPlat(i % 4 === 1 ? [...lowerPlats, ...middlePlats] : [...upperPlats, ...middlePlats]);
+        // Litter Boxes spaced every 3rd tree (leaves plenty of perches for cat treats!)
+        if (i % 3 === 1) {
+          const lp = claimPlat([...lowerPlats, ...middlePlats, ...byY]);
           if (lp) {
             this.litterBoxes.push({ x: Math.round(lp.x + lp.w * 0.5), y: lp.y, cooldown: 0 });
           }
@@ -289,17 +289,9 @@ class Level2Controller {
         }
       }
 
-      // Place non-respawning Cat Treats across upper, mid, and lower stories (up to 3 per tree, strictly 1 object per platform!)
-      const treatCandidates = [
-        upperPlats[0],
-        upperPlats[Math.floor(upperPlats.length * 0.5)],
-        lowerPlats[0],
-        middlePlats[1],
-        upperPlats[upperPlats.length - 1]
-      ];
+      // Place non-respawning Cat Treats on ALL remaining unclaimed perches of this tree (strictly 1 object per platform, never id 0!)
       let placedTreats = 0;
-      for (const cand of treatCandidates) {
-        if (placedTreats >= 3) break;
+      for (const cand of byY) {
         const tp = claimPlat([cand]);
         if (tp) {
           this.treats.push({
