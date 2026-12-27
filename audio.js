@@ -827,6 +827,22 @@ class SoundEngine {
       this._tone({ type: 'sine', freqStart: f * 2, freqEnd: f * 2, duration: 0.15, gain: 0.12, delay: delays[i] + 0.02 });
     });
   }
+
+  trashClang() {
+    // Loud metallic trash-can lid CLANG!! to wake Mabel up in Level 2!
+    if (!this._ensureReady()) return;
+    this._noise({ duration: 0.22, gain: 0.48, filterFreq: 3200 });
+    const freqs = [412, 628, 945, 1380, 2140];
+    freqs.forEach((f) => {
+      this._tone({ type: 'square', freqStart: f, freqEnd: f * 0.94, duration: 0.38, gain: 0.14 });
+    });
+  }
+
+  spottedAlert() {
+    // Dramatic stealth "!" alert chime when raccoon spots you!
+    this._tone({ type: 'sawtooth', freqStart: 587.33, freqEnd: 880, duration: 0.11, gain: 0.3 });
+    this._tone({ type: 'sawtooth', freqStart: 880, freqEnd: 1174.66, duration: 0.18, gain: 0.32, delay: 0.09 });
+  }
 }
 
 window.SoundEngine = SoundEngine;
