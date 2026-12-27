@@ -1286,17 +1286,20 @@ class Level2Controller {
     ];
     this.renderer.drawFence(ctx, w, h, segs, fy, 0);
 
-    // Level 1 cameos on the left side of the couch: 2 plants & 2 animals spread out cleanly!
+    // Level 1 cameos: 2 plants & 2 animals dynamically spread across the ENTIRE visible left side of the screen!
     const leftY = fy - 36;
-    this.renderer.drawPlant(ctx, { x: midStart - 95,  w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
-    this.renderer.drawPlant(ctx, { x: midStart - 335, w: 56, h: 58, kind: 'rose',   phase: 1.8 }, leftY, this.time);
+    const visLeftX = cx - 18 - (w * 0.5) / 1.55;
+    const leftSpan = Math.max(180, midStart - visLeftX);
 
-    const lizX = midStart - 215 + Math.sin(this.time * 1.4) * 24;
+    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.16, w: 56, h: 58, kind: 'rose',   phase: 1.8 }, leftY, this.time);
+    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.80, w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
+
+    const lizX = visLeftX + leftSpan * 0.48 + Math.sin(this.time * 1.4) * Math.min(28, leftSpan * 0.08);
     this.renderer.drawLizard(ctx, { x: lizX, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }, leftY, this.time);
 
-    const birdSpan = 520;
-    const bx = midStart + 10 - (((140 + this.time * 54) % birdSpan + birdSpan) % birdSpan);
-    const by = leftY - 140 + Math.sin(this.time * 3.0) * 14;
+    const birdSpan = leftSpan + 90;
+    const bx = (midStart + 30) - (((leftSpan * 0.35 + this.time * 52) % birdSpan + birdSpan) % birdSpan);
+    const by = leftY - 128 + Math.sin(this.time * 3.0) * 14;
     this.renderer.drawBird(ctx, { x: bx, y: by, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false }, this.time);
 
     // Draw couch sitting completely flat on the middle fence section
