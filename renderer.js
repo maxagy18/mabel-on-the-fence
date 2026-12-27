@@ -160,24 +160,32 @@ function getSkinById(id) {
   return CAT_SKINS.find((s) => s.id === id) || CAT_SKINS[0];
 }
 
+// Unified 10-minute real-time Day/Night cycle shared across Title, Level 1, and Level 2!
+// Starts at 0 (Morning) when you first open the game -> Sunset -> Twilight -> Night -> back to Morning in 10 minutes.
+window.GAME_START_MS = performance.now();
+window.getDayPhase = function () {
+  const elapsedSec = (performance.now() - window.GAME_START_MS) / 1000;
+  return ((elapsedSec / 600) * 4) % 4;
+};
+
 const SKY_PHASES = [
   {
-    // Golden Afternoon
-    top: [72, 152, 232],
-    mid: [248, 178, 132],
-    bot: [255, 224, 168],
-    sunColor: '#fff4c2',
-    sunGlow: 'rgba(255, 214, 128, 0.55)',
-    hillFar: '#6b7eb5',
-    hillNear: '#4d5d8c',
-    house: '#3b3d63',
-    windowAlpha: 0.22,
-    tree: '#2e4a52',
-    bush: '#26473c',
+    // Fresh Sunny Morning (starts here when you first open the game!)
+    top: [74, 168, 245],
+    mid: [158, 214, 250],
+    bot: [255, 236, 194],
+    sunColor: '#fff8d4',
+    sunGlow: 'rgba(255, 232, 152, 0.6)',
+    hillFar: '#6b8cc2',
+    hillNear: '#4d6ea1',
+    house: '#3b4a6e',
+    windowAlpha: 0.14,
+    tree: '#2e5952',
+    bush: '#26543f',
     starAlpha: 0,
-    fireflyAlpha: 0.15,
-    cloudFill: 'rgba(255, 245, 235, 0.85)',
-    cloudRim: 'rgba(255, 212, 158, 0.9)'
+    fireflyAlpha: 0.08,
+    cloudFill: 'rgba(255, 252, 248, 0.9)',
+    cloudRim: 'rgba(255, 238, 198, 0.92)'
   },
   {
     // Sunset Glow
