@@ -17,10 +17,10 @@ class Level2Controller {
     // Balanced camera zoom (0.90x) so ceiling, cat trees, and floor frame the room cleanly with zero empty gaps!
     this.zoom = 0.9;
 
-    // Much longer multi-room Cat Tree House!
+    // Much longer & 2x taller ("20-foot") multi-story Cat Tree Mansion!
     this.worldW = 5440;
-    this.worldH = 740;
-    this.floorY = 690;
+    this.worldH = 1420;
+    this.floorY = 1360;
 
     this.keys = { left: false, right: false, up: false, down: false };
     this.jumpQueued = false;
@@ -136,8 +136,9 @@ class Level2Controller {
 
     const numTrees = 21;
     const startX = 145;
-    const stepX = 248; // 21 real cat trees spanning x=145..5105 with zero floating platforms or shelves!
-    const midYs = [495, 450, 480, 440, 470, 425, 465, 435, 475, 430, 465, 420, 460, 435, 475, 430, 465, 425, 455, 430, 405];
+    const stepX = 248; // 21 towering multi-story cat trees spanning x=145..5105 & y=220..1260!
+    // Base mid-story heights (around the lower-middle story of the 20-foot house!)
+    const baseTierYs = [980, 945, 975, 935, 965, 925, 960, 935, 970, 930, 960, 920, 955, 935, 970, 930, 960, 925, 950, 930, 905];
 
     // Strict rule: NEVER place any object on Mabel's starting platform (id 0), and at most ONE object per platform!
     const usedPlatIds = new Set([0]);
@@ -154,14 +155,15 @@ class Level2Controller {
     for (let i = 0; i < numTrees; i++) {
       const cx = startX + i * stepX;
       const pal = palettes[i % palettes.length];
-      const midY = midYs[i];
+      const baseY = baseTierYs[i];
       const isLast = i === numTrees - 1;
+      const treePlats = [];
 
-      // 1) Main mid-tier perch (forms the core raccoon patrol highway)
+      // 1) Main patrol-level perch (id 0 on Tree 1 is Mabel's clean starting perch!)
       const midW = isLast ? 185 : (152 + ((i * 19) % 28));
       const midPlat = addPlat({
         x: Math.round(cx - midW * 0.5),
-        y: midY,
+        y: baseY,
         w: midW,
         h: 14,
         color: pal[0],
@@ -169,149 +171,139 @@ class Level2Controller {
         tree: i + 1
       });
       this.racPlatformRoute.push(midPlat.id);
+      treePlats.push(midPlat);
 
-      // 2) Upper perch on every tree (106px above mid — super comfortable jump!)
-      const highW = isLast ? 175 : (138 + ((i * 13) % 24));
-      const highY = midY - 106;
-      const highOff = (i % 2 === 0 ? 12 : -12);
-      addPlat({
-        x: Math.round(cx - highW * 0.5 + (isLast ? 0 : highOff)),
-        y: highY,
-        w: highW,
-        h: 14,
-        color: pal[1],
-        postX: cx,
-        tree: i + 1
-      });
-
-      // 3) Top canopy perch on most trees (104px above high -> y ~ 198-275)
-      if (isLast || i % 2 === 0 || i % 3 === 1) {
-        const topW = isLast ? 190 : (130 + ((i * 11) % 20));
-        const topY = Math.max(198, highY - 104);
-        addPlat({
-          x: Math.round(cx - topW * 0.5 + (isLast ? 0 : -highOff * 0.6)),
-          y: topY,
-          w: topW,
-          h: 13,
-          color: pal[2],
-          postX: cx,
-          tree: i + 1
-        });
-      }
-
-      // 4) Low under-route perch on alternating trees (above the floor at y ~ 560-595)
-      if (!isLast && i > 0 && i % 2 === 1 && midY <= 485) {
-        const lowW = 142 + ((i * 17) % 22);
-        const lowY = Math.min(595, midY + 104);
-        addPlat({
-          x: Math.round(cx - lowW * 0.5 - highOff * 0.5),
-          y: lowY,
-          w: lowW,
+      // 2) Lower-story perches going DOWN toward the floor (every ~105px: y ~ 1085, 1190, 1275)
+      for (let downStep = 1; downStep <= 3; downStep++) {
+        const ly = baseY + downStep * 104;
+        if (ly > this.floorY - 75) break;
+        if (downStep === 3 && i % 2 === 0) continue;
+        const lw = 138 + (((i + downStep) * 17) % 26);
+        const loff = ((i + downStep) % 2 === 0 ? 12 : -12);
+        treePlats.push(addPlat({
+          x: Math.round(cx - lw * 0.5 + loff),
+          y: ly,
+          w: lw,
           h: 13,
           color: pal[3],
           postX: cx,
           tree: i + 1
-        });
+        }));
       }
 
-      // 5) Place AT MOST ONE object per platform (and NEVER anything on Mabel's starting platform id 0)!
-      const treePlats = this.platforms.filter((pl) => pl.tree === i + 1);
-      const highPlat = treePlats[1] || null;
-      const topPlat = treePlats[2] || null;
-      const lowPlat = treePlats[3] || null;
+      // 3) Upper-story perches climbing ALL THE WAY UP the 20-foot mansion (every ~104px up to y ~ 210!)
+      for (let upStep = 1; upStep <= 7; upStep++) {
+        const uy = baseY - upStep * 104;
+        if (uy < 205) break;
+        // Skip occasional top-most perches on alternating trees for varied skyline silhouettes
+        if (upStep === 7 && !isLast && i % 2 === 1) continue;
+        const uw = isLast && upStep >= 6 ? 185 : (130 + (((i + upStep) * 13) % 26));
+        const uoff = ((i + upStep) % 2 === 0 ? 12 : -12);
+        treePlats.push(addPlat({
+          x: Math.round(cx - uw * 0.5 + (isLast ? 0 : uoff)),
+          y: uy,
+          w: uw,
+          h: upStep >= 5 ? 13 : 14,
+          color: pal[upStep % 3],
+          postX: cx,
+          tree: i + 1
+        }));
+      }
 
-      // Priority order rotates across trees so treats, litter boxes, water bowls, plushies, mice & strings spread evenly
+      // Sort this tree's perches from top to bottom for clean vertical object distribution
+      const byY = [...treePlats].sort((a, b) => a.y - b.y);
+      const upperPlats = byY.filter((p) => p.y < baseY - 220);
+      const middlePlats = byY.filter((p) => p.y >= baseY - 220 && p.y <= baseY + 120);
+      const lowerPlats = byY.filter((p) => p.y > baseY + 120);
+
+      // 4) Place AT MOST ONE object per platform across ALL vertical stories (and NEVER on starting platform id 0)!
       if (i >= 1 && !isLast) {
-        // Hanging Cat-String Toy (needs midPlat with highPlat above it)
-        if (i % 4 === 2) {
-          const sp = claimPlat([midPlat]);
-          if (sp) {
-            this.stringTraps.push({
-              x: Math.round(sp.x + sp.w * 0.5),
-              topY: highY + 14,
-              bottomY: sp.y - 22,
-              platY: sp.y,
-              color: i % 2 === 0 ? '#ff6b9d' : '#ffd166',
-              cooldown: 0,
-              ringT: 0,
-              swingBoost: 0
-            });
-          }
-        }
-
-        // Litter Box (every 3rd tree)
+        // Hanging Cat-String Toys (both mid-story and upper-story!)
         if (i % 3 === 1) {
-          const lp = claimPlat([midPlat, lowPlat, highPlat]);
-          if (lp) {
-            this.litterBoxes.push({
-              x: Math.round(lp.x + lp.w * 0.5),
-              y: lp.y,
-              cooldown: 0
-            });
+          const sp = claimPlat([...middlePlats, ...upperPlats]);
+          if (sp) {
+            const above = byY.find((p) => p.y < sp.y - 50 && p.y >= sp.y - 140);
+            if (above) {
+              this.stringTraps.push({
+                x: Math.round(sp.x + sp.w * 0.5),
+                topY: above.y + above.h,
+                bottomY: sp.y - 22,
+                platY: sp.y,
+                color: i % 2 === 0 ? '#ff6b9d' : '#ffd166',
+                cooldown: 0,
+                ringT: 0,
+                swingBoost: 0
+              });
+            }
           }
         }
 
-        // Water Bowl (every 3rd tree)
-        if (i % 3 === 2) {
-          const wp = claimPlat([midPlat, highPlat, lowPlat]);
-          if (wp) {
-            this.waterBowls.push({
-              x: Math.round(wp.x + wp.w * 0.5),
-              y: wp.y,
-              cooldown: 0,
-              ringT: 0
-            });
-          }
-        }
-
-        // Plush Cat Disguise (every 2nd tree)
-        if (i % 2 === 0) {
-          const plushColors = [
-            ['#f4a261', '#e76f51'],
-            ['#c9b6e4', '#9b7ec4'],
-            ['#95d5b2', '#52b788'],
-            ['#f7cad0', '#ff8fab']
-          ];
-          const [bodyC, earC] = plushColors[(i / 2) % plushColors.length];
-          const pp = claimPlat([midPlat, highPlat, topPlat, lowPlat]);
-          if (pp) {
-            this.plushCats.push({
-              x: Math.round(pp.x + pp.w * 0.5),
-              y: pp.y,
-              color: bodyC,
-              earColor: earC,
-              facing: (i % 4 === 0) ? 1 : -1
-            });
-          }
-        }
-
-        // Squeaky Mouse / Rat Trap (every 2nd tree)
+        // Litter Boxes spread across low, mid, and upper stories!
         if (i % 2 === 1) {
-          const mp = claimPlat([highPlat, midPlat, lowPlat, topPlat]);
+          const lp = claimPlat(i % 4 === 1 ? [...lowerPlats, ...middlePlats] : [...upperPlats, ...middlePlats]);
+          if (lp) {
+            this.litterBoxes.push({ x: Math.round(lp.x + lp.w * 0.5), y: lp.y, cooldown: 0 });
+          }
+        }
+
+        // Water Bowls spread across stories!
+        if (i % 3 === 2) {
+          const wp = claimPlat([...middlePlats, ...lowerPlats, ...upperPlats]);
+          if (wp) {
+            this.waterBowls.push({ x: Math.round(wp.x + wp.w * 0.5), y: wp.y, cooldown: 0, ringT: 0 });
+          }
+        }
+
+        // Plush Cat Disguises on low, mid & upper stories!
+        const plushColors = [
+          ['#f4a261', '#e76f51'],
+          ['#c9b6e4', '#9b7ec4'],
+          ['#95d5b2', '#52b788'],
+          ['#f7cad0', '#ff8fab']
+        ];
+        if (i % 2 === 0) {
+          const [bodyC, earC] = plushColors[(i / 2) % plushColors.length];
+          const pp = claimPlat([...middlePlats, ...lowerPlats]);
+          if (pp) {
+            this.plushCats.push({ x: Math.round(pp.x + pp.w * 0.5), y: pp.y, color: bodyC, earColor: earC, facing: (i % 4 === 0) ? 1 : -1 });
+          }
+          const ppUp = claimPlat(upperPlats);
+          if (ppUp && i % 4 === 0) {
+            const [bodyC2, earC2] = plushColors[((i / 2) + 1) % plushColors.length];
+            this.plushCats.push({ x: Math.round(ppUp.x + ppUp.w * 0.5), y: ppUp.y, color: bodyC2, earColor: earC2, facing: -1 });
+          }
+        }
+
+        // Squeaky Mouse / Rat Traps across stories!
+        if (i % 2 === 1) {
+          const mp = claimPlat([...middlePlats, ...upperPlats, ...lowerPlats]);
           if (mp) {
-            this.mouseTraps.push({
-              x: Math.round(mp.x + mp.w * 0.5),
-              y: mp.y,
-              facing: (i % 4 === 1) ? -1 : 1,
-              cooldown: 0,
-              ringT: 0
-            });
+            this.mouseTraps.push({ x: Math.round(mp.x + mp.w * 0.5), y: mp.y, facing: (i % 4 === 1) ? -1 : 1, cooldown: 0, ringT: 0 });
           }
         }
       }
 
-      // Fill remaining unclaimed perches on this tree with non-respawning Cat Treats (still strictly 1 object per platform!)
-      let treatIdx = 0;
-      let tp = claimPlat([topPlat, highPlat, lowPlat, midPlat]);
-      while (tp) {
-        this.treats.push({
-          x: Math.round(tp.x + tp.w * 0.5),
-          y: tp.y - 18,
-          eaten: false,
-          phase: i * 0.7 + treatIdx * 1.4
-        });
-        treatIdx++;
-        tp = claimPlat([lowPlat, topPlat, highPlat, midPlat]);
+      // Place non-respawning Cat Treats across upper, mid, and lower stories (up to 3 per tree, strictly 1 object per platform!)
+      const treatCandidates = [
+        upperPlats[0],
+        upperPlats[Math.floor(upperPlats.length * 0.5)],
+        lowerPlats[0],
+        middlePlats[1],
+        upperPlats[upperPlats.length - 1]
+      ];
+      let placedTreats = 0;
+      for (const cand of treatCandidates) {
+        if (placedTreats >= 3) break;
+        const tp = claimPlat([cand]);
+        if (tp) {
+          this.treats.push({
+            x: Math.round(tp.x + tp.w * 0.5),
+            y: tp.y - 18,
+            eaten: false,
+            phase: i * 0.7 + placedTreats * 1.4
+          });
+          placedTreats++;
+        }
       }
     }
   }
@@ -467,9 +459,9 @@ class Level2Controller {
       visitedPaws: new Set()
     };
 
-    // Camera starts locked at the left edge (x=0) until Mabel reaches the middle of the screen!
+    // Camera starts locked at the left edge (x=0) and centered vertically on Mabel's starting story!
     this.cam.x = 0;
-    this.cam.y = 0;
+    this.cam.y = Math.max(40, this.cat.y - 340);
 
     const l2Hud = document.getElementById('l2-hud');
     const l2Touch = document.getElementById('l2-touch');
@@ -560,12 +552,12 @@ class Level2Controller {
 
   _unlockCrackedWindow() {
     this.crackedWindow.unlocked = true;
-    // Place the cracked window farther down the level off-screen to the right so it reveals itself as the screen scrolls!
+    // Place the cracked window high up in the upper story farther down the 20-foot mansion so it reveals itself as you climb & scroll!
     const desiredX = Math.min(this.worldW - 220, Math.max(this.cat.x + 860, 2200));
     let bestPlat = this.platforms[this.platforms.length - 1];
     let bestDiff = Infinity;
     for (const p of this.platforms) {
-      if (p.y > 390) continue; // Place on an upper/high cat-tree perch!
+      if (p.y > 460) continue; // High upper-story perch!
       const px = p.x + p.w * 0.5;
       const diff = Math.abs(px - desiredX);
       if (diff < bestDiff) {
@@ -576,7 +568,7 @@ class Level2Controller {
     this.crackedWindow.x = Math.round(bestPlat.x + bestPlat.w * 0.5 - this.crackedWindow.w * 0.5);
     this.crackedWindow.y = Math.max(108, bestPlat.y - this.crackedWindow.h - 10);
     this.sound.victory();
-    this.addPopup(this.cat.x, this.cat.y - 68, 'CRACKED WINDOW AHEAD! →', '#6ef7b7', 23);
+    this.addPopup(this.cat.x, this.cat.y - 68, 'CRACKED WINDOW UP HIGH! →', '#6ef7b7', 23);
   }
 
   addPopup(x, y, text, color = '#fff', size = 22) {
@@ -666,39 +658,42 @@ class Level2Controller {
     return best;
   }
 
-  _updateRaccoonOnCatTrees(dt, effW) {
+  _updateRaccoonOnCatTrees(dt, effW, effH) {
     const rac = this.raccoon;
     if (!rac.active) return;
 
     const minVisX = this.cam.x + 52;
     const maxVisX = this.cam.x + effW - 52;
+    const minVisY = this.cam.y + 52;
+    const maxVisY = this.cam.y + effH - 38;
     const currPlat = this.platforms[rac.platId != null ? rac.platId : this.racPlatformRoute[rac.routeIdx]];
 
-    // Never let the raccoon drift out of the camera's field of view!
-    if (rac.state !== 'jump' && (rac.x < minVisX - 8 || rac.x > maxVisX + 8)) {
-      const pullDir = rac.x < minVisX ? 1 : -1;
+    // Never let the raccoon drift out of the camera's horizontal OR vertical field of view!
+    if (rac.state !== 'jump' && (rac.x < minVisX - 8 || rac.x > maxVisX + 8 || rac.y < minVisY - 12 || rac.y > maxVisY + 12)) {
+      const pullDir = rac.x < minVisX ? 1 : (rac.x > maxVisX ? -1 : (this.cat.x >= rac.x ? 1 : -1));
       // Pick the closest platform inside the visible viewport to leap straight onto!
       let bestVis = null;
       let bestScore = Infinity;
       for (const p of this.platforms) {
         const pcx = p.x + p.w * 0.5;
-        if (pcx < minVisX || pcx > maxVisX) continue;
+        if (pcx < minVisX || pcx > maxVisX || p.y < minVisY + 24 || p.y > maxVisY - 16) continue;
         // Prefer a platform near the edge the raccoon is coming from (not right on top of Mabel)
-        const edgeTargetX = pullDir > 0 ? (minVisX + 65) : (maxVisX - 65);
-        const d = Math.abs(pcx - edgeTargetX) + Math.abs(p.y - 460) * 0.35;
+        const edgeTargetX = pullDir > 0 ? (minVisX + 75) : (maxVisX - 75);
+        const d = Math.abs(pcx - edgeTargetX) + Math.abs(p.y - (this.cam.y + effH * 0.55)) * 0.5;
+        if (Math.hypot(pcx - this.cat.x, p.y - this.cat.y) < 110) continue;
         if (d < bestScore) { bestScore = d; bestVis = p; }
       }
       if (bestVis) {
         rac.state = 'jump';
         rac.nextPlatId = bestVis.id;
         rac.jumpStartX = Math.max(this.cam.x + 28, Math.min(this.cam.x + effW - 28, rac.x));
-        rac.jumpStartY = rac.y;
+        rac.jumpStartY = Math.max(this.cam.y + 32, Math.min(this.cam.y + effH - 24, rac.y));
         rac.jumpEndX = Math.max(minVisX, Math.min(maxVisX, bestVis.x + bestVis.w * 0.5));
         rac.jumpEndY = bestVis.y;
         rac.facing = pullDir;
         rac.routeDir = pullDir;
         rac.jumpT = 0;
-        rac.jumpDur = 0.34;
+        rac.jumpDur = 0.36;
         return;
       }
     }
@@ -1290,18 +1285,19 @@ class Level2Controller {
       }
     }
 
-    // Update camera first so the raccoon always knows the exact visible viewport bounds!
+    // Update camera smoothly both horizontally AND vertically across the 20-foot tall Cat Tree Mansion!
     const z = this._getZoom(viewH);
     const effW = viewW / z;
     const effH = viewH / z;
-    const roomCenterY = 382;
+    const minCamY = 40;
+    const maxCamY = Math.max(minCamY, this.floorY + 34 - effH);
     const targetCamX = Math.max(0, Math.min(Math.max(0, this.worldW - effW), cat.x - effW * 0.5));
-    const targetCamY = roomCenterY - effH * 0.5;
+    const targetCamY = Math.max(minCamY, Math.min(maxCamY, cat.y - effH * 0.54));
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
-    this.cam.y = targetCamY;
+    this.cam.y += (targetCamY - this.cam.y) * (1 - Math.exp(-6.5 * dt));
 
     // Update raccoon walking & jumping strictly on cat trees inside the player's field of view!
-    this._updateRaccoonOnCatTrees(dt, effW);
+    this._updateRaccoonOnCatTrees(dt, effW, effH);
 
     // Check raccoon detection: spotting in flashlight triggers "!" CHASE for 3 full seconds after leaving beam;
     // only goes back to searching once 3s have elapsed AND Mabel is outside the flashlight radius!
@@ -1513,121 +1509,130 @@ class Level2Controller {
       beamColor = 'rgba(156, 202, 255, 0.11)';   // Cool silvery-blue moonlight
     }
 
-    for (let wx = 440; wx < this.worldW - 360; wx += 580) {
-      // Live real-time sky glass pane
-      const wGrad = ctx.createLinearGradient(wx, 105, wx, 295);
-      wGrad.addColorStop(0, winPal.top);
-      wGrad.addColorStop(0.55, winPal.mid);
-      wGrad.addColorStop(1, winPal.bot);
-      ctx.fillStyle = wGrad;
-      ctx.fillRect(wx, 105, 150, 190);
+    // Draw two vertical stories of cozy house windows (upper story & lower story) synced to live outdoor sky!
+    for (const wy of [120, 680]) {
+      for (let wx = 440; wx < this.worldW - 360; wx += 580) {
+        // Live real-time sky glass pane
+        const wGrad = ctx.createLinearGradient(wx, wy, wx, wy + 190);
+        wGrad.addColorStop(0, winPal.top);
+        wGrad.addColorStop(0.55, winPal.mid);
+        wGrad.addColorStop(1, winPal.bot);
+        ctx.fillStyle = wGrad;
+        ctx.fillRect(wx, wy, 150, 190);
 
-      // Show stars through the window at twilight/night, or soft sunlit glow during morning/sunset!
-      if (winPal.starAlpha > 0.05) {
-        ctx.fillStyle = `rgba(255, 250, 232, ${winPal.starAlpha * 0.85})`;
-        ctx.beginPath();
-        ctx.arc(wx + 32, 136, 1.8, 0, Math.PI * 2);
-        ctx.arc(wx + 112, 152, 1.5, 0, Math.PI * 2);
-        ctx.arc(wx + 58, 178, 1.4, 0, Math.PI * 2);
-        ctx.arc(wx + 124, 128, 2.0, 0, Math.PI * 2);
-        ctx.fill();
-      } else {
-        ctx.fillStyle = winPal.sunGlow;
-        ctx.beginPath();
-        ctx.arc(wx + 110, 148, 34, 0, Math.PI * 2);
-        ctx.fill();
-      }
+        // Show stars through the window at twilight/night, or soft sunlit glow during morning/sunset!
+        if (winPal.starAlpha > 0.05) {
+          ctx.fillStyle = `rgba(255, 250, 232, ${winPal.starAlpha * 0.85})`;
+          ctx.beginPath();
+          ctx.arc(wx + 32, wy + 31, 1.8, 0, Math.PI * 2);
+          ctx.arc(wx + 112, wy + 47, 1.5, 0, Math.PI * 2);
+          ctx.arc(wx + 58, wy + 73, 1.4, 0, Math.PI * 2);
+          ctx.arc(wx + 124, wy + 23, 2.0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = winPal.sunGlow;
+          ctx.beginPath();
+          ctx.arc(wx + 110, wy + 43, 34, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
-      // Diagonal light shaft streaming into the house, colored by the exact live time of day!
-      const beamGrad = ctx.createLinearGradient(wx + 75, 105, wx + 155, this.floorY);
-      beamGrad.addColorStop(0, beamColor);
-      beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = beamGrad;
-      ctx.beginPath();
-      ctx.moveTo(wx, 105);
-      ctx.lineTo(wx + 150, 105);
-      ctx.lineTo(wx + 250, this.floorY);
-      ctx.lineTo(wx + 65, this.floorY);
-      ctx.closePath();
-      ctx.fill();
-
-      // Cute curtains framing left & right of window
-      ctx.fillStyle = '#8c3b55';
-      ctx.beginPath();
-      ctx.moveTo(wx - 8, 98);
-      ctx.lineTo(wx + 28, 98);
-      ctx.quadraticCurveTo(wx + 18, 195, wx + 2, 298);
-      ctx.lineTo(wx - 8, 298);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(wx + 158, 98);
-      ctx.lineTo(wx + 122, 98);
-      ctx.quadraticCurveTo(wx + 132, 195, wx + 148, 298);
-      ctx.lineTo(wx + 158, 298);
-      ctx.closePath();
-      ctx.fill();
-
-      // Wooden window frame & mullions + windowsill
-      ctx.strokeStyle = '#efe2cc';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(wx, 105, 150, 190);
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(wx + 75, 105); ctx.lineTo(wx + 75, 295);
-      ctx.moveTo(wx, 200); ctx.lineTo(wx + 150, 200);
-      ctx.stroke();
-      ctx.fillStyle = '#dfd0b8';
-      ctx.fillRect(wx - 10, 295, 170, 10);
-    }
-
-    // Framed cat-art portraits & cat-ear wall clocks spaced nicely between windows!
-    for (let fx = 280; fx < this.worldW - 260; fx += 580) {
-      const idx = Math.floor(fx / 460);
-      if (idx % 2 === 0) {
-        // Framed Cat Portrait Painting
-        ctx.fillStyle = '#6e472b';
-        ctx.fillRect(fx - 46, 128, 92, 104);
-        ctx.fillStyle = '#f5e6cc';
-        ctx.fillRect(fx - 38, 136, 76, 88);
-        // Cute cat silhouette inside portrait
-        ctx.fillStyle = '#5c6b82';
+        // Diagonal light shaft streaming into the house, colored by the exact live time of day!
+        const shaftBottom = Math.min(this.floorY, wy + 520);
+        const beamGrad = ctx.createLinearGradient(wx + 75, wy, wx + 155, shaftBottom);
+        beamGrad.addColorStop(0, beamColor);
+        beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = beamGrad;
         ctx.beginPath();
-        ctx.arc(fx, 186, 20, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(fx - 18, 174); ctx.lineTo(fx - 14, 152); ctx.lineTo(fx - 2, 168);
-        ctx.moveTo(fx + 18, 174); ctx.lineTo(fx + 14, 152); ctx.lineTo(fx + 2, 168);
-        ctx.fill();
-        // Little gold crown on the cat painting!
-        ctx.fillStyle = '#ffcf56';
-        ctx.beginPath();
-        ctx.moveTo(fx - 9, 156); ctx.lineTo(fx - 11, 145); ctx.lineTo(fx - 4, 150);
-        ctx.lineTo(fx, 142); ctx.lineTo(fx + 4, 150); ctx.lineTo(fx + 11, 145); ctx.lineTo(fx + 9, 156);
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx + 150, wy);
+        ctx.lineTo(wx + 240, shaftBottom);
+        ctx.lineTo(wx + 60, shaftBottom);
         ctx.closePath();
         ctx.fill();
-      } else {
-        // Cute Cat-Shaped Wall Clock!
-        ctx.fillStyle = '#241c30';
+
+        // Cute curtains framing left & right of window
+        ctx.fillStyle = '#8c3b55';
         ctx.beginPath();
-        ctx.moveTo(fx - 24, 154); ctx.lineTo(fx - 20, 128); ctx.lineTo(fx - 4, 144);
-        ctx.moveTo(fx + 24, 154); ctx.lineTo(fx + 20, 128); ctx.lineTo(fx + 4, 144);
+        ctx.moveTo(wx - 8, wy - 7);
+        ctx.lineTo(wx + 28, wy - 7);
+        ctx.quadraticCurveTo(wx + 18, wy + 90, wx + 2, wy + 193);
+        ctx.lineTo(wx - 8, wy + 193);
+        ctx.closePath();
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(fx, 172, 28, 0, Math.PI * 2);
+        ctx.moveTo(wx + 158, wy - 7);
+        ctx.lineTo(wx + 122, wy - 7);
+        ctx.quadraticCurveTo(wx + 132, wy + 90, wx + 148, wy + 193);
+        ctx.lineTo(wx + 158, wy + 193);
+        ctx.closePath();
         ctx.fill();
-        ctx.fillStyle = '#fff5e4';
+
+        // Wooden window frame & mullions + windowsill
+        ctx.strokeStyle = '#efe2cc';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(wx, wy, 150, 190);
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(fx, 172, 22, 0, Math.PI * 2);
-        ctx.fill();
-        // Clock hands
-        ctx.strokeStyle = '#241c30';
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(fx, 172); ctx.lineTo(fx, 157);
-        ctx.moveTo(fx, 172); ctx.lineTo(fx + 11, 176);
+        ctx.moveTo(wx + 75, wy); ctx.lineTo(wx + 75, wy + 190);
+        ctx.moveTo(wx, wy + 95); ctx.lineTo(wx + 150, wy + 95);
         ctx.stroke();
+        ctx.fillStyle = '#dfd0b8';
+        ctx.fillRect(wx - 10, wy + 190, 170, 10);
+      }
+    }
+
+    // Mid-story wooden architectural trim beam dividing the 2-story mansion wall!
+    ctx.fillStyle = '#4e334f';
+    ctx.fillRect(0, 610, this.worldW, 18);
+    ctx.fillStyle = 'rgba(255, 232, 200, 0.16)';
+    ctx.fillRect(0, 610, this.worldW, 3);
+
+    // Framed cat-art portraits & cat-ear wall clocks on BOTH stories!
+    for (const fyOff of [0, 560]) {
+      for (let fx = 280; fx < this.worldW - 260; fx += 580) {
+        const idx = Math.floor(fx / 460) + (fyOff > 0 ? 1 : 0);
+        if (idx % 2 === 0) {
+          // Framed Cat Portrait Painting
+          ctx.fillStyle = '#6e472b';
+          ctx.fillRect(fx - 46, 128 + fyOff, 92, 104);
+          ctx.fillStyle = '#f5e6cc';
+          ctx.fillRect(fx - 38, 136 + fyOff, 76, 88);
+          ctx.fillStyle = '#5c6b82';
+          ctx.beginPath();
+          ctx.arc(fx, 186 + fyOff, 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(fx - 18, 174 + fyOff); ctx.lineTo(fx - 14, 152 + fyOff); ctx.lineTo(fx - 2, 168 + fyOff);
+          ctx.moveTo(fx + 18, 174 + fyOff); ctx.lineTo(fx + 14, 152 + fyOff); ctx.lineTo(fx + 2, 168 + fyOff);
+          ctx.fill();
+          ctx.fillStyle = '#ffcf56';
+          ctx.beginPath();
+          ctx.moveTo(fx - 9, 156 + fyOff); ctx.lineTo(fx - 11, 145 + fyOff); ctx.lineTo(fx - 4, 150 + fyOff);
+          ctx.lineTo(fx, 142 + fyOff); ctx.lineTo(fx + 4, 150 + fyOff); ctx.lineTo(fx + 11, 145 + fyOff); ctx.lineTo(fx + 9, 156 + fyOff);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          // Cute Cat-Shaped Wall Clock!
+          ctx.fillStyle = '#241c30';
+          ctx.beginPath();
+          ctx.moveTo(fx - 24, 154 + fyOff); ctx.lineTo(fx - 20, 128 + fyOff); ctx.lineTo(fx - 4, 144 + fyOff);
+          ctx.moveTo(fx + 24, 154 + fyOff); ctx.lineTo(fx + 20, 128 + fyOff); ctx.lineTo(fx + 4, 144 + fyOff);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(fx, 172 + fyOff, 28, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff5e4';
+          ctx.beginPath();
+          ctx.arc(fx, 172 + fyOff, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#241c30';
+          ctx.lineWidth = 2.6;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(fx, 172 + fyOff); ctx.lineTo(fx, 157 + fyOff);
+          ctx.moveTo(fx, 172 + fyOff); ctx.lineTo(fx + 11, 176 + fyOff);
+          ctx.stroke();
+        }
       }
     }
   }
@@ -1648,28 +1653,29 @@ class Level2Controller {
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
-    // Apply Level 2 zoom fitting exact ceiling-to-floor room bounds so there is zero empty top/bottom space!
+    // Apply Level 2 zoom with smooth vertical + horizontal camera clamped cleanly between ceiling (40) and floor rugs (floorY + 34)!
     const z = this._getZoom(viewH);
     const effH = viewH / z;
-    const roomCenterY = 382;
-    this.cam.y = roomCenterY - effH * 0.5;
+    const minCamY = 40;
+    const maxCamY = Math.max(minCamY, this.floorY + 34 - effH);
+    this.cam.y = Math.max(minCamY, Math.min(maxCamY, this.cam.y));
     ctx.scale(z, z);
     ctx.translate(-Math.round(this.cam.x), -Math.round(this.cam.y));
 
     // Cat-themed walls & decor!
     this._drawCatThemedWalls(ctx);
 
-    // Entry window on top-left (where Mabel jumped in!) synced to live outside sky!
+    // Entry window near Mabel's starting perch synced to live outside sky!
     const entryPal = this.renderer.getPalette(window.getDayPhase ? window.getDayPhase() : 0);
-    const eGrad = ctx.createLinearGradient(95, 140, 95, 280);
+    const eGrad = ctx.createLinearGradient(95, 760, 95, 900);
     eGrad.addColorStop(0, entryPal.top);
     eGrad.addColorStop(0.6, entryPal.mid);
     eGrad.addColorStop(1, entryPal.bot);
     ctx.fillStyle = eGrad;
-    ctx.fillRect(95, 140, 110, 140);
+    ctx.fillRect(95, 760, 110, 140);
     ctx.strokeStyle = '#efe2cc';
     ctx.lineWidth = 6;
-    ctx.strokeRect(95, 140, 110, 140);
+    ctx.strokeRect(95, 760, 110, 140);
 
     // Cracked Escape Window — reveals itself farther down the level once Mabel reaches 1,000 points!
     const cw = this.crackedWindow;
