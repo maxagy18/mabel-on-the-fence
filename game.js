@@ -1342,6 +1342,12 @@
 
     // Active gameplay speed ramps up smoothly (slowed when hurt; boosted from litter box or hawk!)
     state.playTime += dt;
+    // Anti-cheese: after 10 seconds of running, the raccoon speeds up even if no animal was eaten yet!
+    if (!state.hasEatenFirstPrey && state.playTime >= 10) {
+      state.hasEatenFirstPrey = true;
+      sound.dogBark(true);
+      addPopup(Math.max(90, state.dog.x + 25), state.dog.y - 84, 'RACCOON SPEEDS UP!', '#ff8585', 21);
+    }
     // One clean motion: glide cat into center, then gently zoom in slightly (1.0 -> 1.16)!
     const centerCatX = getCatCenterX();
     state.cat.x += (centerCatX - state.cat.x) * (1 - Math.exp(-3.2 * dt));
