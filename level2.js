@@ -315,6 +315,8 @@ class Level2Controller {
         playToy: null,
         investigateTarget: null,
         investigateTimer: 0,
+        trackingTrail: false,
+        visitedPaws: new Set(),
         jumpStartX: 0,
         jumpStartY: 0,
         jumpEndX: 0,
@@ -737,7 +739,28 @@ class Level2Controller {
         if (hc.investigateTimer <= 0) hc.investigateTarget = null;
       }
 
-      const activeTarget = hc.chasing ? { x: cat.x, y: cat.y } : hc.investigateTarget;
+      // Mark wet paw prints the house cat walks over as visited so it follows trails forward without bouncing!
+      for (const fp of this.pawprints) {
+        if (Math.hypot(fp.x - hc.x, fp.y - hc.y) < 34) {
+          hc.visitedPaws.add(fp.id);
+        }
+      }
+
+      // If not chasing or investigating a noise, follow Mabel's unvisited wet footsteps step-by-step!
+      let trailTarget = null;
+      if (!hc.chasing && !hc.investigateTarget && this.pawprints.length > 0) {
+        for (let i = 0; i < this.pawprints.length; i++) {
+          const fp = this.pawprints[i];
+          if (hc.visitedPaws.has(fp.id)) continue;
+          if (Math.hypot(fp.x - hc.x, fp.y - hc.y) < 360) {
+            trailTarget = { x: fp.x, y: fp.y };
+            break;
+          }
+        }
+      }
+      hc.trackingTrail = Boolean(trailTarget);
+
+      const activeTarget = hc.chasing ? { x: cat.x, y: cat.y } : (hc.investigateTarget || trailTarget);
       const hasGoal = Boolean(activeTarget);
 
       // Playing with a nearby cat toy (hanging string or squeaky mouse) while wandering!
@@ -791,9 +814,9 @@ class Level2Controller {
       }
 
       if (hc.state === 'walk') {
-        const walkSpeed = hc.chasing ? 162 : (hc.investigateTarget ? 128 : 68);
+        const walkSpeed = hc.chasing ? 162 : (hc.investigateTarget ? 128 : (hc.trackingTrail ? 108 : 68));
         hc.y = currPlat.y;
-        hc.runPhase += dt * (hc.chasing ? 13.5 : (hc.investigateTarget ? 10.5 : 6.2));
+        hc.runPhase += dt * (hc.chasing ? 13.5 : (hc.investigateTarget ? 10.5 : (hc.trackingTrail ? 9 : 6.2)));
 
         // If wandering (not chasing or investigating noise), stop to play with any cat toy on this perch!
         if (!hasGoal && hc.playCooldown <= 0) {
@@ -1465,11 +1488,11 @@ class Level2Controller {
       }
     }
 
-    // Update Water Bowls (walking through makes splash + meow noise, slows Mabel, leaves wet footsteps & draws raccoon to the bowl!)
+    // Update Water Puddles (wider, flatter spilled puddles — walking through splashes, slows Mabel & leaves wet footsteps!)
     for (const wb of this.waterBowls) {
       if (wb.cooldown > 0) wb.cooldown = Math.max(0, wb.cooldown - dt);
       if (wb.ringT > 0) wb.ringT = Math.max(0, wb.ringT - dt);
-      if (wb.cooldown <= 0 && Math.abs(cat.x - wb.x) < 24 && Math.abs(cat.y - wb.y) < 22) {
+      if (wb.cooldown <= 0 && Math.abs(cat.x - wb.x) < 34 && Math.abs(cat.y - wb.y) < 20) {
         wb.cooldown = 4.5;
         wb.ringT = 0.9;
         cat.wetTimer = 4.5;
@@ -1586,14 +1609,14 @@ class Level2Controller {
   }
 
   _drawCatThemedWalls(ctx) {
-    // Cozy warm cat-house wallpaper stripes
-    ctx.fillStyle = 'rgba(255, 240, 220, 0.035)';
+    // Cozy warm cat-house wallpaper stripes (lighter cottage palette)
+    ctx.fillStyle = 'rgba(255, 248, 236, 0.08)';
     for (let wx = 0; wx < this.worldW; wx += 96) {
       ctx.fillRect(wx, 48, 44, this.floorY - 48);
     }
 
     // Repeating subtle paw-print wallpaper pattern!
-    ctx.fillStyle = 'rgba(255, 224, 178, 0.07)';
+    ctx.fillStyle = 'rgba(255, 240, 215, 0.12)';
     for (let wx = 48; wx < this.worldW; wx += 140) {
       for (let wy = 95; wy < this.floorY - 80; wy += 125) {
         const px = wx + ((Math.floor(wy / 125) % 2) * 70);
@@ -1706,10 +1729,10 @@ class Level2Controller {
       }
     }
 
-    // Cozy wooden wainscot / baseboard trim along bottom of wall
-    ctx.fillStyle = '#47314a';
+    // Cozy wooden wainscot / baseboard trim along bottom of wall (lighter matching shade)
+    ctx.fillStyle = '#735b7a';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 64);
-    ctx.fillStyle = 'rgba(255, 230, 200, 0.14)';
+    ctx.fillStyle = 'rgba(255, 240, 220, 0.24)';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 4);
 
     // Bright cozy house windows showing live real-time sky (morning -> sunset -> twilight -> night),
@@ -1859,9 +1882,9 @@ class Level2Controller {
 
     ctx.save();
     const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
-    bgGrad.addColorStop(0, '#2a223b');
-    bgGrad.addColorStop(0.55, '#3b2d4d');
-    bgGrad.addColorStop(1, '#261d33');
+    bgGrad.addColorStop(0, '#8f7a96');
+    bgGrad.addColorStop(0.55, '#a994b0');
+    bgGrad.addColorStop(1, '#846f8c');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
@@ -2110,28 +2133,24 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Water Bowls on cat-tree perches (splashes, slows Mabel & leaves wet footsteps!)
+    // Draw Wide, Flat Water Puddles on cat-tree perches (splashes, slows Mabel & leaves wet footsteps!)
     for (const wb of this.waterBowls) {
       ctx.save();
       ctx.translate(wb.x, wb.y);
-      // Ceramic blue water bowl
-      ctx.fillStyle = '#2b8cbe';
-      ctx.strokeStyle = '#1b4965';
-      ctx.lineWidth = 1.5;
+      // Wide, shallow shimmering water puddle sitting flat on the perch
+      ctx.fillStyle = 'rgba(46, 168, 224, 0.85)';
       ctx.beginPath();
-      ctx.moveTo(-16, -10); ctx.lineTo(16, -10);
-      ctx.lineTo(13, 0); ctx.lineTo(-13, 0);
-      ctx.closePath();
+      ctx.ellipse(0, -1.5, 34, 4.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-      // Shimmering water surface inside bowl
-      ctx.fillStyle = '#7ce8ff';
+      ctx.fillStyle = 'rgba(130, 232, 255, 0.88)';
       ctx.beginPath();
-      ctx.ellipse(0, -10, 14, 3.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(-3, -2, 25, 2.7, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+      // Subtle glossy water highlight sheen
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
       ctx.beginPath();
-      ctx.ellipse(-4, -10.4, 4.5, 1.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(-10, -2.5, 9, 1.1, 0, 0, Math.PI * 2);
+      ctx.ellipse(11, -1.8, 5, 0.9, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -2140,7 +2159,7 @@ class Level2Controller {
         ctx.strokeStyle = `rgba(124, 232, 255, ${1 - p})`;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(wb.x, wb.y - 10, 10 + p * 52, 0, Math.PI * 2);
+        ctx.arc(wb.x, wb.y - 4, 14 + p * 54, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -2210,127 +2229,71 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Cozy Stuffed-Animal Plush Rat Toys (visible seams, felt patch, button eyes, yarn tail & fabric tag!)
+    // Draw Simpler, Clean Stuffed-Animal Plush Rat Toys
     for (const m of this.mouseTraps) {
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.scale(m.facing, 1);
 
       // Soft contact shadow
-      ctx.fillStyle = 'rgba(20, 12, 28, 0.26)';
+      ctx.fillStyle = 'rgba(20, 12, 28, 0.22)';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 16, 3.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 15, 2.8, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Braided soft pink yarn tail with stitched knot tip
+      // Curly pink yarn tail
       ctx.strokeStyle = '#f29cb0';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(-13, -5);
-      ctx.quadraticCurveTo(-22, -12, -19, -3);
-      ctx.quadraticCurveTo(-24, -1, -26, -6);
-      ctx.stroke();
-      ctx.fillStyle = '#ffd6e0';
-      ctx.beginPath();
-      ctx.arc(-26, -6, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      // White woven stuffed-animal care tag sticking out the back seam
-      ctx.fillStyle = '#fffaf0';
-      ctx.strokeStyle = 'rgba(70, 50, 45, 0.45)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.roundRect(-17.5, -10.5, 5.5, 3.6, 1);
-      ctx.fill();
+      ctx.moveTo(-12, -5);
+      ctx.quadraticCurveTo(-21, -11, -18, -3);
       ctx.stroke();
 
-      // Plump warm-taupe stuffed plush rat body
+      // Plump stuffed plush body + cream belly
       ctx.fillStyle = '#b59b84';
       ctx.strokeStyle = '#5a4638';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(-1, -8.5, 14.5, 8.8, -0.04, 0, Math.PI * 2);
+      ctx.ellipse(0, -7.5, 13.5, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Cream stitched plush belly patch
       ctx.fillStyle = '#f5e6d3';
       ctx.beginPath();
-      ctx.ellipse(1, -5, 9.5, 4.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(1, -4.5, 8.5, 3.6, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Stubby stuffed plush paws resting on the perch
-      ctx.fillStyle = '#c9b29c';
-      ctx.strokeStyle = '#5a4638';
+      // Single clean dashed plush seam along the back
+      ctx.save();
+      ctx.setLineDash([2.5, 2.5]);
+      ctx.strokeStyle = 'rgba(72, 52, 40, 0.5)';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.ellipse(-6, -1.8, 3.6, 2.2, 0, 0, Math.PI * 2);
-      ctx.ellipse(6.5, -1.8, 3.6, 2.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Visible dashed stitching seam along the stuffed back + cute felt patchwork square!
-      ctx.save();
-      ctx.setLineDash([2.3, 2.3]);
-      ctx.strokeStyle = 'rgba(72, 52, 40, 0.58)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(-12, -11.5);
-      ctx.quadraticCurveTo(-1, -17, 10, -11.2);
+      ctx.moveTo(-10, -10.5);
+      ctx.quadraticCurveTo(0, -15, 9, -10.2);
       ctx.stroke();
       ctx.restore();
 
-      ctx.fillStyle = '#8d6e63';
-      ctx.fillRect(-8.5, -11.8, 6.2, 5.6);
-      ctx.strokeStyle = '#fff5e4';
-      ctx.lineWidth = 0.95;
-      ctx.beginPath();
-      ctx.moveTo(-9, -11.8); ctx.lineTo(-7.5, -10.3);
-      ctx.moveTo(-2, -11.8); ctx.lineTo(-3.5, -10.3);
-      ctx.moveTo(-9, -6.2); ctx.lineTo(-7.5, -7.7);
-      ctx.moveTo(-2, -6.2); ctx.lineTo(-3.5, -7.7);
-      ctx.stroke();
-
-      // Soft round felt ears with pink inner felt
+      // Round felt ears with pink inner felt
       ctx.fillStyle = '#a1866f';
-      ctx.strokeStyle = '#5a4638';
-      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(3.5, -16, 4.8, 0, Math.PI * 2);
-      ctx.arc(8.2, -15, 4.4, 0, Math.PI * 2);
+      ctx.arc(4, -14.5, 4.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
       ctx.fillStyle = '#ff9eb5';
       ctx.beginPath();
-      ctx.arc(3.8, -16, 2.7, 0, Math.PI * 2);
-      ctx.arc(8.5, -15, 2.5, 0, Math.PI * 2);
+      ctx.arc(4.2, -14.5, 2.5, 0, Math.PI * 2);
       ctx.fill();
 
-      // Sewn black button eye with white thread X-stitch!
+      // Sewn black button eye + pink button nose
       ctx.fillStyle = '#1e1b2e';
       ctx.beginPath();
-      ctx.arc(9.5, -9.8, 2.4, 0, Math.PI * 2);
+      ctx.arc(8.8, -8.8, 2.1, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#fff8ee';
-      ctx.lineWidth = 0.85;
-      ctx.beginPath();
-      ctx.moveTo(8.5, -10.8); ctx.lineTo(10.5, -8.8);
-      ctx.moveTo(10.5, -10.8); ctx.lineTo(8.5, -8.8);
-      ctx.stroke();
-
-      // Soft pink stitched button nose + thread whiskers
       ctx.fillStyle = '#ff6b8b';
       ctx.beginPath();
-      ctx.arc(14.6, -7.6, 2.5, 0, Math.PI * 2);
+      ctx.arc(13.8, -6.8, 2.3, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 248, 240, 0.82)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(13, -8.5); ctx.lineTo(19, -11);
-      ctx.moveTo(13.5, -7.4); ctx.lineTo(19.5, -7.4);
-      ctx.moveTo(13, -6.3); ctx.lineTo(18.5, -4.2);
-      ctx.stroke();
 
       ctx.restore();
 
@@ -2400,6 +2363,11 @@ class Level2Controller {
         ctx.font = "700 17px 'Fredoka', sans-serif";
         ctx.textAlign = 'center';
         ctx.fillText('?', hc.x, hc.y - 38);
+      } else if (hc.trackingTrail) {
+        ctx.fillStyle = '#7ce8ff';
+        ctx.font = "700 15px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText('🐾', hc.x, hc.y - 38);
       } else if (hc.state === 'play') {
         ctx.fillStyle = '#ffd166';
         ctx.font = "700 14px 'Fredoka', sans-serif";
