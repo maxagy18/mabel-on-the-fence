@@ -64,7 +64,9 @@ class Level2Controller {
       scaleY: 1
     };
 
-    // Level 2 treat-eating objective -> Key Directions -> Locked Exit Door escape!
+    // Level 2 treat-eating objective -> Key Directions -> Locked Exit Door escape (plus Endless Level 2 mode!)
+    this.endless = false;
+    this.endlessBest = Number(localStorage.getItem('mabel_l2_endless_best') || 0);
     this.score = 0;
     this.targetScore = 3000;
     this.maxWeight = 30;
@@ -374,7 +376,7 @@ class Level2Controller {
       }
       if ((e.code === 'Enter' || e.code === 'KeyR') && this.phase === 'failed') {
         e.preventDefault();
-        this.start(false);
+        this.start(false, this.endless);
       }
     });
 
@@ -411,9 +413,10 @@ class Level2Controller {
     bindHold('t-jump', 'up', true);
   }
 
-  start(playIntro = true) {
+  start(playIntro = true, endless = false) {
     this.active = true;
     this.paused = false;
+    this.endless = Boolean(endless);
     this.time = 0;
     this.introT = 0;
     this.clanged = false;
@@ -468,7 +471,7 @@ class Level2Controller {
     for (const m of this.mouseTraps) { m.cooldown = 0; m.ringT = 0; }
     for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
     for (const wb of this.waterBowls) { wb.cooldown = 0; wb.ringT = 0; }
-    for (const t of this.treats) { t.eaten = false; }
+    for (const t of this.treats) { t.eaten = false; t.respawnTimer = 0; }
     for (const lb of this.litterBoxes) { lb.cooldown = 0; }
     this._syncHud();
 
@@ -556,7 +559,10 @@ class Level2Controller {
     const hintEl = document.getElementById('l2-hint');
 
     if (scoreEl) {
-      if (this.exitDoor.unlocked) {
+      if (this.endless) {
+        scoreEl.textContent = `${this.score.toLocaleString()} (BEST ${Math.max(this.endlessBest, this.score).toLocaleString()})`;
+        scoreEl.style.color = '#7ce8ff';
+      } else if (this.exitDoor.unlocked) {
         scoreEl.textContent = 'FIND THE DOOR! 🚪';
         scoreEl.style.color = '#6ef7b7';
       } else if (this.escapeKey.unlocked) {
@@ -599,6 +605,8 @@ class Level2Controller {
       } else if (this.escapeKey.unlocked) {
         const dir = this.escapeKey.x >= this.cat.x ? 'RIGHT →' : '← LEFT';
         hintEl.textContent = `🔑 Follow the arrow ${dir} to find the Golden Key!`;
+      } else if (this.endless) {
+        hintEl.textContent = '∞ ENDLESS LVL 2 • Eat respawning treats for high score & 🐟 tokens • S+Space: Drop';
       } else {
         hintEl.textContent = `Eat treats (${this.targetScore.toLocaleString()} pts) for Key directions • S+Space: Drop`;
       }
@@ -692,17 +700,29 @@ class Level2Controller {
     this.sound.setMusicPaused(true);
     this.sound.hurt();
     this.sound.gameOver();
+    let finalSub = sub;
+    if (this.endless) {
+      if (this.score > this.endlessBest) {
+        this.endlessBest = this.score;
+        try { localStorage.setItem('mabel_l2_endless_best', String(this.endlessBest)); } catch (_) {}
+      }
+      const earned = Math.floor(this.score / 1000);
+      if (earned > 0 && this.callbacks && this.callbacks.onVictory) {
+        this.callbacks.onVictory(earned);
+      }
+      finalSub = `Score: ${this.score.toLocaleString()} • Best: ${this.endlessBest.toLocaleString()}${earned > 0 ? ` • +${earned} 🐟` : ''}`;
+    }
     const res = document.getElementById('l2-result-screen');
     const ey = document.getElementById('l2-result-eyebrow');
     const ti = document.getElementById('l2-result-title');
     const su = document.getElementById('l2-result-sub');
     const retryBtn = document.getElementById('l2-retry-btn');
-    if (ey) ey.textContent = 'LEVEL 2 • TRY AGAIN';
+    if (ey) ey.textContent = this.endless ? '∞ ENDLESS LEVEL 2 • RUN OVER' : 'LEVEL 2 • TRY AGAIN';
     if (ti) ti.textContent = title;
-    if (su) su.textContent = sub;
+    if (su) su.textContent = finalSub;
     if (retryBtn) {
       retryBtn.classList.remove('hidden');
-      retryBtn.innerHTML = 'RETRY LEVEL 2 <kbd>ENTER</kbd>';
+      retryBtn.innerHTML = this.endless ? 'RETRY ENDLESS LVL 2 <kbd>ENTER</kbd>' : 'RETRY LEVEL 2 <kbd>ENTER</kbd>';
     }
     if (res) res.classList.remove('hidden');
   }
@@ -1455,11 +1475,18 @@ class Level2Controller {
       return;
     }
 
-    // Update & eat non-respawning Cat Treats (+100 pts, +28 stamina, +2 lbs!)
+    // Update & eat Cat Treats (+100 pts, +28 stamina, +2 lbs! Respawn after 16s in Endless Level 2 only!)
     for (const tr of this.treats) {
-      if (tr.eaten) continue;
+      if (tr.eaten) {
+        if (this.endless) {
+          tr.respawnTimer -= dt;
+          if (tr.respawnTimer <= 0) tr.eaten = false;
+        }
+        continue;
+      }
       if (Math.abs(cat.x - tr.x) < 26 && Math.abs((cat.y - 16) - tr.y) < 28) {
         tr.eaten = true;
+        if (this.endless) tr.respawnTimer = 16.0;
         this.score += 100;
         cat.stamina = Math.min(100, cat.stamina + 28);
         cat.weight += 2;
@@ -1470,7 +1497,21 @@ class Level2Controller {
           this._startSleepFail('fat');
           return;
         }
-        if (this.score >= this.targetScore && !this.escapeKey.unlocked) {
+        if (this.endless && this.score >= 2000 && !this.raccoon.active) {
+          // In Endless Level 2, spawn the Raccoon at 2,000 points to patrol the mansion!
+          const rIdx = Math.min(this.racPlatformRoute.length - 2, Math.max(2, Math.round(cat.x / 248) + 3));
+          const gp = this.platforms[this.racPlatformRoute[rIdx]];
+          this.raccoon.active = true;
+          this.raccoon.routeIdx = rIdx;
+          this.raccoon.platId = gp.id;
+          this.raccoon.nextPlatId = gp.id;
+          this.raccoon.x = gp.x + gp.w * 0.5;
+          this.raccoon.y = gp.y;
+          this.raccoon.guardMinX = 100;
+          this.raccoon.guardMaxX = this.worldW - 100;
+          this.sound.dogBark(true);
+          this.addPopup(cat.x, cat.y - 64, '⚠ RACCOON ENTERED THE HOUSE!', '#ff6b81', 21);
+        } else if (!this.endless && this.score >= this.targetScore && !this.escapeKey.unlocked) {
           this._unlockKeyDirections();
         }
       }
