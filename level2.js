@@ -814,9 +814,9 @@ class Level2Controller {
       }
 
       if (hc.state === 'walk') {
-        const walkSpeed = hc.chasing ? 162 : (hc.investigateTarget ? 128 : (hc.trackingTrail ? 108 : 68));
+        const walkSpeed = hc.chasing ? 162 : (hc.investigateTarget ? 88 : (hc.trackingTrail ? 96 : 68));
         hc.y = currPlat.y;
-        hc.runPhase += dt * (hc.chasing ? 13.5 : (hc.investigateTarget ? 10.5 : (hc.trackingTrail ? 9 : 6.2)));
+        hc.runPhase += dt * (hc.chasing ? 13.5 : (hc.investigateTarget ? 7.8 : (hc.trackingTrail ? 8.2 : 6.2)));
 
         // If wandering (not chasing or investigating noise), stop to play with any cat toy on this perch!
         if (!hasGoal && hc.playCooldown <= 0) {
@@ -893,7 +893,8 @@ class Level2Controller {
           hc.facing = hc.jumpEndX >= hc.jumpStartX ? 1 : -1;
           hc.jumpT = 0;
           const dist = Math.hypot(hc.jumpEndX - hc.jumpStartX, hc.jumpEndY - hc.jumpStartY);
-          hc.jumpDur = Math.max(0.36, Math.min(0.76, dist / (hc.chasing ? 320 : (hc.investigateTarget ? 270 : 210))));
+          const jmpSpd = hc.chasing ? 320 : (hc.investigateTarget ? 175 : 195);
+          hc.jumpDur = Math.max(hc.chasing ? 0.36 : 0.52, Math.min(0.95, dist / jmpSpd));
         } else {
           hc.facing = dxToEdge >= 0 ? 1 : -1;
           hc.x += hc.facing * walkSpeed * dt;
@@ -1609,14 +1610,14 @@ class Level2Controller {
   }
 
   _drawCatThemedWalls(ctx) {
-    // Cozy warm cat-house wallpaper stripes (lighter cottage palette)
-    ctx.fillStyle = 'rgba(255, 248, 236, 0.08)';
+    // Cozy light-blue cat-house wallpaper stripes
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
     for (let wx = 0; wx < this.worldW; wx += 96) {
       ctx.fillRect(wx, 48, 44, this.floorY - 48);
     }
 
     // Repeating subtle paw-print wallpaper pattern!
-    ctx.fillStyle = 'rgba(255, 240, 215, 0.12)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
     for (let wx = 48; wx < this.worldW; wx += 140) {
       for (let wy = 95; wy < this.floorY - 80; wy += 125) {
         const px = wx + ((Math.floor(wy / 125) % 2) * 70);
@@ -1729,10 +1730,10 @@ class Level2Controller {
       }
     }
 
-    // Cozy wooden wainscot / baseboard trim along bottom of wall (lighter matching shade)
-    ctx.fillStyle = '#735b7a';
+    // Cozy light-blue painted wainscot / baseboard trim along bottom of wall
+    ctx.fillStyle = '#6c99bd';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 64);
-    ctx.fillStyle = 'rgba(255, 240, 220, 0.24)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 4);
 
     // Bright cozy house windows showing live real-time sky (morning -> sunset -> twilight -> night),
@@ -1882,9 +1883,9 @@ class Level2Controller {
 
     ctx.save();
     const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
-    bgGrad.addColorStop(0, '#8f7a96');
-    bgGrad.addColorStop(0.55, '#a994b0');
-    bgGrad.addColorStop(1, '#846f8c');
+    bgGrad.addColorStop(0, '#9ecae8');
+    bgGrad.addColorStop(0.55, '#c2e2f7');
+    bgGrad.addColorStop(1, '#8fbfe0');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
@@ -2133,24 +2134,51 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Wide, Flat Water Puddles on cat-tree perches (splashes, slows Mabel & leaves wet footsteps!)
+    // Draw Detailed Spilled Water Puddles + Low Ceramic Water Bowl on cat-tree perches!
     for (const wb of this.waterBowls) {
       ctx.save();
       ctx.translate(wb.x, wb.y);
-      // Wide, shallow shimmering water puddle sitting flat on the perch
-      ctx.fillStyle = 'rgba(46, 168, 224, 0.85)';
+      // Wide, shallow spilled water puddle spreading flat across the perch
+      ctx.fillStyle = 'rgba(40, 158, 218, 0.78)';
       ctx.beginPath();
-      ctx.ellipse(0, -1.5, 34, 4.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -1.2, 36, 4.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(130, 232, 255, 0.88)';
+      ctx.fillStyle = 'rgba(130, 232, 255, 0.85)';
       ctx.beginPath();
-      ctx.ellipse(-3, -2, 25, 2.7, 0, 0, Math.PI * 2);
+      ctx.ellipse(-4, -1.8, 26, 2.6, 0, 0, Math.PI * 2);
       ctx.fill();
-      // Subtle glossy water highlight sheen
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      // Glossy puddle ripples & specular highlights
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
       ctx.beginPath();
-      ctx.ellipse(-10, -2.5, 9, 1.1, 0, 0, Math.PI * 2);
-      ctx.ellipse(11, -1.8, 5, 0.9, 0, 0, Math.PI * 2);
+      ctx.ellipse(-18, -2.2, 8, 1.0, 0, 0, Math.PI * 2);
+      ctx.ellipse(19, -1.6, 6.5, 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Low-profile detailed ceramic water dish sitting in the center of the puddle
+      ctx.fillStyle = '#2c7da0';
+      ctx.strokeStyle = '#184e77';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-14, -7); ctx.lineTo(14, -7);
+      ctx.lineTo(12, 0); ctx.lineTo(-12, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // White ceramic rim + tiny paw-print badge on bowl front
+      ctx.fillStyle = '#e0f4ff';
+      ctx.beginPath();
+      ctx.ellipse(0, -7, 14.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#62d2ff';
+      ctx.beginPath();
+      ctx.ellipse(0, -7, 11.8, 1.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, -3.2, 1.4, 0, Math.PI * 2);
+      ctx.arc(-2.1, -4.5, 0.7, 0, Math.PI * 2);
+      ctx.arc(0, -5.0, 0.7, 0, Math.PI * 2);
+      ctx.arc(2.1, -4.5, 0.7, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -2164,33 +2192,84 @@ class Level2Controller {
       }
     }
 
-    // Draw Litter Boxes on cat-tree perches (use to drop weight back to 10 lbs!)
+    // Draw Detailed Rimmed Litter Boxes with textured litter, front dip, paw emblem & slotted scoop!
     for (const lb of this.litterBoxes) {
       ctx.save();
       ctx.translate(lb.x, lb.y);
       const ready = lb.cooldown <= 0;
       ctx.globalAlpha = ready ? 1 : 0.55;
-      // Teal plastic litter tray
-      ctx.fillStyle = '#38a3a5';
-      ctx.strokeStyle = '#22577a';
-      ctx.lineWidth = 1.6;
+
+      // Soft contact shadow
+      ctx.fillStyle = 'rgba(20, 12, 28, 0.22)';
       ctx.beginPath();
-      ctx.moveTo(-22, -12); ctx.lineTo(22, -12);
-      ctx.lineTo(18, 0); ctx.lineTo(-18, 0);
+      ctx.ellipse(0, 0.5, 24, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Back raised splash wall of the litter box
+      ctx.fillStyle = '#2b8a8c';
+      ctx.strokeStyle = '#1b4965';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-23, -17, 46, 17, [5, 5, 2, 2]);
+      ctx.fill();
+      ctx.stroke();
+
+      // Textured sandy cat litter mound inside with tiny litter pebbles
+      ctx.fillStyle = '#ebd7a7';
+      ctx.beginPath();
+      ctx.ellipse(0, -11.5, 19.5, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c8b07b';
+      for (const [gx, gy] of [[-11, -11.5], [-4, -12.8], [3, -11.2], [9, -12.4], [-7, -10.5], [6, -10.4]]) {
+        ctx.beginPath();
+        ctx.arc(gx, gy, 1.1, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Front tray body with low cat-entry dip in the center
+      ctx.fillStyle = '#38a3a5';
+      ctx.strokeStyle = '#1b4965';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-23, -12);
+      ctx.lineTo(-9, -12);
+      ctx.quadraticCurveTo(0, -8.5, 9, -12);
+      ctx.lineTo(23, -12);
+      ctx.lineTo(20, 0);
+      ctx.lineTo(-20, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // Sandy cat litter mound inside
-      ctx.fillStyle = '#e9d8a6';
+
+      // Crisp white top rim highlight + cute paw emblem on front
+      ctx.strokeStyle = '#c8f4f5';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.ellipse(0, -12, 18, 3.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Little scoop handle sticking out the side
-      ctx.strokeStyle = '#ffd166';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(11, -13); ctx.lineTo(18, -22);
+      ctx.moveTo(-22.5, -12); ctx.lineTo(-9, -12);
+      ctx.quadraticCurveTo(0, -8.8, 9, -12);
+      ctx.lineTo(22.5, -12);
       ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.beginPath();
+      ctx.arc(0, -4.5, 1.8, 0, Math.PI * 2);
+      ctx.arc(-2.6, -6.2, 0.9, 0, Math.PI * 2);
+      ctx.arc(0, -6.8, 0.9, 0, Math.PI * 2);
+      ctx.arc(2.6, -6.2, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Slotted yellow litter scoop resting on the right rim!
+      ctx.strokeStyle = '#e09f3e';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(13, -13); ctx.lineTo(21, -24);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.roundRect(18.5, -26.5, 6, 4.5, 2);
+      ctx.fill();
+
       ctx.restore();
     }
 
@@ -2329,6 +2408,8 @@ class Level2Controller {
     // Draw Wandering House Cats (no flashlight beam visual — still spot & chase Mabel if she enters their line of sight!)
     for (const hc of this.houseCats) {
       const playBounce = hc.state === 'play' ? (1 + Math.sin(this.time * 18) * 0.08) : 1;
+      const collarColors = ['#e63946', '#2ec4b6', '#ff9f1c', '#9b5de5'];
+      const collarColor = collarColors[hc.id % collarColors.length];
       ctx.save();
       ctx.translate(hc.x, hc.y);
       ctx.scale(hc.facing * 0.52, 0.52 * playBounce);
@@ -2351,6 +2432,21 @@ class Level2Controller {
         { skinId: hc.skinId, combo: 0 },
         this.time
       );
+      // Colorful house-cat collar with shiny golden bell around the neck!
+      ctx.strokeStyle = collarColor;
+      ctx.lineWidth = 6.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(14, -36);
+      ctx.quadraticCurveTo(25, -31, 35, -35);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.strokeStyle = '#b57c16';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(28, -28, 4.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
 
       if (hc.alert) {
