@@ -329,8 +329,11 @@ class Level2Controller {
         playTimer: 0,
         playCooldown: 0,
         playToy: null,
+        playToyKind: null,
         investigateTarget: null,
         investigateTimer: 0,
+        disguisedNearTimer: 0,
+        leaveAreaTimer: 0,
         trackingTrail: false,
         visitedPaws: new Set(),
         jumpStartX: 0,
@@ -773,6 +776,35 @@ class Level2Controller {
         this.addPopup(hc.x, hc.y - 56, '! SPOTTED!', '#ff5c7a', 21);
       }
 
+      // If Mabel wears a yarn collar while a house cat is chasing her, the cat sniffs confused for 2s then walks away!
+      if (hc.leaveAreaTimer > 0) hc.leaveAreaTimer = Math.max(0, hc.leaveAreaTimer - dt);
+      if (hc.chasing && disguisedAsHouseCat) {
+        hc.disguisedNearTimer += dt;
+        if (hc.disguisedNearTimer >= 2.0) {
+          hc.disguisedNearTimer = 0;
+          hc.chasing = false;
+          hc.alert = false;
+          hc.investigateTarget = null;
+          hc.investigateTimer = 0;
+          hc.leaveAreaTimer = 3.6;
+          // Walk away in the opposite direction from Mabel's yarn spot!
+          hc.routeDir = hc.x >= cat.x ? 1 : -1;
+          const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
+          if (rIdx !== -1) hc.routeIdx = rIdx;
+          let awayIdx = Math.max(1, Math.min(this.racPlatformRoute.length - 2, hc.routeIdx + hc.routeDir));
+          if (awayIdx === hc.routeIdx) {
+            hc.routeDir *= -1;
+            awayIdx = Math.max(1, Math.min(this.racPlatformRoute.length - 2, hc.routeIdx + hc.routeDir));
+          }
+          hc.nextPlatId = this.racPlatformRoute[awayIdx];
+          hc.state = 'walk';
+          this.addPopup(hc.x, hc.y - 46, 'OH, JUST A HOUSE CAT...', '#ffe066', 16);
+          continue;
+        }
+      } else {
+        hc.disguisedNearTimer = 0;
+      }
+
       // If Mabel puts on a collar disguise, house cats think she is one of them and do NOT attack!
       if (hc.chasing && !disguisedAsHouseCat && distCat < 28) {
         this.sound.hurt();
@@ -792,9 +824,9 @@ class Level2Controller {
         }
       }
 
-      // If not chasing or investigating a noise, follow Mabel's unvisited wet footsteps step-by-step!
+      // If not chasing, not walking away from a yarn disguise, and not investigating a noise, follow unvisited wet footsteps!
       let trailTarget = null;
-      if (!hc.chasing && !hc.investigateTarget && this.pawprints.length > 0) {
+      if (!hc.chasing && !hc.investigateTarget && hc.leaveAreaTimer <= 0 && this.pawprints.length > 0) {
         for (let i = 0; i < this.pawprints.length; i++) {
           const fp = this.pawprints[i];
           if (hc.visitedPaws.has(fp.id)) continue;
@@ -806,25 +838,38 @@ class Level2Controller {
       }
       hc.trackingTrail = Boolean(trailTarget);
 
+      // While Mabel is disguised in yarn during the 2s sniff window, stop right near her instead of pacing on top of her
+      if (hc.chasing && disguisedAsHouseCat && distCat < 85 && hc.state !== 'jump') {
+        hc.facing = cat.x >= hc.x ? 1 : -1;
+        hc.runPhase = 0;
+        continue;
+      }
+
       const activeTarget = hc.chasing ? { x: cat.x, y: cat.y } : (hc.investigateTarget || trailTarget);
       const hasGoal = Boolean(activeTarget);
 
-      // Playing with a nearby cat toy (hanging string or squeaky mouse) while wandering!
+      // Playing with a real hanging string or stuffed rat trap on the cat tree!
       if (hc.state === 'play') {
         if (hasGoal) {
           hc.state = 'walk';
           hc.playTimer = 0;
           hc.playToy = null;
+          hc.playToyKind = null;
         } else {
           hc.playTimer -= dt;
           hc.runPhase += dt * 15;
-          if (hc.playToy && hc.playToy.swingBoost != null) {
-            hc.playToy.swingBoost = 0.85;
+          if (hc.playToy) {
+            if (hc.playToyKind === 'string') {
+              hc.playToy.swingBoost = 1.0;
+            } else if (hc.playToyKind === 'mouse') {
+              hc.playToy.wiggleT = 0.25;
+            }
           }
           if (hc.playTimer <= 0) {
             hc.state = 'pause';
             hc.pauseTimer = 2.6 + (hc.id % 3) * 0.8;
             hc.playToy = null;
+            hc.playToyKind = null;
             hc.playCooldown = 6.5;
           }
           continue;
@@ -864,16 +909,16 @@ class Level2Controller {
         hc.y = currPlat.y;
         hc.runPhase += dt * (hc.chasing ? 13.5 : (hc.investigateTarget ? 7.8 : (hc.trackingTrail ? 8.2 : 6.2)));
 
-        // If wandering (not chasing or investigating noise), stop to play with any cat toy on this perch!
-        if (!hasGoal && hc.playCooldown <= 0) {
-          const nearString = this.stringTraps.find((s) => Math.abs(s.x - hc.x) < 26 && Math.abs(s.platY - hc.y) < 18);
-          const nearMouse = !nearString && this.mouseTraps.find((m) => Math.abs(m.x - hc.x) < 26 && Math.abs(m.y - hc.y) < 18);
-          const toy = nearString || nearMouse;
-          if (toy) {
+        // If wandering (not chasing, leaving, or investigating noise), stop to play with any real string or rat trap on this perch!
+        if (!hasGoal && hc.leaveAreaTimer <= 0 && hc.playCooldown <= 0) {
+          const nearString = this.stringTraps.find((s) => Math.abs(s.x - hc.x) < 32 && Math.abs(s.platY - hc.y) < 18);
+          const nearMouse = !nearString && this.mouseTraps.find((m) => Math.abs(m.x - hc.x) < 32 && Math.abs(m.y - hc.y) < 18);
+          if (nearString || nearMouse) {
             hc.state = 'play';
             hc.playTimer = 3.8;
-            hc.playToy = toy;
-            hc.facing = toy.x >= hc.x ? 1 : -1;
+            hc.playToy = nearString || nearMouse;
+            hc.playToyKind = nearString ? 'string' : 'mouse';
+            hc.facing = hc.playToy.x >= hc.x ? 1 : -1;
             continue;
           }
         }
@@ -1505,6 +1550,7 @@ class Level2Controller {
     for (const m of this.mouseTraps) {
       if (m.cooldown > 0) m.cooldown = Math.max(0, m.cooldown - dt);
       if (m.ringT > 0) m.ringT = Math.max(0, m.ringT - dt);
+      if (m.wiggleT > 0) m.wiggleT = Math.max(0, m.wiggleT - dt);
       if (m.cooldown <= 0 && Math.abs(cat.x - m.x) < 24 && Math.abs(cat.y - m.y) < 22) {
         m.cooldown = 4.2;
         m.ringT = 0.85;
@@ -2414,10 +2460,12 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Simpler, Clean Stuffed-Animal Plush Rat Toys
+    // Draw Simpler, Clean Stuffed-Animal Plush Rat Toys (wiggle when a house cat bats them!)
     for (const m of this.mouseTraps) {
+      const wigX = m.wiggleT > 0 ? Math.sin(this.time * 28) * 3 : 0;
+      const wigY = m.wiggleT > 0 ? -Math.abs(Math.sin(this.time * 18)) * 3.5 : 0;
       ctx.save();
-      ctx.translate(m.x, m.y);
+      ctx.translate(m.x + wigX, m.y + wigY);
       ctx.scale(m.facing, 1);
 
       // Soft contact shadow
@@ -2579,9 +2627,9 @@ class Level2Controller {
         ctx.fillText('🐾', hc.x, hc.y - 38);
       } else if (hc.state === 'play') {
         ctx.fillStyle = '#ffd166';
-        ctx.font = "700 14px 'Fredoka', sans-serif";
+        ctx.font = "700 11px 'Fredoka', sans-serif";
         ctx.textAlign = 'center';
-        ctx.fillText('🧶', hc.x, hc.y - 38);
+        ctx.fillText('PLAYING!', hc.x, hc.y - 38);
       }
     }
 
