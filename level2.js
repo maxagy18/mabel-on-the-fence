@@ -309,10 +309,12 @@ class Level2Controller {
         y: p.y,
         facing: idx % 2 === 0 ? -1 : 1,
         state: 'pause', // 'walk' | 'pause' | 'jump' | 'play'
-        pauseTimer: 0.4 + idx * 0.25,
+        pauseTimer: 1.6 + (idx % 4) * 0.7,
         playTimer: 0,
         playCooldown: 0,
         playToy: null,
+        investigateTarget: null,
+        investigateTimer: 0,
         jumpStartX: 0,
         jumpStartY: 0,
         jumpEndX: 0,
@@ -730,32 +732,47 @@ class Level2Controller {
         return true;
       }
 
+      if (hc.investigateTarget && !hc.chasing) {
+        hc.investigateTimer -= dt;
+        if (hc.investigateTimer <= 0) hc.investigateTarget = null;
+      }
+
+      const activeTarget = hc.chasing ? { x: cat.x, y: cat.y } : hc.investigateTarget;
+      const hasGoal = Boolean(activeTarget);
+
       // Playing with a nearby cat toy (hanging string or squeaky mouse) while wandering!
       if (hc.state === 'play') {
-        hc.playTimer -= dt;
-        hc.runPhase += dt * 18;
-        if (hc.playToy && hc.playToy.swingBoost != null) {
-          hc.playToy.swingBoost = 0.85;
-        }
-        if (hc.playTimer <= 0) {
+        if (hasGoal) {
           hc.state = 'walk';
+          hc.playTimer = 0;
           hc.playToy = null;
-          hc.playCooldown = 5.0;
+        } else {
+          hc.playTimer -= dt;
+          hc.runPhase += dt * 15;
+          if (hc.playToy && hc.playToy.swingBoost != null) {
+            hc.playToy.swingBoost = 0.85;
+          }
+          if (hc.playTimer <= 0) {
+            hc.state = 'pause';
+            hc.pauseTimer = 2.6 + (hc.id % 3) * 0.8;
+            hc.playToy = null;
+            hc.playCooldown = 6.5;
+          }
+          continue;
         }
-        continue;
       }
 
       if (hc.state === 'pause') {
-        if (hc.chasing) {
+        if (hasGoal) {
           hc.pauseTimer = 0;
           hc.state = 'walk';
         } else {
           hc.pauseTimer -= dt;
-          if (Math.floor(this.time * 2.0 + hc.id) % 2 === 0) hc.facing = -1;
+          if (Math.floor(this.time * 0.85 + hc.id) % 2 === 0) hc.facing = -1;
           else hc.facing = 1;
           if (hc.pauseTimer > 0) continue;
 
-          // Patrol back & forth around home territory (within +-4 trees)
+          // Patrol slowly back & forth around home territory (within +-4 trees)
           const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
           if (rIdx !== -1) hc.routeIdx = rIdx;
           let nextIdx = hc.routeIdx + hc.routeDir;
@@ -774,52 +791,62 @@ class Level2Controller {
       }
 
       if (hc.state === 'walk') {
-        const walkSpeed = hc.chasing ? 168 : 112;
+        const walkSpeed = hc.chasing ? 162 : (hc.investigateTarget ? 128 : 68);
         hc.y = currPlat.y;
-        hc.runPhase += dt * (hc.chasing ? 14 : 9.5);
+        hc.runPhase += dt * (hc.chasing ? 13.5 : (hc.investigateTarget ? 10.5 : 6.2));
 
-        // If wandering (not chasing), stop to play with any cat toy on this perch!
-        if (!hc.chasing && hc.playCooldown <= 0) {
+        // If wandering (not chasing or investigating noise), stop to play with any cat toy on this perch!
+        if (!hasGoal && hc.playCooldown <= 0) {
           const nearString = this.stringTraps.find((s) => Math.abs(s.x - hc.x) < 26 && Math.abs(s.platY - hc.y) < 18);
           const nearMouse = !nearString && this.mouseTraps.find((m) => Math.abs(m.x - hc.x) < 26 && Math.abs(m.y - hc.y) < 18);
           const toy = nearString || nearMouse;
           if (toy) {
             hc.state = 'play';
-            hc.playTimer = 2.4;
+            hc.playTimer = 3.8;
             hc.playToy = toy;
             hc.facing = toy.x >= hc.x ? 1 : -1;
             continue;
           }
         }
 
-        // If chasing on the exact same perch as Mabel, sprint straight at her!
-        if (hc.chasing && Math.abs(cat.y - currPlat.y) <= 28 && cat.x >= currPlat.x - 18 && cat.x <= currPlat.x + currPlat.w + 18) {
-          const dxOn = cat.x - hc.x;
-          if (Math.abs(dxOn) > 6) {
+        // If chasing Mabel or investigating a noisy toy on the exact same perch, move straight to it!
+        if (hasGoal && Math.abs(activeTarget.y - currPlat.y) <= 28 && activeTarget.x >= currPlat.x - 18 && activeTarget.x <= currPlat.x + currPlat.w + 18) {
+          const dxOn = activeTarget.x - hc.x;
+          if (Math.abs(dxOn) > 10) {
             hc.facing = dxOn >= 0 ? 1 : -1;
             hc.x = Math.max(currPlat.x + 18, Math.min(currPlat.x + currPlat.w - 18, hc.x + hc.facing * walkSpeed * dt));
+          } else if (!hc.chasing && hc.investigateTarget) {
+            hc.investigateTarget = null;
+            hc.investigateTimer = 0;
+            hc.state = 'pause';
+            hc.pauseTimer = 2.4;
           }
           continue;
         }
 
         let nextPlat = null;
-        if (hc.chasing) {
-          nextPlat = this._findBestTargetPlatform(currPlat, cat.x, cat.y);
+        if (hasGoal) {
+          nextPlat = this._findBestTargetPlatform(currPlat, activeTarget.x, activeTarget.y);
           if (nextPlat) hc.nextPlatId = nextPlat.id;
         } else {
           nextPlat = this.platforms[hc.nextPlatId != null ? hc.nextPlatId : this.racPlatformRoute[hc.routeIdx]];
         }
 
         if (!nextPlat || nextPlat.id === currPlat.id) {
-          if (hc.chasing) {
-            const dx = cat.x - hc.x;
-            if (Math.abs(dx) > 8) {
+          if (hasGoal) {
+            const dx = activeTarget.x - hc.x;
+            if (Math.abs(dx) > 12) {
               hc.facing = dx >= 0 ? 1 : -1;
               hc.x = Math.max(currPlat.x + 20, Math.min(currPlat.x + currPlat.w - 20, hc.x + hc.facing * walkSpeed * dt));
+            } else if (!hc.chasing && hc.investigateTarget) {
+              hc.investigateTarget = null;
+              hc.investigateTimer = 0;
+              hc.state = 'pause';
+              hc.pauseTimer = 2.4;
             }
           } else {
             hc.state = 'pause';
-            hc.pauseTimer = 0.7;
+            hc.pauseTimer = 2.6 + (hc.id % 3) * 0.8;
           }
           continue;
         }
@@ -828,7 +855,7 @@ class Level2Controller {
         let edgeX;
         if (nextPlat.x >= currPlat.x + currPlat.w - 20) edgeX = currPlat.x + currPlat.w - 24;
         else if (nextPlat.x + nextPlat.w <= currPlat.x + 20) edgeX = currPlat.x + 24;
-        else edgeX = Math.max(currPlat.x + 24, Math.min(currPlat.x + currPlat.w - 24, hc.chasing ? cat.x : targetCenterX));
+        else edgeX = Math.max(currPlat.x + 24, Math.min(currPlat.x + currPlat.w - 24, hasGoal ? activeTarget.x : targetCenterX));
 
         const dxToEdge = edgeX - hc.x;
         if (Math.abs(dxToEdge) <= Math.max(10, walkSpeed * dt * 1.3)) {
@@ -836,14 +863,14 @@ class Level2Controller {
           hc.state = 'jump';
           hc.jumpStartX = hc.x;
           hc.jumpStartY = currPlat.y;
-          hc.jumpEndX = hc.chasing
-            ? Math.max(nextPlat.x + 26, Math.min(nextPlat.x + nextPlat.w - 26, cat.x))
+          hc.jumpEndX = hasGoal
+            ? Math.max(nextPlat.x + 26, Math.min(nextPlat.x + nextPlat.w - 26, activeTarget.x))
             : (nextPlat.x >= currPlat.x ? (nextPlat.x + 28) : (nextPlat.x + nextPlat.w - 28));
           hc.jumpEndY = nextPlat.y;
           hc.facing = hc.jumpEndX >= hc.jumpStartX ? 1 : -1;
           hc.jumpT = 0;
           const dist = Math.hypot(hc.jumpEndX - hc.jumpStartX, hc.jumpEndY - hc.jumpStartY);
-          hc.jumpDur = Math.max(0.34, Math.min(0.7, dist / (hc.chasing ? 325 : 265)));
+          hc.jumpDur = Math.max(0.36, Math.min(0.76, dist / (hc.chasing ? 320 : (hc.investigateTarget ? 270 : 210))));
         } else {
           hc.facing = dxToEdge >= 0 ? 1 : -1;
           hc.x += hc.facing * walkSpeed * dt;
@@ -859,7 +886,7 @@ class Level2Controller {
         const arcBoost = Math.max(46, (hc.jumpStartY + hc.jumpEndY) * 0.5 - peakY);
         hc.x = hc.jumpStartX + (hc.jumpEndX - hc.jumpStartX) * t;
         hc.y = linY - Math.sin(t * Math.PI) * arcBoost;
-        hc.runPhase += dt * (hc.chasing ? 20 : 15);
+        hc.runPhase += dt * (hasGoal ? 18 : 11);
         if (t >= 1) {
           hc.platId = hc.nextPlatId;
           const rIdx = this.racPlatformRoute.indexOf(hc.platId);
@@ -867,8 +894,8 @@ class Level2Controller {
           const landedPlat = this.platforms[hc.platId];
           hc.x = hc.jumpEndX;
           hc.y = landedPlat.y;
-          if (hc.chasing) hc.state = 'walk';
-          else { hc.state = 'pause'; hc.pauseTimer = 0.65; }
+          if (hasGoal) hc.state = 'walk';
+          else { hc.state = 'pause'; hc.pauseTimer = 2.6 + (hc.id % 3) * 0.8; }
         }
       }
     }
@@ -1401,8 +1428,23 @@ class Level2Controller {
       this.lastPawY = cat.y;
     }
 
-    // Update Squeaky Mouse Traps (stepping through alerts nearby raccoon guard if active!)
+    // Alert any house cats currently IN FRAME (and the raccoon guard if active) to the noisy toy's location!
+    const zNow = this._getZoom(viewH);
+    const effWNow = viewW / zNow;
     const alertRaccoonToToy = (tx, ty, label) => {
+      // Alert every wandering house cat currently visible in frame!
+      for (const hc of this.houseCats) {
+        if (hc.chasing) continue;
+        if (hc.x >= this.cam.x - 20 && hc.x <= this.cam.x + effWNow + 20) {
+          hc.investigateTarget = { x: tx, y: ty };
+          hc.investigateTimer = 4.8;
+          hc.pauseTimer = 0;
+          hc.playTimer = 0;
+          hc.playToy = null;
+          if (hc.state === 'pause' || hc.state === 'play') hc.state = 'walk';
+          this.addPopup(hc.x, hc.y - 48, label, '#ffe066', 17);
+        }
+      }
       const rac = this.raccoon;
       if (!rac.active || rac.chasing) return;
       rac.investigateTarget = { x: tx, y: ty };
@@ -2168,7 +2210,7 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Colorful Wind-Up Feather-Tail Rat / Mouse Cat Toys
+    // Draw Cozy Stuffed-Animal Plush Rat Toys (visible seams, felt patch, button eyes, yarn tail & fabric tag!)
     for (const m of this.mouseTraps) {
       ctx.save();
       ctx.translate(m.x, m.y);
@@ -2180,90 +2222,114 @@ class Level2Controller {
       ctx.ellipse(0, 0, 16, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Colorful feathery plume tail (classic catnip mouse toy!)
-      const featherSway = Math.sin(this.time * 4 + m.x * 0.03) * 2;
-      ctx.fillStyle = '#ff6b9d';
+      // Braided soft pink yarn tail with stitched knot tip
+      ctx.strokeStyle = '#f29cb0';
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.ellipse(-18, -8 + featherSway * 0.5, 8, 3.2, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath();
-      ctx.ellipse(-20, -5 + featherSway, 7.5, 2.8, 0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#4ecdc4';
-      ctx.beginPath();
-      ctx.ellipse(-17, -11 + featherSway * 0.4, 6.5, 2.6, -0.65, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Shiny golden brass wind-up key on top of its back!
-      const keySpin = Math.abs(Math.cos(this.time * 3.5 + m.x * 0.02));
-      ctx.strokeStyle = '#d49a2a';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-2, -13); ctx.lineTo(-2, -20);
-      ctx.stroke();
-      ctx.fillStyle = '#ffe066';
-      ctx.strokeStyle = '#b87d14';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.ellipse(-2 - 4.2 * keySpin, -21, Math.max(1.8, 4.2 * keySpin), 3.4, 0, 0, Math.PI * 2);
-      ctx.ellipse(-2 + 4.2 * keySpin, -21, Math.max(1.8, 4.2 * keySpin), 3.4, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Cute pointed cream-plush mouse body with pastel toy stripes!
-      ctx.fillStyle = '#f5ebe0';
-      ctx.strokeStyle = '#5c4b51';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-13, -3);
-      ctx.quadraticCurveTo(-13, -15, 0, -14.5);
-      ctx.quadraticCurveTo(10, -14, 16, -6.5);
-      ctx.quadraticCurveTo(11, -1, -13, -3);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Pastel teal & coral toy fabric stripes across the back
-      ctx.fillStyle = '#4ecdc4';
-      ctx.fillRect(-8, -13.2, 3.8, 9.8);
-      ctx.fillStyle = '#ff8fab';
-      ctx.fillRect(-1.5, -13.8, 3.8, 10.6);
-
-      // Oversized bright pink felt mouse ears
-      ctx.fillStyle = '#ff8fab';
-      ctx.strokeStyle = '#c94a6a';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(4.5, -15.2, 5.0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(-13, -5);
+      ctx.quadraticCurveTo(-22, -12, -19, -3);
+      ctx.quadraticCurveTo(-24, -1, -26, -6);
       ctx.stroke();
       ctx.fillStyle = '#ffd6e0';
       ctx.beginPath();
-      ctx.arc(4.8, -15.2, 2.8, 0, Math.PI * 2);
+      ctx.arc(-26, -6, 2.3, 0, Math.PI * 2);
       ctx.fill();
 
-      // Tiny black bead eye + white shine dot
+      // White woven stuffed-animal care tag sticking out the back seam
+      ctx.fillStyle = '#fffaf0';
+      ctx.strokeStyle = 'rgba(70, 50, 45, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.roundRect(-17.5, -10.5, 5.5, 3.6, 1);
+      ctx.fill();
+      ctx.stroke();
+
+      // Plump warm-taupe stuffed plush rat body
+      ctx.fillStyle = '#b59b84';
+      ctx.strokeStyle = '#5a4638';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(-1, -8.5, 14.5, 8.8, -0.04, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cream stitched plush belly patch
+      ctx.fillStyle = '#f5e6d3';
+      ctx.beginPath();
+      ctx.ellipse(1, -5, 9.5, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stubby stuffed plush paws resting on the perch
+      ctx.fillStyle = '#c9b29c';
+      ctx.strokeStyle = '#5a4638';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(-6, -1.8, 3.6, 2.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(6.5, -1.8, 3.6, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Visible dashed stitching seam along the stuffed back + cute felt patchwork square!
+      ctx.save();
+      ctx.setLineDash([2.3, 2.3]);
+      ctx.strokeStyle = 'rgba(72, 52, 40, 0.58)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-12, -11.5);
+      ctx.quadraticCurveTo(-1, -17, 10, -11.2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#8d6e63';
+      ctx.fillRect(-8.5, -11.8, 6.2, 5.6);
+      ctx.strokeStyle = '#fff5e4';
+      ctx.lineWidth = 0.95;
+      ctx.beginPath();
+      ctx.moveTo(-9, -11.8); ctx.lineTo(-7.5, -10.3);
+      ctx.moveTo(-2, -11.8); ctx.lineTo(-3.5, -10.3);
+      ctx.moveTo(-9, -6.2); ctx.lineTo(-7.5, -7.7);
+      ctx.moveTo(-2, -6.2); ctx.lineTo(-3.5, -7.7);
+      ctx.stroke();
+
+      // Soft round felt ears with pink inner felt
+      ctx.fillStyle = '#a1866f';
+      ctx.strokeStyle = '#5a4638';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(3.5, -16, 4.8, 0, Math.PI * 2);
+      ctx.arc(8.2, -15, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ff9eb5';
+      ctx.beginPath();
+      ctx.arc(3.8, -16, 2.7, 0, Math.PI * 2);
+      ctx.arc(8.5, -15, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Sewn black button eye with white thread X-stitch!
       ctx.fillStyle = '#1e1b2e';
       ctx.beginPath();
-      ctx.arc(9.8, -9.2, 2.0, 0, Math.PI * 2);
+      ctx.arc(9.5, -9.8, 2.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#fff8ee';
+      ctx.lineWidth = 0.85;
       ctx.beginPath();
-      ctx.arc(10.4, -9.8, 0.75, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(8.5, -10.8); ctx.lineTo(10.5, -8.8);
+      ctx.moveTo(10.5, -10.8); ctx.lineTo(8.5, -8.8);
+      ctx.stroke();
 
-      // Bright red pom-pom nose + cute whiskers
-      ctx.fillStyle = '#e63946';
+      // Soft pink stitched button nose + thread whiskers
+      ctx.fillStyle = '#ff6b8b';
       ctx.beginPath();
-      ctx.arc(16.2, -6.8, 2.5, 0, Math.PI * 2);
+      ctx.arc(14.6, -7.6, 2.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(92, 75, 81, 0.75)';
+      ctx.strokeStyle = 'rgba(255, 248, 240, 0.82)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(14.5, -7.8); ctx.lineTo(20.5, -10.5);
-      ctx.moveTo(15, -6.6); ctx.lineTo(21, -6.6);
-      ctx.moveTo(14.5, -5.4); ctx.lineTo(20, -3.4);
+      ctx.moveTo(13, -8.5); ctx.lineTo(19, -11);
+      ctx.moveTo(13.5, -7.4); ctx.lineTo(19.5, -7.4);
+      ctx.moveTo(13, -6.3); ctx.lineTo(18.5, -4.2);
       ctx.stroke();
 
       ctx.restore();
@@ -2297,22 +2363,8 @@ class Level2Controller {
       ctx.fill();
     }
 
-    // Draw Wandering House Cats (playing with toys & chasing Mabel relentlessly if they spot her!)
+    // Draw Wandering House Cats (no flashlight beam visual — still spot & chase Mabel if she enters their line of sight!)
     for (const hc of this.houseCats) {
-      ctx.save();
-      const coneLen = 152;
-      const cGrad = ctx.createLinearGradient(hc.x, hc.y - 18, hc.x + hc.facing * coneLen, hc.y - 18);
-      cGrad.addColorStop(0, hc.alert ? 'rgba(255, 70, 90, 0.42)' : 'rgba(255, 224, 128, 0.28)');
-      cGrad.addColorStop(1, 'rgba(255, 224, 128, 0)');
-      ctx.fillStyle = cGrad;
-      ctx.beginPath();
-      ctx.moveTo(hc.x + hc.facing * 12, hc.y - 20);
-      ctx.lineTo(hc.x + hc.facing * coneLen, hc.y - 46);
-      ctx.lineTo(hc.x + hc.facing * coneLen, hc.y + 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-
       const playBounce = hc.state === 'play' ? (1 + Math.sin(this.time * 18) * 0.08) : 1;
       ctx.save();
       ctx.translate(hc.x, hc.y);
@@ -2343,6 +2395,11 @@ class Level2Controller {
         ctx.font = "700 18px 'Fredoka', sans-serif";
         ctx.textAlign = 'center';
         ctx.fillText('!', hc.x, hc.y - 38);
+      } else if (hc.investigateTarget) {
+        ctx.fillStyle = '#ffe066';
+        ctx.font = "700 17px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText('?', hc.x, hc.y - 38);
       } else if (hc.state === 'play') {
         ctx.fillStyle = '#ffd166';
         ctx.font = "700 14px 'Fredoka', sans-serif";
