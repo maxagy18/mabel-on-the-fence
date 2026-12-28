@@ -291,7 +291,7 @@ class Level2Controller {
     this.houseCats = [];
     const playerSkin = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     const otherSkins = ['mittens', 'marmalade', 'mochi', 'nimbus', 'mabel'].filter((s) => s !== playerSkin);
-    const spawnTreeIndices = [3, 8, 14, 20, 27, 34];
+    const spawnTreeIndices = [2, 5, 8, 12, 15, 18, 22, 25, 29, 32, 36, 39];
 
     for (let idx = 0; idx < spawnTreeIndices.length; idx++) {
       const rIdx = Math.min(spawnTreeIndices[idx], this.racPlatformRoute.length - 1);
@@ -2168,109 +2168,102 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Detailed Stuffed Toy Mouse / Rat Traps
+    // Draw Colorful Wind-Up Feather-Tail Rat / Mouse Cat Toys
     for (const m of this.mouseTraps) {
       ctx.save();
       ctx.translate(m.x, m.y);
       ctx.scale(m.facing, 1);
 
       // Soft contact shadow
-      ctx.fillStyle = 'rgba(20, 12, 28, 0.25)';
+      ctx.fillStyle = 'rgba(20, 12, 28, 0.26)';
       ctx.beginPath();
-      ctx.ellipse(0, 0, 15, 3, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 16, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Braided yarn tail with knotted tuft tip
-      ctx.strokeStyle = '#f48fb1';
-      ctx.lineWidth = 2.4;
-      ctx.lineCap = 'round';
+      // Colorful feathery plume tail (classic catnip mouse toy!)
+      const featherSway = Math.sin(this.time * 4 + m.x * 0.03) * 2;
+      ctx.fillStyle = '#ff6b9d';
       ctx.beginPath();
-      ctx.moveTo(-12, -5);
-      ctx.quadraticCurveTo(-22, -13, -18, -3);
-      ctx.quadraticCurveTo(-24, -1, -26, -6);
+      ctx.ellipse(-18, -8 + featherSway * 0.5, 8, 3.2, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.ellipse(-20, -5 + featherSway, 7.5, 2.8, 0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4ecdc4';
+      ctx.beginPath();
+      ctx.ellipse(-17, -11 + featherSway * 0.4, 6.5, 2.6, -0.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Shiny golden brass wind-up key on top of its back!
+      const keySpin = Math.abs(Math.cos(this.time * 3.5 + m.x * 0.02));
+      ctx.strokeStyle = '#d49a2a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-2, -13); ctx.lineTo(-2, -20);
       ctx.stroke();
-      ctx.fillStyle = '#ffd1dc';
-      ctx.beginPath();
-      ctx.arc(-26, -6, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Tiny white stuffed-toy fabric tag near the rear seam
-      ctx.fillStyle = '#fffaf0';
-      ctx.strokeStyle = 'rgba(60, 40, 50, 0.35)';
-      ctx.lineWidth = 0.8;
-      ctx.fillRect(-15, -9, 4.5, 3);
-      ctx.strokeRect(-15, -9, 4.5, 3);
-
-      // Plump stuffed felt mouse body (pear-shaped)
-      ctx.fillStyle = '#a4b0be';
-      ctx.strokeStyle = 'rgba(42, 48, 60, 0.5)';
+      ctx.fillStyle = '#ffe066';
+      ctx.strokeStyle = '#b87d14';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(-1, -7.5, 13.5, 7.8, -0.05, 0, Math.PI * 2);
+      ctx.ellipse(-2 - 4.2 * keySpin, -21, Math.max(1.8, 4.2 * keySpin), 3.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(-2 + 4.2 * keySpin, -21, Math.max(1.8, 4.2 * keySpin), 3.4, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Lighter felt belly underside
-      ctx.fillStyle = '#dfe4ea';
+      // Cute pointed cream-plush mouse body with pastel toy stripes!
+      ctx.fillStyle = '#f5ebe0';
+      ctx.strokeStyle = '#5c4b51';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.ellipse(1, -4.5, 9, 3.8, 0, 0, Math.PI * 2);
+      ctx.moveTo(-13, -3);
+      ctx.quadraticCurveTo(-13, -15, 0, -14.5);
+      ctx.quadraticCurveTo(10, -14, 16, -6.5);
+      ctx.quadraticCurveTo(11, -1, -13, -3);
+      ctx.closePath();
       ctx.fill();
-
-      // Visible dashed stitching seam along the plush back + tiny felt patch!
-      ctx.save();
-      ctx.setLineDash([2.2, 2.2]);
-      ctx.strokeStyle = 'rgba(55, 62, 76, 0.55)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-11, -10.5);
-      ctx.quadraticCurveTo(-1, -15, 9, -10);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.fillStyle = '#747d8c';
-      ctx.fillRect(-7, -10, 5.5, 5);
-      ctx.strokeStyle = '#fff5e4';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.moveTo(-7.5, -7.5); ctx.lineTo(-1, -7.5);
-      ctx.moveTo(-4.2, -10.5); ctx.lineTo(-4.2, -4.5);
       ctx.stroke();
 
-      // Two round felt ears (outer grey + inner pink felt)
-      ctx.fillStyle = '#8b97a8';
+      // Pastel teal & coral toy fabric stripes across the back
+      ctx.fillStyle = '#4ecdc4';
+      ctx.fillRect(-8, -13.2, 3.8, 9.8);
+      ctx.fillStyle = '#ff8fab';
+      ctx.fillRect(-1.5, -13.8, 3.8, 10.6);
+
+      // Oversized bright pink felt mouse ears
+      ctx.fillStyle = '#ff8fab';
+      ctx.strokeStyle = '#c94a6a';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(3, -14.5, 4.6, 0, Math.PI * 2);
-      ctx.arc(7.5, -13.5, 4.4, 0, Math.PI * 2);
+      ctx.arc(4.5, -15.2, 5.0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ff9eb5';
+      ctx.stroke();
+      ctx.fillStyle = '#ffd6e0';
       ctx.beginPath();
-      ctx.arc(3.3, -14.5, 2.7, 0, Math.PI * 2);
-      ctx.arc(7.8, -13.5, 2.6, 0, Math.PI * 2);
+      ctx.arc(4.8, -15.2, 2.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Shiny black button eye with white thread X glint
+      // Tiny black bead eye + white shine dot
       ctx.fillStyle = '#1e1b2e';
       ctx.beginPath();
-      ctx.arc(8.8, -8.5, 2.2, 0, Math.PI * 2);
+      ctx.arc(9.8, -9.2, 2.0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 0.8;
+      ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.moveTo(8, -9.3); ctx.lineTo(9.6, -7.7);
-      ctx.moveTo(9.6, -9.3); ctx.lineTo(8, -7.7);
-      ctx.stroke();
+      ctx.arc(10.4, -9.8, 0.75, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Cute pink pom-pom nose + stitched thread whiskers
-      ctx.fillStyle = '#ff5c8a';
+      // Bright red pom-pom nose + cute whiskers
+      ctx.fillStyle = '#e63946';
       ctx.beginPath();
-      ctx.arc(13.2, -6.8, 2.4, 0, Math.PI * 2);
+      ctx.arc(16.2, -6.8, 2.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 248, 240, 0.78)';
+      ctx.strokeStyle = 'rgba(92, 75, 81, 0.75)';
       ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(12, -7.5); ctx.lineTo(18, -10);
-      ctx.moveTo(12.5, -6.5); ctx.lineTo(18.5, -6.5);
-      ctx.moveTo(12, -5.5); ctx.lineTo(17.5, -3.5);
+      ctx.moveTo(14.5, -7.8); ctx.lineTo(20.5, -10.5);
+      ctx.moveTo(15, -6.6); ctx.lineTo(21, -6.6);
+      ctx.moveTo(14.5, -5.4); ctx.lineTo(20, -3.4);
       ctx.stroke();
 
       ctx.restore();
