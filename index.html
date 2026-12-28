@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=113" />
+  <link rel="stylesheet" href="styles.css?v=114" />
 </head>
 <body>
   <div id="game-shell">
@@ -143,19 +143,22 @@
           </div>
         </div>
 
-        <div class="btn-row">
-          <button id="start-btn" class="primary-btn" type="button">
+        <div class="menu-level-grid">
+          <button id="start-btn" class="primary-btn menu-grid-btn" type="button">
             <span>LEVEL 1: FENCE RUN</span>
             <kbd>SPACE</kbd>
           </button>
-          <button id="start-level2-btn" class="level2-btn" type="button">
+          <button id="start-endless-btn" class="endless-btn menu-grid-btn" type="button">
+            <span>∞ ENDLESS LEVEL 1</span>
+          </button>
+          <button id="start-level2-btn" class="level2-btn menu-grid-btn" type="button">
             <span>🏠 LEVEL 2: CAT TREES</span>
+          </button>
+          <button id="start-endless-l2-btn" class="endless-l2-btn menu-grid-btn" type="button">
+            <span>∞ ENDLESS LEVEL 2</span>
           </button>
         </div>
         <div class="btn-row shop-row">
-          <button id="start-endless-btn" class="endless-btn" type="button">
-            <span>∞ ENDLESS LEVEL 1</span>
-          </button>
           <button id="open-shop-title-btn" class="secondary-btn" type="button">
             <span>🐱 CAT SHOP</span>
             <span class="shop-pill-count" id="shop-count-title">🐟 0</span>
@@ -348,9 +351,9 @@
     </section>
   </div>
 
-  <script src="audio.js?v=113"></script>
-  <script src="renderer.js?v=113"></script>
-  <script src="level2.js?v=113"></script>
-  <script src="game.js?v=113"></script>
+  <script src="audio.js?v=114"></script>
+  <script src="renderer.js?v=114"></script>
+  <script src="level2.js?v=114"></script>
+  <script src="game.js?v=114"></script>
 </body>
 </html>
