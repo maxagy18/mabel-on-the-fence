@@ -969,10 +969,38 @@
 
   function spawnGoalCouchInDistance() {
     state.reached100k = true;
-    const spawnX = state.width + 260;
+    const plankW = 54;
+    const fy = state.fenceY;
+    // Trim off-screen future fence segments and build the exact 3-height flat-center landing zone
+    // so the couch sits dead-center on a 432px flat fence (never hanging off a ledge!) and matches Level 2's intro!
+    let anchorX = state.width + 120;
+    const kept = [];
+    for (const seg of state.fenceSegments) {
+      if (seg.x < state.width + 120) {
+        if (seg.x + seg.w > state.width + 120) {
+          seg.w = Math.max(plankW, Math.ceil((state.width + 120 - seg.x) / plankW) * plankW);
+        }
+        kept.push(seg);
+        anchorX = seg.x + seg.w;
+      }
+    }
+    state.fenceSegments = kept;
+    const leftW = 6 * plankW;
+    const midStart = anchorX + leftW;
+    const midW = 8 * plankW; // 432px wide flat section under couch & raccoon
+    const rightW = 16 * plankW;
+    state.fenceSegments.push(
+      { x: anchorX, w: leftW, tier: 2, seed: 1, y: fy - 36 },
+      { x: midStart, w: midW, tier: 1, seed: 2, y: fy },
+      { x: midStart + midW, w: rightW, tier: 0, seed: 3, y: fy + 34 }
+    );
+    state.lastFenceTier = 0;
+
+    const spawnX = midStart + midW * 0.5;
     state.goalCouch = {
       x: spawnX,
-      baseY: getFenceYAt(spawnX)
+      baseY: fy,
+      midStart
     };
     addPopup(state.cat.x + 20, state.cat.y - 106, '50,000! COUCH AHEAD!', '#ffe066', 25);
   }
@@ -981,11 +1009,34 @@
     state.mode = 'outro';
     state.goalCouch = null;
     state.hawkCarry = null;
-    state.plants = [];
     state.hazards = [];
-    state.birds = [];
     state.hawks = [];
-    state.catFenceY = getFenceYAt(couchX);
+    const fy = state.fenceY;
+    const plankW = 54;
+    const midStart = Math.round(couchX - 4 * plankW);
+    const midW = 8 * plankW;
+    const leftW = 20 * plankW;
+    const rightW = 20 * plankW;
+    // Match Level 2's intro scene 1:1 (exact same 3 fence heights, 2 plants, 1 lizard, 1 bluebird & 1.55x zoom!)
+    state.fenceSegments = [
+      { x: midStart - leftW, w: leftW, tier: 2, seed: 1, y: fy - 36 },
+      { x: midStart, w: midW, tier: 1, seed: 2, y: fy },
+      { x: midStart + midW, w: rightW, tier: 0, seed: 3, y: fy + 34 }
+    ];
+    const leftY = fy - 36;
+    const visLeftX = couchX - 18 - (state.width * 0.5) / 1.55;
+    const leftSpan = Math.max(180, midStart - visLeftX);
+    state.plants = [
+      { x: visLeftX + leftSpan * 0.12, w: 56, h: 58, kind: 'rose', phase: 1.8, baseY: leftY, hit: true },
+      { x: visLeftX + leftSpan * 0.68, w: 46, h: 66, kind: 'cactus', phase: 0.4, baseY: leftY, hit: true }
+    ];
+    state.lizards = [
+      { x: visLeftX + leftSpan * 0.36, baseX: visLeftX + leftSpan * 0.36, span: leftSpan, y: leftY, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }
+    ];
+    state.birds = [
+      { x: visLeftX + leftSpan * 0.90, y: leftY - 142, visLeftX, leftSpan, leftY, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false }
+    ];
+    state.catFenceY = fy;
     state.dog.active = false;
     sound.victory();
 
@@ -1521,8 +1572,19 @@
       state.catFenceY = getFenceYAt(outro.couchX);
       const cat = state.cat;
 
-      // Smoothly zoom in close on the couch & sitting raccoon
-      lerpCamera(1.52, outro.couchX - 24, state.catFenceY - 68, 2.8, dt, state.width * 0.5);
+      // Smoothly zoom in to the exact 1.55x framing used by Level 2's intro!
+      lerpCamera(1.55, outro.couchX - 18, state.catFenceY - 68, 2.8, dt, state.width * 0.5);
+
+      // Animate the left-side lizard & bluebird identically to Level 2's intro!
+      if (state.lizards.length > 0 && state.lizards[0].baseX != null) {
+        const l = state.lizards[0];
+        l.x = l.baseX + Math.sin(state.time * 1.3) * Math.min(24, l.span * 0.06);
+      }
+      if (state.birds.length > 0 && state.birds[0].leftSpan != null) {
+        const b = state.birds[0];
+        b.x = b.visLeftX + b.leftSpan * 0.90 - ((state.time * 26) % (b.leftSpan * 0.45));
+        b.y = b.leftY - 142 + Math.sin(state.time * 3.0) * 12;
+      }
 
       if (outro.t < 1.15) {
         // Cat arcs gracefully through the air onto the couch cushions!
@@ -2308,6 +2370,26 @@
         }
       });
     }
+  }
+
+  // Main Menu Level 1 / Level 2 How-To-Play Legend Tabs
+  const legTab1 = document.getElementById('legend-tab-1');
+  const legTab2 = document.getElementById('legend-tab-2');
+  const legGrid1 = document.getElementById('legend-l1');
+  const legGrid2 = document.getElementById('legend-l2');
+  if (legTab1 && legTab2 && legGrid1 && legGrid2) {
+    legTab1.addEventListener('click', () => {
+      legTab1.classList.add('active');
+      legTab2.classList.remove('active');
+      legGrid1.classList.remove('hidden');
+      legGrid2.classList.add('hidden');
+    });
+    legTab2.addEventListener('click', () => {
+      legTab2.classList.add('active');
+      legTab1.classList.remove('active');
+      legGrid2.classList.remove('hidden');
+      legGrid1.classList.add('hidden');
+    });
   }
 
   startBtn.addEventListener('click', () => startGame('story'));
