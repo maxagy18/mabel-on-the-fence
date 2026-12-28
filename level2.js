@@ -125,10 +125,10 @@ class Level2Controller {
 
     // Sweeping Security Cameras mounted on room ceilings!
     this.cameras = [
-      { floor: 0, x: 920,  minAngle: -0.65, maxAngle: 0.65, speed: 0.9,  phase: 0.2, alertT: 0 },
-      { floor: 1, x: 950,  minAngle: -0.7,  maxAngle: 0.7,  speed: 1.05, phase: 1.6, alertT: 0 },
-      { floor: 1, x: 1550, minAngle: -0.6,  maxAngle: 0.6,  speed: 0.95, phase: 3.1, alertT: 0 },
-      { floor: 2, x: 1590, minAngle: -0.68, maxAngle: 0.68, speed: 1.1,  phase: 0.8, alertT: 0 }
+      { floor: 0, x: 920,  minAngle: -0.65, maxAngle: 0.65, speed: 0.9,  phase: 0.2, angle: 0, alertT: 0 },
+      { floor: 1, x: 950,  minAngle: -0.7,  maxAngle: 0.7,  speed: 1.05, phase: 1.6, angle: 0, alertT: 0 },
+      { floor: 1, x: 1550, minAngle: -0.6,  maxAngle: 0.6,  speed: 0.95, phase: 3.1, angle: 0, alertT: 0 },
+      { floor: 2, x: 1590, minAngle: -0.68, maxAngle: 0.68, speed: 1.1,  phase: 0.8, angle: 0, alertT: 0 }
     ];
 
     // Shadow Nooks & Plush Cat Hiding Spots (hold S / Down to become invisible to guards & cameras!)
@@ -1190,7 +1190,8 @@ class Level2Controller {
     for (const cam of this.cameras) {
       const fy = this.floorYs[cam.floor];
       const topY = fy - 186;
-      const beamX = cam.x + Math.sin(cam.angle) * 186;
+      const ang = Number.isFinite(cam.angle) ? cam.angle : 0;
+      const beamX = cam.x + Math.sin(ang) * 186;
       const cg = ctx.createLinearGradient(cam.x, topY + 10, beamX, fy);
       cg.addColorStop(0, cam.alertT > 0 ? 'rgba(255, 40, 70, 0.55)' : 'rgba(255, 92, 122, 0.32)');
       cg.addColorStop(1, 'rgba(255, 92, 122, 0.04)');
@@ -1205,7 +1206,7 @@ class Level2Controller {
       // Camera housing
       ctx.save();
       ctx.translate(cam.x, topY + 8);
-      ctx.rotate(-cam.angle * 0.6);
+      ctx.rotate(-ang * 0.6);
       ctx.fillStyle = '#dfe4ea';
       ctx.fillRect(-10, -5, 20, 12);
       ctx.fillStyle = cam.alertT > 0 ? '#ff2e4c' : '#ff6b81';
