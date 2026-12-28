@@ -70,16 +70,17 @@ class Level2Controller {
     this.sleepAnimT = 0;
     this.sleepReason = null; // 'tired' | 'fat'
 
-    // Build 21 sleek, non-overlapping Cat Trees + Traps + Water Bowls + Plush Cats + Cat Treats + Litter Boxes!
+    // Build 42 sleek, non-overlapping Cat Trees + Traps + Water Bowls + Cat Treats + Litter Boxes + Wandering House Cats!
     this.platforms = [];
     this.racPlatformRoute = [];
     this.mouseTraps = [];
     this.stringTraps = [];
     this.waterBowls = [];
-    this.plushCats = [];
     this.treats = [];
     this.litterBoxes = [];
+    this.houseCats = [];
     this._buildCatTreePlatforms();
+    this._spawnHouseCats();
 
     // Cracked escape window — hidden until Mabel reaches 1,000 points, then appears farther down the level!
     this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
@@ -260,26 +261,6 @@ class Level2Controller {
           }
         }
 
-        // Plush Cat Disguises on low, mid & upper stories!
-        const plushColors = [
-          ['#f4a261', '#e76f51'],
-          ['#c9b6e4', '#9b7ec4'],
-          ['#95d5b2', '#52b788'],
-          ['#f7cad0', '#ff8fab']
-        ];
-        if (i % 2 === 0) {
-          const [bodyC, earC] = plushColors[(i / 2) % plushColors.length];
-          const pp = claimPlat([...middlePlats, ...lowerPlats]);
-          if (pp) {
-            this.plushCats.push({ x: Math.round(pp.x + pp.w * 0.5), y: pp.y, color: bodyC, earColor: earC, facing: (i % 4 === 0) ? 1 : -1 });
-          }
-          const ppUp = claimPlat(upperPlats);
-          if (ppUp && i % 4 === 0) {
-            const [bodyC2, earC2] = plushColors[((i / 2) + 1) % plushColors.length];
-            this.plushCats.push({ x: Math.round(ppUp.x + ppUp.w * 0.5), y: ppUp.y, color: bodyC2, earColor: earC2, facing: -1 });
-          }
-        }
-
         // Squeaky Mouse / Rat Traps across stories!
         if (i % 2 === 1) {
           const mp = claimPlat([...middlePlats, ...upperPlats, ...lowerPlats]);
@@ -303,6 +284,45 @@ class Level2Controller {
           placedTreats++;
         }
       }
+    }
+  }
+
+  _spawnHouseCats() {
+    this.houseCats = [];
+    const playerSkin = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
+    const otherSkins = ['mittens', 'marmalade', 'mochi', 'nimbus', 'mabel'].filter((s) => s !== playerSkin);
+    const spawnTreeIndices = [3, 8, 14, 20, 27, 34];
+
+    for (let idx = 0; idx < spawnTreeIndices.length; idx++) {
+      const rIdx = Math.min(spawnTreeIndices[idx], this.racPlatformRoute.length - 1);
+      const pid = this.racPlatformRoute[rIdx];
+      const p = this.platforms[pid];
+      this.houseCats.push({
+        id: idx,
+        skinId: otherSkins[idx % otherSkins.length],
+        routeIdx: rIdx,
+        homeRouteIdx: rIdx,
+        platId: pid,
+        nextPlatId: pid,
+        routeDir: idx % 2 === 0 ? -1 : 1,
+        x: p.x + p.w * 0.5,
+        y: p.y,
+        facing: idx % 2 === 0 ? -1 : 1,
+        state: 'pause', // 'walk' | 'pause' | 'jump' | 'play'
+        pauseTimer: 0.4 + idx * 0.25,
+        playTimer: 0,
+        playCooldown: 0,
+        playToy: null,
+        jumpStartX: 0,
+        jumpStartY: 0,
+        jumpEndX: 0,
+        jumpEndY: 0,
+        jumpT: 0,
+        jumpDur: 0.55,
+        runPhase: 0,
+        alert: false,
+        chasing: false
+      });
     }
   }
 
@@ -429,10 +449,12 @@ class Level2Controller {
     const startRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
     const startPlat = this.platforms[this.racPlatformRoute[startRouteIdx]];
     this.raccoon = {
-      active: !playIntro,
+      active: false, // Only spawns in to guard the Cracked Window once it unlocks!
       routeIdx: startRouteIdx,
       platId: startPlat.id,
       nextPlatId: startPlat.id,
+      guardMinX: 0,
+      guardMaxX: this.worldW,
       routeDir: -1,
       x: startPlat.x + startPlat.w * 0.5,
       y: startPlat.y,
@@ -456,6 +478,8 @@ class Level2Controller {
       leaveAreaTimer: 0,
       visitedPaws: new Set()
     };
+
+    this._spawnHouseCats();
 
     // Camera starts locked at the left edge (x=0), vertically centered on the room!
     this.cam.x = 0;
@@ -565,8 +589,27 @@ class Level2Controller {
     }
     this.crackedWindow.x = Math.round(bestPlat.x + bestPlat.w * 0.5 - this.crackedWindow.w * 0.5);
     this.crackedWindow.y = Math.max(108, bestPlat.y - this.crackedWindow.h - 10);
+
+    // Spawn the Raccoon right at the Cracked Window to guard the exit!
+    const guardTreeIdx = Math.max(0, Math.min(this.racPlatformRoute.length - 1, (bestPlat.tree || 1) - 1));
+    const guardPlatId = this.racPlatformRoute[guardTreeIdx];
+    const guardPlat = this.platforms[guardPlatId] || bestPlat;
+    this.raccoon.active = true;
+    this.raccoon.routeIdx = guardTreeIdx;
+    this.raccoon.platId = guardPlat.id;
+    this.raccoon.nextPlatId = guardPlat.id;
+    this.raccoon.x = guardPlat.x + guardPlat.w * 0.5;
+    this.raccoon.y = guardPlat.y;
+    this.raccoon.facing = -1;
+    this.raccoon.state = 'pause';
+    this.raccoon.pauseTimer = 0.4;
+    this.raccoon.chasing = false;
+    this.raccoon.alert = false;
+    this.raccoon.guardMinX = Math.max(100, this.crackedWindow.x - 320);
+    this.raccoon.guardMaxX = Math.min(this.worldW - 100, this.crackedWindow.x + this.crackedWindow.w + 320);
+
     this.sound.victory();
-    this.addPopup(this.cat.x, this.cat.y - 68, 'CRACKED WINDOW UP HIGH! →', '#6ef7b7', 23);
+    this.addPopup(this.cat.x, this.cat.y - 68, 'CRACKED WINDOW AHEAD! RACCOON GUARDING EXIT! →', '#6ef7b7', 21);
   }
 
   addPopup(x, y, text, color = '#fff', size = 22) {
@@ -656,45 +699,190 @@ class Level2Controller {
     return best;
   }
 
-  _updateRaccoonOnCatTrees(dt, effW, effH) {
+  _updateHouseCats(dt) {
+    const cat = this.cat;
+    for (const hc of this.houseCats) {
+      if (hc.playCooldown > 0) hc.playCooldown = Math.max(0, hc.playCooldown - dt);
+      const currPlat = this.platforms[hc.platId != null ? hc.platId : this.racPlatformRoute[hc.routeIdx]];
+
+      // Check if this house cat spots Mabel in its sight cone!
+      const dxCat = cat.x - hc.x;
+      const dyCat = cat.y - hc.y;
+      const distCat = Math.hypot(dxCat, dyCat);
+      const inFront = Math.sign(dxCat) === hc.facing;
+      if (!hc.chasing && inFront && Math.abs(dxCat) < 175 && Math.abs(dyCat) < 58) {
+        hc.chasing = true;
+        hc.alert = true;
+        hc.playTimer = 0;
+        hc.playToy = null;
+        if (hc.state === 'play' || hc.state === 'pause') {
+          hc.state = 'walk';
+          hc.pauseTimer = 0;
+        }
+        this.sound.spottedAlert();
+        this.addPopup(hc.x, hc.y - 56, '! SPOTTED!', '#ff5c7a', 21);
+      }
+
+      // Touching a chasing house cat catches Mabel!
+      if (hc.chasing && distCat < 28) {
+        this.sound.hurt();
+        this._triggerFail('CAUGHT BY A HOUSE CAT!', 'Watch out for the other house cats playing on the cat trees—don’t let them spot you!');
+        return true;
+      }
+
+      // Playing with a nearby cat toy (hanging string or squeaky mouse) while wandering!
+      if (hc.state === 'play') {
+        hc.playTimer -= dt;
+        hc.runPhase += dt * 18;
+        if (hc.playToy && hc.playToy.swingBoost != null) {
+          hc.playToy.swingBoost = 0.85;
+        }
+        if (hc.playTimer <= 0) {
+          hc.state = 'walk';
+          hc.playToy = null;
+          hc.playCooldown = 5.0;
+        }
+        continue;
+      }
+
+      if (hc.state === 'pause') {
+        if (hc.chasing) {
+          hc.pauseTimer = 0;
+          hc.state = 'walk';
+        } else {
+          hc.pauseTimer -= dt;
+          if (Math.floor(this.time * 2.0 + hc.id) % 2 === 0) hc.facing = -1;
+          else hc.facing = 1;
+          if (hc.pauseTimer > 0) continue;
+
+          // Patrol back & forth around home territory (within +-4 trees)
+          const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
+          if (rIdx !== -1) hc.routeIdx = rIdx;
+          let nextIdx = hc.routeIdx + hc.routeDir;
+          const minIdx = Math.max(1, hc.homeRouteIdx - 4);
+          const maxIdx = Math.min(this.racPlatformRoute.length - 2, hc.homeRouteIdx + 4);
+          if (nextIdx < minIdx || nextIdx > maxIdx) {
+            hc.routeDir *= -1;
+            nextIdx = Math.max(minIdx, Math.min(maxIdx, hc.routeIdx + hc.routeDir));
+          }
+          const targetPlat = this.platforms[this.racPlatformRoute[nextIdx]];
+          hc.nextPlatId = targetPlat.id;
+          hc.facing = targetPlat.x >= currPlat.x ? 1 : -1;
+          hc.state = 'walk';
+        }
+        continue;
+      }
+
+      if (hc.state === 'walk') {
+        const walkSpeed = hc.chasing ? 168 : 112;
+        hc.y = currPlat.y;
+        hc.runPhase += dt * (hc.chasing ? 14 : 9.5);
+
+        // If wandering (not chasing), stop to play with any cat toy on this perch!
+        if (!hc.chasing && hc.playCooldown <= 0) {
+          const nearString = this.stringTraps.find((s) => Math.abs(s.x - hc.x) < 26 && Math.abs(s.platY - hc.y) < 18);
+          const nearMouse = !nearString && this.mouseTraps.find((m) => Math.abs(m.x - hc.x) < 26 && Math.abs(m.y - hc.y) < 18);
+          const toy = nearString || nearMouse;
+          if (toy) {
+            hc.state = 'play';
+            hc.playTimer = 2.4;
+            hc.playToy = toy;
+            hc.facing = toy.x >= hc.x ? 1 : -1;
+            continue;
+          }
+        }
+
+        // If chasing on the exact same perch as Mabel, sprint straight at her!
+        if (hc.chasing && Math.abs(cat.y - currPlat.y) <= 28 && cat.x >= currPlat.x - 18 && cat.x <= currPlat.x + currPlat.w + 18) {
+          const dxOn = cat.x - hc.x;
+          if (Math.abs(dxOn) > 6) {
+            hc.facing = dxOn >= 0 ? 1 : -1;
+            hc.x = Math.max(currPlat.x + 18, Math.min(currPlat.x + currPlat.w - 18, hc.x + hc.facing * walkSpeed * dt));
+          }
+          continue;
+        }
+
+        let nextPlat = null;
+        if (hc.chasing) {
+          nextPlat = this._findBestTargetPlatform(currPlat, cat.x, cat.y);
+          if (nextPlat) hc.nextPlatId = nextPlat.id;
+        } else {
+          nextPlat = this.platforms[hc.nextPlatId != null ? hc.nextPlatId : this.racPlatformRoute[hc.routeIdx]];
+        }
+
+        if (!nextPlat || nextPlat.id === currPlat.id) {
+          if (hc.chasing) {
+            const dx = cat.x - hc.x;
+            if (Math.abs(dx) > 8) {
+              hc.facing = dx >= 0 ? 1 : -1;
+              hc.x = Math.max(currPlat.x + 20, Math.min(currPlat.x + currPlat.w - 20, hc.x + hc.facing * walkSpeed * dt));
+            }
+          } else {
+            hc.state = 'pause';
+            hc.pauseTimer = 0.7;
+          }
+          continue;
+        }
+
+        const targetCenterX = nextPlat.x + nextPlat.w * 0.5;
+        let edgeX;
+        if (nextPlat.x >= currPlat.x + currPlat.w - 20) edgeX = currPlat.x + currPlat.w - 24;
+        else if (nextPlat.x + nextPlat.w <= currPlat.x + 20) edgeX = currPlat.x + 24;
+        else edgeX = Math.max(currPlat.x + 24, Math.min(currPlat.x + currPlat.w - 24, hc.chasing ? cat.x : targetCenterX));
+
+        const dxToEdge = edgeX - hc.x;
+        if (Math.abs(dxToEdge) <= Math.max(10, walkSpeed * dt * 1.3)) {
+          hc.x = edgeX;
+          hc.state = 'jump';
+          hc.jumpStartX = hc.x;
+          hc.jumpStartY = currPlat.y;
+          hc.jumpEndX = hc.chasing
+            ? Math.max(nextPlat.x + 26, Math.min(nextPlat.x + nextPlat.w - 26, cat.x))
+            : (nextPlat.x >= currPlat.x ? (nextPlat.x + 28) : (nextPlat.x + nextPlat.w - 28));
+          hc.jumpEndY = nextPlat.y;
+          hc.facing = hc.jumpEndX >= hc.jumpStartX ? 1 : -1;
+          hc.jumpT = 0;
+          const dist = Math.hypot(hc.jumpEndX - hc.jumpStartX, hc.jumpEndY - hc.jumpStartY);
+          hc.jumpDur = Math.max(0.34, Math.min(0.7, dist / (hc.chasing ? 325 : 265)));
+        } else {
+          hc.facing = dxToEdge >= 0 ? 1 : -1;
+          hc.x += hc.facing * walkSpeed * dt;
+        }
+        continue;
+      }
+
+      if (hc.state === 'jump') {
+        hc.jumpT += dt / hc.jumpDur;
+        const t = Math.min(1, hc.jumpT);
+        const peakY = Math.min(hc.jumpStartY, hc.jumpEndY) - 60;
+        const linY = hc.jumpStartY + (hc.jumpEndY - hc.jumpStartY) * t;
+        const arcBoost = Math.max(46, (hc.jumpStartY + hc.jumpEndY) * 0.5 - peakY);
+        hc.x = hc.jumpStartX + (hc.jumpEndX - hc.jumpStartX) * t;
+        hc.y = linY - Math.sin(t * Math.PI) * arcBoost;
+        hc.runPhase += dt * (hc.chasing ? 20 : 15);
+        if (t >= 1) {
+          hc.platId = hc.nextPlatId;
+          const rIdx = this.racPlatformRoute.indexOf(hc.platId);
+          if (rIdx !== -1) hc.routeIdx = rIdx;
+          const landedPlat = this.platforms[hc.platId];
+          hc.x = hc.jumpEndX;
+          hc.y = landedPlat.y;
+          if (hc.chasing) hc.state = 'walk';
+          else { hc.state = 'pause'; hc.pauseTimer = 0.65; }
+        }
+      }
+    }
+    return false;
+  }
+
+  _updateRaccoonOnCatTrees(dt) {
     const rac = this.raccoon;
     if (!rac.active) return;
 
-    const minVisX = this.cam.x + 52;
-    const maxVisX = this.cam.x + effW - 52;
-    const minVisY = this.cam.y + 52;
-    const maxVisY = this.cam.y + effH - 38;
+    // Raccoon guards the Cracked Window exit area once it spawns in!
+    const minGuardX = rac.guardMinX || 0;
+    const maxGuardX = rac.guardMaxX || this.worldW;
     const currPlat = this.platforms[rac.platId != null ? rac.platId : this.racPlatformRoute[rac.routeIdx]];
-
-    // Never let the raccoon drift out of the camera's horizontal OR vertical field of view!
-    if (rac.state !== 'jump' && (rac.x < minVisX - 8 || rac.x > maxVisX + 8 || rac.y < minVisY - 12 || rac.y > maxVisY + 12)) {
-      const pullDir = rac.x < minVisX ? 1 : (rac.x > maxVisX ? -1 : (this.cat.x >= rac.x ? 1 : -1));
-      // Pick the closest platform inside the visible viewport to leap straight onto!
-      let bestVis = null;
-      let bestScore = Infinity;
-      for (const p of this.platforms) {
-        const pcx = p.x + p.w * 0.5;
-        if (pcx < minVisX || pcx > maxVisX || p.y < minVisY + 24 || p.y > maxVisY - 16) continue;
-        // Prefer a platform near the edge the raccoon is coming from (not right on top of Mabel)
-        const edgeTargetX = pullDir > 0 ? (minVisX + 75) : (maxVisX - 75);
-        const d = Math.abs(pcx - edgeTargetX) + Math.abs(p.y - (this.cam.y + effH * 0.55)) * 0.5;
-        if (Math.hypot(pcx - this.cat.x, p.y - this.cat.y) < 110) continue;
-        if (d < bestScore) { bestScore = d; bestVis = p; }
-      }
-      if (bestVis) {
-        rac.state = 'jump';
-        rac.nextPlatId = bestVis.id;
-        rac.jumpStartX = Math.max(this.cam.x + 28, Math.min(this.cam.x + effW - 28, rac.x));
-        rac.jumpStartY = Math.max(this.cam.y + 32, Math.min(this.cam.y + effH - 24, rac.y));
-        rac.jumpEndX = Math.max(minVisX, Math.min(maxVisX, bestVis.x + bestVis.w * 0.5));
-        rac.jumpEndY = bestVis.y;
-        rac.facing = pullDir;
-        rac.routeDir = pullDir;
-        rac.jumpT = 0;
-        rac.jumpDur = 0.36;
-        return;
-      }
-    }
 
     if (rac.investigateTarget && !rac.chasing) {
       rac.investigateTimer -= dt;
@@ -717,11 +905,11 @@ class Level2Controller {
     // If not chasing, not leaving the hiding area, and not investigating a splash/toy, follow unvisited WET footsteps forward!
     let trailTarget = null;
     if (!rac.chasing && !rac.investigateTarget && rac.leaveAreaTimer <= 0 && this.pawprints.length > 0) {
-      // Pick the oldest unvisited visible paw print first so he follows the trail step-by-step forward (never bouncing!)
+      // Pick the oldest unvisited paw print inside the guard zone so he follows wet trails near the exit!
       for (let i = 0; i < this.pawprints.length; i++) {
         const fp = this.pawprints[i];
         if (rac.visitedPaws.has(fp.id)) continue;
-        if (fp.x < minVisX || fp.x > maxVisX) continue;
+        if (fp.x < minGuardX || fp.x > maxGuardX) continue;
         const d = Math.hypot(fp.x - rac.x, fp.y - rac.y);
         if (d < 360) {
           trailTarget = { x: fp.x, y: fp.y, pawId: fp.id };
@@ -755,7 +943,7 @@ class Level2Controller {
           for (const pid of this.racPlatformRoute) {
             const rp = this.platforms[pid];
             const pcx = rp.x + rp.w * 0.5;
-            if (pcx < minVisX || pcx > maxVisX) continue;
+            if (pcx < minGuardX || pcx > maxGuardX) continue;
             const hGap = Math.max(0, rp.x - (currPlat.x + currPlat.w), currPlat.x - (rp.x + rp.w));
             const dyUp = currPlat.y - rp.y;
             const dyDown = rp.y - currPlat.y;
@@ -777,12 +965,12 @@ class Level2Controller {
         const nextLeft = rac.routeIdx - 1;
         let nextIdx = rac.routeIdx + rac.routeDir;
 
-        // Keep patrol strictly inside the visible viewport!
+        // Keep raccoon patrol guarding the Cracked Window exit area!
         const candPlat = (nextIdx >= 0 && nextIdx < this.racPlatformRoute.length)
           ? this.platforms[this.racPlatformRoute[nextIdx]] : null;
         const candCenter = candPlat ? (candPlat.x + candPlat.w * 0.5) : null;
 
-        if (!candPlat || candCenter < minVisX || candCenter > maxVisX) {
+        if (!candPlat || candCenter < minGuardX || candCenter > maxGuardX) {
           rac.routeDir *= -1;
           nextIdx = Math.max(0, Math.min(this.racPlatformRoute.length - 1, rac.routeIdx + rac.routeDir));
         }
@@ -941,9 +1129,7 @@ class Level2Controller {
       }
       if (this.introT >= 4.4 && !this.racEntered) {
         this.racEntered = true;
-        this.raccoon.active = true;
-        this.sound.dogBark(true);
-        this.addPopup(this.raccoon.x, this.raccoon.y - 68, 'WHERE ARE YOU?!', '#ffcf56', 22);
+        this.sound.hurt();
       }
       if (this.introT >= 5.25) {
         this.phase = 'play';
@@ -1215,17 +1401,7 @@ class Level2Controller {
       this.lastPawY = cat.y;
     }
 
-    // Check Plush Cat Disguises: Mabel becomes INVISIBLE when overlapping a plush cat AND crouching (S / Down)!
-    if (cat.crawling && cat.distractedTimer <= 0) {
-      for (const pc of this.plushCats) {
-        if (Math.abs(cat.x - pc.x) < 28 && Math.abs(cat.y - pc.y) < 24) {
-          cat.hidden = true;
-          break;
-        }
-      }
-    }
-
-    // Update Squeaky Mouse Traps (stepping through alerts the raccoon to the TOY's location, NOT Mabel!)
+    // Update Squeaky Mouse Traps (stepping through alerts nearby raccoon guard if active!)
     const alertRaccoonToToy = (tx, ty, label) => {
       const rac = this.raccoon;
       if (!rac.active || rac.chasing) return;
@@ -1293,8 +1469,11 @@ class Level2Controller {
     this.cam.x += (targetCamX - this.cam.x) * (1 - Math.exp(-7 * dt));
     this.cam.y = targetCamY;
 
-    // Update raccoon walking & jumping strictly on cat trees inside the player's field of view!
-    this._updateRaccoonOnCatTrees(dt, effW, effH);
+    // Update wandering house cats (playing with toys & chasing Mabel relentlessly if spotted!)
+    if (this._updateHouseCats(dt)) return;
+
+    // Update raccoon guarding the Cracked Window once it spawns in!
+    this._updateRaccoonOnCatTrees(dt);
 
     // Check raccoon detection: spotting in flashlight triggers "!" CHASE for 3 full seconds after leaving beam;
     // only goes back to searching once 3s have elapsed AND Mabel is outside the flashlight radius!
@@ -1989,147 +2168,6 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Detailed Stuffed Plush Cat Disguises (crouch inside them to turn invisible!)
-    for (const pc of this.plushCats) {
-      ctx.save();
-      ctx.translate(pc.x, pc.y);
-      ctx.scale(pc.facing, 1);
-
-      // Soft ground contact shadow
-      ctx.fillStyle = 'rgba(20, 12, 28, 0.25)';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, 22, 4, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Curled stuffed plush tail behind body
-      ctx.strokeStyle = pc.earColor;
-      ctx.lineWidth = 6.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-14, -7);
-      ctx.quadraticCurveTo(-26, -15, -21, -24);
-      ctx.stroke();
-
-      // Plump stuffed plush body with subtle outline
-      ctx.fillStyle = pc.color;
-      ctx.strokeStyle = 'rgba(42, 26, 46, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(0, -14, 19, 14, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Cream stitched belly patch + dashed seam lines
-      ctx.fillStyle = '#fff3e2';
-      ctx.beginPath();
-      ctx.ellipse(3, -12, 10, 9, 0.1, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.save();
-      ctx.setLineDash([2.5, 2.5]);
-      ctx.strokeStyle = 'rgba(90, 56, 42, 0.5)';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.ellipse(3, -12, 10, 9, 0.1, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // Cute felt patchwork square with corner X-stitches on the hip!
-      ctx.fillStyle = pc.earColor;
-      ctx.fillRect(-13, -18, 8, 8);
-      ctx.strokeStyle = '#fff5e4';
-      ctx.lineWidth = 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-14, -18); ctx.lineTo(-12, -16);
-      ctx.moveTo(-6, -18); ctx.lineTo(-4, -16);
-      ctx.moveTo(-14, -10); ctx.lineTo(-12, -12);
-      ctx.moveTo(-6, -10); ctx.lineTo(-4, -12);
-      ctx.stroke();
-
-      // Little white fabric care-label tag sticking out of the back seam
-      ctx.fillStyle = '#fffaf0';
-      ctx.strokeStyle = 'rgba(60, 40, 50, 0.4)';
-      ctx.lineWidth = 0.9;
-      ctx.beginPath();
-      ctx.roundRect(-24, -13, 7, 4.5, 1.5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Stubby stuffed front paws
-      ctx.fillStyle = pc.color;
-      ctx.strokeStyle = 'rgba(42, 26, 46, 0.4)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.ellipse(-6, -3.5, 5.5, 3.8, 0, 0, Math.PI * 2);
-      ctx.ellipse(10, -3.5, 5.5, 3.8, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Stuffed round head + dashed forehead seam
-      ctx.fillStyle = pc.color;
-      ctx.strokeStyle = 'rgba(42, 26, 46, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(10, -26, 11.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Pointed plush ears with pink inner felt triangles
-      ctx.fillStyle = pc.earColor;
-      ctx.beginPath();
-      ctx.moveTo(2, -33); ctx.lineTo(5, -42); ctx.lineTo(11, -35);
-      ctx.moveTo(11, -35); ctx.lineTo(17, -42); ctx.lineTo(20, -32);
-      ctx.fill();
-      ctx.fillStyle = '#ffb3c6';
-      ctx.beginPath();
-      ctx.moveTo(4.2, -34.5); ctx.lineTo(5.6, -39.5); ctx.lineTo(9.2, -35.5);
-      ctx.moveTo(13, -35.5); ctx.lineTo(16.6, -39.5); ctx.lineTo(18.2, -33.5);
-      ctx.fill();
-
-      // Center plush forehead stitch line
-      ctx.save();
-      ctx.setLineDash([2, 2]);
-      ctx.strokeStyle = 'rgba(70, 42, 36, 0.42)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(10, -37); ctx.lineTo(10, -30);
-      ctx.stroke();
-      ctx.restore();
-
-      // Cute sewn button eyes with cross-thread glints!
-      for (const ex of [7, 15.5]) {
-        ctx.fillStyle = '#241c30';
-        ctx.beginPath();
-        ctx.arc(ex, -27, 2.7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fff8ee';
-        ctx.lineWidth = 0.9;
-        ctx.beginPath();
-        ctx.moveTo(ex - 1.1, -28.1); ctx.lineTo(ex + 1.1, -25.9);
-        ctx.moveTo(ex + 1.1, -28.1); ctx.lineTo(ex - 1.1, -25.9);
-        ctx.stroke();
-      }
-
-      // Rosy felt cheeks + embroidered pink nose & stitched "w" smile
-      ctx.fillStyle = 'rgba(255, 130, 160, 0.45)';
-      ctx.beginPath();
-      ctx.ellipse(4, -23.5, 2.4, 1.5, 0, 0, Math.PI * 2);
-      ctx.ellipse(18.5, -23.5, 2.4, 1.5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ff6b8b';
-      ctx.beginPath();
-      ctx.moveTo(10, -24.5); ctx.lineTo(13, -24.5); ctx.lineTo(11.5, -22.2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = '#3d2436';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(8.5, -21); ctx.quadraticCurveTo(10, -19.5, 11.5, -21.2);
-      ctx.quadraticCurveTo(13, -19.5, 14.5, -21);
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
     // Draw Detailed Stuffed Toy Mouse / Rat Traps
     for (const m of this.mouseTraps) {
       ctx.save();
@@ -2266,7 +2304,61 @@ class Level2Controller {
       ctx.fill();
     }
 
-    // Draw Raccoon walking/jumping on the cat trees + vision cone (scaled to 0.52x!)
+    // Draw Wandering House Cats (playing with toys & chasing Mabel relentlessly if they spot her!)
+    for (const hc of this.houseCats) {
+      ctx.save();
+      const coneLen = 152;
+      const cGrad = ctx.createLinearGradient(hc.x, hc.y - 18, hc.x + hc.facing * coneLen, hc.y - 18);
+      cGrad.addColorStop(0, hc.alert ? 'rgba(255, 70, 90, 0.42)' : 'rgba(255, 224, 128, 0.28)');
+      cGrad.addColorStop(1, 'rgba(255, 224, 128, 0)');
+      ctx.fillStyle = cGrad;
+      ctx.beginPath();
+      ctx.moveTo(hc.x + hc.facing * 12, hc.y - 20);
+      ctx.lineTo(hc.x + hc.facing * coneLen, hc.y - 46);
+      ctx.lineTo(hc.x + hc.facing * coneLen, hc.y + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      const playBounce = hc.state === 'play' ? (1 + Math.sin(this.time * 18) * 0.08) : 1;
+      ctx.save();
+      ctx.translate(hc.x, hc.y);
+      ctx.scale(hc.facing * 0.52, 0.52 * playBounce);
+      this.renderer._drawCatBody(
+        ctx,
+        {
+          x: 0,
+          y: 0,
+          vy: hc.state === 'jump' ? -120 : 0,
+          onGround: hc.state !== 'jump',
+          runPhase: hc.runPhase,
+          scaleX: 1,
+          scaleY: 1,
+          displayFatness: 0.14,
+          chompTimer: hc.state === 'play' ? 0.2 : 0,
+          hurtTimer: 0,
+          invulnTimer: 0,
+          lookTarget: null
+        },
+        { skinId: hc.skinId, combo: 0 },
+        this.time
+      );
+      ctx.restore();
+
+      if (hc.alert) {
+        ctx.fillStyle = '#ff4757';
+        ctx.font = "700 18px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText('!', hc.x, hc.y - 38);
+      } else if (hc.state === 'play') {
+        ctx.fillStyle = '#ffd166';
+        ctx.font = "700 14px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText('🧶', hc.x, hc.y - 38);
+      }
+    }
+
+    // Draw Raccoon guarding the Cracked Window once it spawns in!
     if (this.raccoon.active) {
       const r = this.raccoon;
       ctx.save();
@@ -2380,7 +2472,7 @@ class Level2Controller {
       ctx.fillStyle = '#ffe066';
       ctx.font = "700 19px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      const msg = this.introT < 4.25 ? 'Mabel jumped into the Cat Tree House!' : 'The raccoon climbed in elsewhere — DON’T GET CAUGHT!';
+      const msg = this.introT < 4.25 ? 'Mabel jumped into the Cat Tree House!' : 'Watch out for the other house cats — DON’T GET SPOTTED!';
       ctx.fillText(msg, this.cam.x + effW * 0.5, this.cam.y + 114);
     }
 
