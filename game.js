@@ -474,7 +474,6 @@
   function triggerJump() {
     sound.unlock();
     if (state.mode === 'title') {
-      startGame();
       return;
     }
     if (state.mode === 'intro') {
