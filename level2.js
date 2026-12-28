@@ -56,6 +56,9 @@ class Level2Controller {
       bonkCooldown: 0,
       dropPlatId: -1,
       dropTimer: 0,
+      yarnCollar: null,
+      yarnBallRef: null,
+      permCollar: null,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
@@ -76,6 +79,7 @@ class Level2Controller {
     this.waterBowls = [];
     this.treats = [];
     this.litterBoxes = [];
+    this.yarnBalls = [];
     this.houseCats = [];
     this._buildCatTreePlatforms();
     this._spawnHouseCats();
@@ -260,6 +264,19 @@ class Level2Controller {
           }
         }
 
+        // Balls of Yarn (wrap around Mabel as a temporary collar disguise; cut with Key for a PERMANENT collar!)
+        if (i % 4 === 0) {
+          const yarnColors = ['#ff6b9d', '#4ecdc4', '#ffd166', '#9b5de5'];
+          const yp = claimPlat([...middlePlats, ...byY]);
+          if (yp) {
+            this.yarnBalls.push({
+              x: Math.round(yp.x + yp.w * 0.5),
+              y: yp.y,
+              color: yarnColors[(i / 4) % yarnColors.length]
+            });
+          }
+        }
+
         // Squeaky Mouse / Rat Traps across stories!
         if (i % 2 === 1) {
           const mp = claimPlat([...middlePlats, ...upperPlats, ...lowerPlats]);
@@ -432,6 +449,9 @@ class Level2Controller {
       bonkCooldown: 0,
       dropPlatId: -1,
       dropTimer: 0,
+      yarnCollar: null,
+      yarnBallRef: null,
+      permCollar: null,
       runPhase: 0,
       scaleX: 1,
       scaleY: 1
@@ -570,7 +590,9 @@ class Level2Controller {
         hintEl.textContent = '⚠ ALMOST TOO FAT! Use a litter box before hitting 30 lbs!';
       } else if (this.exitDoor.unlocked) {
         const dir = this.exitDoor.x + this.exitDoor.w * 0.5 >= this.cat.x ? 'RIGHT →' : '← LEFT';
-        hintEl.textContent = `🔑 Key found! Follow the arrow ${dir} to unlock the Exit Door!`;
+        hintEl.textContent = this.cat.permCollar
+          ? `🎀 Disguised! Stroll past the Raccoon ${dir} to unlock the Door!`
+          : `🔑 Key found! Cut a Yarn Ball for a permanent collar, or head ${dir} to the Door!`;
       } else if (this.escapeKey.unlocked) {
         const dir = this.escapeKey.x >= this.cat.x ? 'RIGHT →' : '← LEFT';
         hintEl.textContent = `🔑 Follow the arrow ${dir} to find the Golden Key!`;
@@ -732,12 +754,13 @@ class Level2Controller {
       if (hc.playCooldown > 0) hc.playCooldown = Math.max(0, hc.playCooldown - dt);
       const currPlat = this.platforms[hc.platId != null ? hc.platId : this.racPlatformRoute[hc.routeIdx]];
 
-      // Check if this house cat spots Mabel in its sight cone!
+      // Check if this house cat spots Mabel in its sight cone (cats ignore Mabel when she wears a yarn collar!)
+      const disguisedAsHouseCat = Boolean(cat.yarnCollar || cat.permCollar);
       const dxCat = cat.x - hc.x;
       const dyCat = cat.y - hc.y;
       const distCat = Math.hypot(dxCat, dyCat);
       const inFront = Math.sign(dxCat) === hc.facing;
-      if (!hc.chasing && inFront && Math.abs(dxCat) < 175 && Math.abs(dyCat) < 58) {
+      if (!disguisedAsHouseCat && !hc.chasing && inFront && Math.abs(dxCat) < 175 && Math.abs(dyCat) < 58) {
         hc.chasing = true;
         hc.alert = true;
         hc.playTimer = 0;
@@ -750,8 +773,8 @@ class Level2Controller {
         this.addPopup(hc.x, hc.y - 56, '! SPOTTED!', '#ff5c7a', 21);
       }
 
-      // Touching a chasing house cat catches Mabel!
-      if (hc.chasing && distCat < 28) {
+      // If Mabel puts on a collar disguise, house cats think she is one of them and do NOT attack!
+      if (hc.chasing && !disguisedAsHouseCat && distCat < 28) {
         this.sound.hurt();
         this._triggerFail('CAUGHT BY A HOUSE CAT!', 'Watch out for the other house cats playing on the cat trees—don’t let them spot you!');
         return true;
@@ -1491,7 +1514,7 @@ class Level2Controller {
       }
     }
 
-    // Update Water Puddles (wider, flatter spilled puddles — walking through splashes, slows Mabel & leaves wet footsteps!)
+    // Update Water Bowls (quiet splash — does NOT alert cats with noise, just slows Mabel & leaves wet footsteps!)
     for (const wb of this.waterBowls) {
       if (wb.cooldown > 0) wb.cooldown = Math.max(0, wb.cooldown - dt);
       if (wb.ringT > 0) wb.ringT = Math.max(0, wb.ringT - dt);
@@ -1502,10 +1525,30 @@ class Level2Controller {
         this.lastPawX = wb.x;
         this.lastPawY = wb.y;
         this.sound.splash();
-        this.sound.hurt();
-        this.addPopup(wb.x, wb.y - 34, 'SPLASH!! WET PAWS!', '#7ce8ff', 19);
-        alertRaccoonToToy(wb.x, wb.y, '? HEARD SPLASH!');
+        this.addPopup(wb.x, wb.y - 34, 'WET PAWS! 🐾', '#7ce8ff', 19);
       }
+    }
+
+    // Update Balls of Yarn: standing near/passing over wraps a temporary yarn collar around Mabel (disappears when you walk away!).
+    // If Mabel has the Golden Key, she cuts off a piece of yarn to craft a PERMANENT collar (fools both house cats AND the Raccoon)!
+    let nearYarn = null;
+    for (const yb of this.yarnBalls) {
+      if (Math.hypot(cat.x - yb.x, cat.y - yb.y) < 56) {
+        nearYarn = yb;
+        break;
+      }
+    }
+    if (nearYarn) {
+      cat.yarnCollar = nearYarn.color;
+      cat.yarnBallRef = nearYarn;
+      if (this.escapeKey.collected && !cat.permCollar) {
+        cat.permCollar = nearYarn.color;
+        this.sound.collectTreat();
+        this.addPopup(cat.x, cat.y - 58, '✂️ KEY CUT YARN! PERMANENT COLLAR!', '#ffd166', 20);
+      }
+    } else {
+      cat.yarnCollar = null;
+      cat.yarnBallRef = null;
     }
 
     // Update Hanging Cat-String Traps (passing through silently distracts Mabel for 2s — no noise, does NOT alert raccoon!)
@@ -1551,7 +1594,15 @@ class Level2Controller {
       const dy = cat.y - rac.y;
       const dist = Math.hypot(dx, dy);
       const inFront = Math.sign(dx) === rac.facing;
-      const spottedInCone = !cat.hidden && inFront && Math.abs(dx) < 185 && Math.abs(dy) < 62;
+      // If Mabel has the PERMANENT yarn collar (cut with the Key), the Raccoon thinks she's just a house cat leaving!
+      const fooledByPermCollar = Boolean(cat.permCollar);
+      const spottedInCone = !cat.hidden && !fooledByPermCollar && inFront && Math.abs(dx) < 185 && Math.abs(dy) < 62;
+
+      if (fooledByPermCollar && rac.chasing) {
+        rac.chasing = false;
+        rac.alert = false;
+        rac.chaseTimer = 0;
+      }
 
       if (spottedInCone) {
         if (!rac.chasing) {
@@ -1601,8 +1652,8 @@ class Level2Controller {
         this.hiddenNearTimer = 0;
       }
 
-      // Only actually touching the cat (while not hidden inside a plush cat) ends Level 2!
-      if (!cat.hidden && dist < 30) {
+      // Only actually touching the cat (while not hidden and not wearing the permanent collar disguise) ends Level 2!
+      if (!cat.hidden && !fooledByPermCollar && dist < 30) {
         rac.alert = true;
         this.sound.dogBark(true);
         this._triggerFail('THE RACCOON CAUGHT YOU!', 'Outrun him across the upper and lower cat-tree perches to reach the exit window!');
@@ -2310,6 +2361,59 @@ class Level2Controller {
       ctx.restore();
     }
 
+    // Draw Balls of Yarn on cat-tree perches (wrap around Mabel as a collar; cut with Key for a permanent collar!)
+    for (const yb of this.yarnBalls) {
+      ctx.save();
+      ctx.translate(yb.x, yb.y - 12);
+      // Soft contact shadow
+      ctx.fillStyle = 'rgba(20, 12, 28, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 14, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Loose trailing yarn tail sitting on the perch
+      ctx.strokeStyle = yb.color;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(8, 8);
+      ctx.quadraticCurveTo(18, 13, 24, 9);
+      ctx.stroke();
+      // Plump round wound yarn ball
+      ctx.fillStyle = yb.color;
+      ctx.strokeStyle = 'rgba(30, 18, 38, 0.48)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Crisscross wound yarn strand texture
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(-2, -1, 8.5, -0.8, 1.4);
+      ctx.moveTo(-9, -4); ctx.quadraticCurveTo(0, -1, 9, 4);
+      ctx.moveTo(-7, 6); ctx.quadraticCurveTo(1, 0, 7, -7);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // If Mabel is wearing a temporary uncut yarn collar, draw the yarn thread connecting her neck back to the ball!
+    if (this.cat.yarnBallRef && !this.cat.permCollar) {
+      ctx.save();
+      ctx.strokeStyle = this.cat.yarnCollar;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(this.cat.yarnBallRef.x, this.cat.yarnBallRef.y - 10);
+      ctx.quadraticCurveTo(
+        (this.cat.yarnBallRef.x + this.cat.x) * 0.5,
+        Math.max(this.cat.yarnBallRef.y, this.cat.y) - 6,
+        this.cat.x + this.cat.facing * 8,
+        this.cat.y - 16
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Draw Simpler, Clean Stuffed-Animal Plush Rat Toys
     for (const m of this.mouseTraps) {
       ctx.save();
@@ -2547,6 +2651,33 @@ class Level2Controller {
       { skinId, combo: 0 },
       this.time
     );
+    // Draw Mabel's Yarn Collar (temporary near a yarn ball, or PERMANENT once cut with the Golden Key!)
+    const activeCollar = cat.permCollar || cat.yarnCollar;
+    if (activeCollar) {
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(20, 14, 28, 0.62)';
+      ctx.lineWidth = 6.2;
+      ctx.beginPath();
+      ctx.moveTo(11, -36);
+      ctx.quadraticCurveTo(21, -24, 33, -29);
+      ctx.stroke();
+      ctx.strokeStyle = activeCollar;
+      ctx.lineWidth = 4.0;
+      ctx.beginPath();
+      ctx.moveTo(11, -36);
+      ctx.quadraticCurveTo(21, -24, 33, -29);
+      ctx.stroke();
+      if (cat.permCollar) {
+        // Little tied yarn knot/bow showing it's permanently cut & tied!
+        ctx.fillStyle = '#ffd166';
+        ctx.strokeStyle = '#9c6610';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(26, -24, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
     ctx.restore();
 
     // Floating Zzz sleep bubbles when Mabel falls asleep from exhaustion or food coma!
