@@ -1205,3 +1205,60 @@ kbd {
 .l2-warn-pulse {
   animation: l2WarnPulse 0.75s ease-in-out infinite;
 }
+
+/* Uniform 2x2 Main Menu Level Grid (Level 1 + Endless 1, Level 2 + Endless 2) */
+.menu-level-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.menu-grid-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px !important;
+  box-sizing: border-box;
+  white-space: nowrap;
+}
+
+.endless-l2-btn {
+  border: 1.5px solid rgba(130, 232, 255, 0.55);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(46, 150, 196, 0.88), rgba(66, 108, 186, 0.92));
+  color: #ffffff;
+  font-family: 'Fredoka', sans-serif;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(34, 110, 165, 0.35);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.endless-l2-btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+}
+
+.endless-l2-btn.locked {
+  opacity: 0.52;
+  filter: grayscale(0.65);
+  cursor: not-allowed;
+}
+
+.endless-l2-btn.shake-no {
+  animation: shopShake 0.34s ease;
+}
+
+@media (max-width: 560px) {
+  .menu-grid-btn {
+    font-size: 12px !important;
+    padding: 10px 8px !important;
+  }
+}
