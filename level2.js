@@ -61,12 +61,10 @@ class Level2Controller {
       scaleY: 1
     };
 
-    // Level 2 treat-eating objective & Cracked Window escape!
+    // Level 2 treat-eating objective -> Key Directions -> Locked Exit Door escape!
     this.score = 0;
-    this.targetScore = 2000;
-    this.requiredBreakWeight = 22;
+    this.targetScore = 3000;
     this.maxWeight = 30;
-    this.windowShards = [];
     this.sleepAnimT = 0;
     this.sleepReason = null; // 'tired' | 'fat'
 
@@ -82,8 +80,9 @@ class Level2Controller {
     this._buildCatTreePlatforms();
     this._spawnHouseCats();
 
-    // Cracked escape window — hidden until Mabel reaches 1,000 points, then appears farther down the level!
-    this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
+    // Stage 1: Golden Key (directions unlock at 3,000 points); Stage 2: Exit Door (directions unlock when key is collected!)
+    this.escapeKey = { unlocked: false, collected: false, x: 4200, y: 300 };
+    this.exitDoor = { unlocked: false, opened: false, x: 5200, y: 300, w: 68, h: 96 };
 
     const initRacRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
     const initRacPlatId = this.racPlatformRoute[initRacRouteIdx];
@@ -439,10 +438,10 @@ class Level2Controller {
     };
 
     this.score = 0;
-    this.windowShards = [];
     this.sleepAnimT = 0;
     this.sleepReason = null;
-    this.crackedWindow = { unlocked: false, shattered: false, x: 4800, y: 215, w: 74, h: 92 };
+    this.escapeKey = { unlocked: false, collected: false, x: 4200, y: 300 };
+    this.exitDoor = { unlocked: false, opened: false, x: 5200, y: 300, w: 68, h: 96 };
     for (const m of this.mouseTraps) { m.cooldown = 0; m.ringT = 0; }
     for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
     for (const wb of this.waterBowls) { wb.cooldown = 0; wb.ringT = 0; }
@@ -534,9 +533,12 @@ class Level2Controller {
     const hintEl = document.getElementById('l2-hint');
 
     if (scoreEl) {
-      if (this.crackedWindow.unlocked) {
-        scoreEl.textContent = 'WINDOW READY!';
+      if (this.exitDoor.unlocked) {
+        scoreEl.textContent = 'FIND THE DOOR! 🚪';
         scoreEl.style.color = '#6ef7b7';
+      } else if (this.escapeKey.unlocked) {
+        scoreEl.textContent = 'FIND THE KEY! 🔑';
+        scoreEl.style.color = '#ffd166';
       } else {
         scoreEl.textContent = `${this.score.toLocaleString()} / ${this.targetScore.toLocaleString()}`;
         scoreEl.style.color = '#ffe066';
@@ -556,7 +558,7 @@ class Level2Controller {
       wtEl.style.width = `${wPct.toFixed(1)}%`;
       wtEl.style.background = this.cat.weight >= 26
         ? 'linear-gradient(90deg, #ff4757, #ff6b81)'
-        : (this.cat.weight >= this.requiredBreakWeight ? 'linear-gradient(90deg, #6ef7b7, #38d9a9)' : 'linear-gradient(90deg, #ffd166, #ff9f43)');
+        : 'linear-gradient(90deg, #ffd166, #ff9f43)';
       wtValEl.textContent = `${Math.round(this.cat.weight)} LBS`;
       const wtPill = wtEl.closest('.l2-bar-pill');
       if (wtPill) wtPill.classList.toggle('l2-warn-pulse', this.cat.weight >= 26);
@@ -566,35 +568,56 @@ class Level2Controller {
         hintEl.textContent = '⚠ GETTING TOO TIRED! Eat cat treats before you fall asleep!';
       } else if (this.cat.weight >= 26) {
         hintEl.textContent = '⚠ ALMOST TOO FAT! Use a litter box before hitting 30 lbs!';
-      } else if (this.crackedWindow.unlocked) {
-        hintEl.textContent = this.cat.weight >= this.requiredBreakWeight
-          ? 'Cracked Window ahead → Jump through to SMASH OUT!'
-          : `Cracked Window ahead → Reach ${this.requiredBreakWeight}+ lbs to break through!`;
+      } else if (this.exitDoor.unlocked) {
+        const dir = this.exitDoor.x + this.exitDoor.w * 0.5 >= this.cat.x ? 'RIGHT →' : '← LEFT';
+        hintEl.textContent = `🔑 Key found! Follow the arrow ${dir} to unlock the Exit Door!`;
+      } else if (this.escapeKey.unlocked) {
+        const dir = this.escapeKey.x >= this.cat.x ? 'RIGHT →' : '← LEFT';
+        hintEl.textContent = `🔑 Follow the arrow ${dir} to find the Golden Key!`;
       } else {
-        hintEl.textContent = `Eat treats (${this.targetScore.toLocaleString()} pts) • S + Space / Double-tap S: Drop down`;
+        hintEl.textContent = `Eat treats (${this.targetScore.toLocaleString()} pts) for Key directions • S+Space: Drop`;
       }
     }
   }
 
-  _unlockCrackedWindow() {
-    this.crackedWindow.unlocked = true;
-    // Place the cracked window farther down the 2x-long mansion so it reveals itself as you scroll!
-    const desiredX = Math.min(this.worldW - 260, Math.max(this.cat.x + 950, 3200));
+  _unlockKeyDirections() {
+    this.escapeKey.unlocked = true;
+    // Place the Golden Key ~1,000px away from Mabel on an upper cat-tree perch!
+    const goRight = this.cat.x < this.worldW - 1400;
+    const desiredX = goRight
+      ? Math.min(this.worldW - 500, this.cat.x + 1050)
+      : Math.max(450, this.cat.x - 1050);
     let bestPlat = this.platforms[this.platforms.length - 1];
     let bestDiff = Infinity;
     for (const p of this.platforms) {
-      if (p.y > 460) continue; // High upper-story perch!
-      const px = p.x + p.w * 0.5;
-      const diff = Math.abs(px - desiredX);
-      if (diff < bestDiff) {
-        bestDiff = diff;
-        bestPlat = p;
-      }
+      if (p.y > 460) continue;
+      const diff = Math.abs((p.x + p.w * 0.5) - desiredX);
+      if (diff < bestDiff) { bestDiff = diff; bestPlat = p; }
     }
-    this.crackedWindow.x = Math.round(bestPlat.x + bestPlat.w * 0.5 - this.crackedWindow.w * 0.5);
-    this.crackedWindow.y = Math.max(108, bestPlat.y - this.crackedWindow.h - 10);
+    this.escapeKey.x = Math.round(bestPlat.x + bestPlat.w * 0.5);
+    this.escapeKey.y = bestPlat.y - 26;
+    this.sound.victory();
+    this.addPopup(this.cat.x, this.cat.y - 68, `🔑 KEY DIRECTIONS UNLOCKED! GO ${goRight ? 'RIGHT →' : '← LEFT'}`, '#ffd166', 21);
+  }
 
-    // Spawn the Raccoon right at the Cracked Window to guard the exit!
+  _unlockExitDoor() {
+    this.exitDoor.unlocked = true;
+    // Place the Locked Exit Door ~1,050px away from where Mabel found the key!
+    const goRight = this.cat.x < this.worldW - 1350;
+    const desiredX = goRight
+      ? Math.min(this.worldW - 260, this.cat.x + 1050)
+      : Math.max(320, this.cat.x - 1050);
+    let bestPlat = this.platforms[this.platforms.length - 1];
+    let bestDiff = Infinity;
+    for (const p of this.platforms) {
+      if (p.y > 480 || p.y < 240) continue;
+      const diff = Math.abs((p.x + p.w * 0.5) - desiredX);
+      if (diff < bestDiff) { bestDiff = diff; bestPlat = p; }
+    }
+    this.exitDoor.x = Math.round(bestPlat.x + bestPlat.w * 0.5 - this.exitDoor.w * 0.5);
+    this.exitDoor.y = bestPlat.y - this.exitDoor.h;
+
+    // Spawn the Raccoon right at the Exit Door to guard it!
     const guardTreeIdx = Math.max(0, Math.min(this.racPlatformRoute.length - 1, (bestPlat.tree || 1) - 1));
     const guardPlatId = this.racPlatformRoute[guardTreeIdx];
     const guardPlat = this.platforms[guardPlatId] || bestPlat;
@@ -604,16 +627,16 @@ class Level2Controller {
     this.raccoon.nextPlatId = guardPlat.id;
     this.raccoon.x = guardPlat.x + guardPlat.w * 0.5;
     this.raccoon.y = guardPlat.y;
-    this.raccoon.facing = -1;
+    this.raccoon.facing = goRight ? -1 : 1;
     this.raccoon.state = 'pause';
     this.raccoon.pauseTimer = 0.4;
     this.raccoon.chasing = false;
     this.raccoon.alert = false;
-    this.raccoon.guardMinX = Math.max(100, this.crackedWindow.x - 320);
-    this.raccoon.guardMaxX = Math.min(this.worldW - 100, this.crackedWindow.x + this.crackedWindow.w + 320);
+    this.raccoon.guardMinX = Math.max(100, this.exitDoor.x - 320);
+    this.raccoon.guardMaxX = Math.min(this.worldW - 100, this.exitDoor.x + this.exitDoor.w + 320);
 
     this.sound.victory();
-    this.addPopup(this.cat.x, this.cat.y - 68, 'CRACKED WINDOW AHEAD! RACCOON GUARDING EXIT! →', '#6ef7b7', 21);
+    this.addPopup(this.cat.x, this.cat.y - 68, `🚪 KEY FOUND! EXIT DOOR ${goRight ? 'RIGHT →' : '← LEFT'} (RACCOON GUARDING!)`, '#6ef7b7', 20);
   }
 
   addPopup(x, y, text, color = '#fff', size = 22) {
@@ -1379,8 +1402,8 @@ class Level2Controller {
           this._startSleepFail('fat');
           return;
         }
-        if (this.score >= this.targetScore && !this.crackedWindow.unlocked) {
-          this._unlockCrackedWindow();
+        if (this.score >= this.targetScore && !this.escapeKey.unlocked) {
+          this._unlockKeyDirections();
         }
       }
     }
@@ -1396,44 +1419,23 @@ class Level2Controller {
       }
     }
 
-    // Update glass shatter shards if any
-    for (let i = this.windowShards.length - 1; i >= 0; i--) {
-      const sh = this.windowShards[i];
-      sh.x += sh.vx * dt;
-      sh.y += sh.vy * dt;
-      sh.vy += 620 * dt;
-      sh.rot += sh.vrot * dt;
-      sh.life -= dt;
-      if (sh.life <= 0) this.windowShards.splice(i, 1);
+    // Stage 1: Collect the Golden Key -> reveals the Exit Door (guarded by the Raccoon!)
+    const key = this.escapeKey;
+    if (key.unlocked && !key.collected) {
+      if (Math.abs(cat.x - key.x) < 30 && Math.abs((cat.y - 18) - key.y) < 34) {
+        key.collected = true;
+        this._unlockExitDoor();
+      }
     }
 
-    // Check Cracked Window Escape (only active once 1,000 points reached; requires 22+ lbs to smash through!)
-    const cw = this.crackedWindow;
-    if (cw.unlocked && !cw.shattered) {
-      if (cat.x > cw.x - 16 && cat.x < cw.x + cw.w + 16 && cat.y > cw.y && cat.y < cw.y + cw.h + 26) {
-        if (cat.weight >= this.requiredBreakWeight) {
-          cw.shattered = true;
-          for (let k = 0; k < 24; k++) {
-            this.windowShards.push({
-              x: cw.x + cw.w * 0.5 + (Math.random() - 0.5) * 40,
-              y: cw.y + cw.h * 0.5 + (Math.random() - 0.5) * 50,
-              vx: 110 + Math.random() * 280,
-              vy: -240 + Math.random() * 260,
-              size: 6 + Math.random() * 10,
-              rot: Math.random() * Math.PI * 2,
-              vrot: (Math.random() - 0.5) * 14,
-              life: 1.2
-            });
-          }
-          this._syncHud();
-          this._triggerWin();
-          return;
-        } else if (cat.bonkCooldown <= 0) {
-          cat.bonkCooldown = 0.9;
-          cat.vx = -150;
-          this.sound.cantAfford();
-          this.addPopup(cw.x + cw.w * 0.5, cw.y - 16, `NEED ${this.requiredBreakWeight}+ LBS! (${cat.weight} LBS)`, '#ff8585', 19);
-        }
+    // Stage 2: Unlock & escape through the Exit Door once Mabel has the key (no weight requirement!)
+    const door = this.exitDoor;
+    if (door.unlocked && !door.opened) {
+      if (cat.x > door.x - 14 && cat.x < door.x + door.w + 14 && cat.y > door.y && cat.y < door.y + door.h + 24) {
+        door.opened = true;
+        this._syncHud();
+        this._triggerWin();
+        return;
       }
     }
 
@@ -1912,73 +1914,84 @@ class Level2Controller {
     ctx.lineWidth = 6;
     ctx.strokeRect(95, 140, 110, 140);
 
-    // Cracked Escape Window — reveals itself farther down the level once Mabel reaches 1,000 points!
-    const cw = this.crackedWindow;
-    if (cw.unlocked) {
-      const canBreak = this.cat.weight >= this.requiredBreakWeight;
-      const pulse = 0.7 + 0.3 * Math.sin(this.time * 5);
-      const cwGlow = ctx.createRadialGradient(cw.x + cw.w / 2, cw.y + cw.h / 2, 10, cw.x + cw.w / 2, cw.y + cw.h / 2, 115);
-      cwGlow.addColorStop(0, canBreak ? `rgba(110, 247, 183, ${0.55 * pulse})` : `rgba(255, 209, 102, ${0.42 * pulse})`);
-      cwGlow.addColorStop(1, 'rgba(110, 247, 183, 0)');
-      ctx.fillStyle = cwGlow;
+    // Stage 2: Glowing Locked Exit Door (appears once Mabel collects the Golden Key!)
+    const door = this.exitDoor;
+    if (door.unlocked) {
+      const pulse = 0.72 + 0.28 * Math.sin(this.time * 5);
+      const dGlow = ctx.createRadialGradient(door.x + door.w / 2, door.y + door.h / 2, 10, door.x + door.w / 2, door.y + door.h / 2, 118);
+      dGlow.addColorStop(0, `rgba(110, 247, 183, ${0.52 * pulse})`);
+      dGlow.addColorStop(1, 'rgba(110, 247, 183, 0)');
+      ctx.fillStyle = dGlow;
       ctx.beginPath();
-      ctx.arc(cw.x + cw.w / 2, cw.y + cw.h / 2, 115, 0, Math.PI * 2);
+      ctx.arc(door.x + door.w / 2, door.y + door.h / 2, 118, 0, Math.PI * 2);
       ctx.fill();
 
-      // Live outdoor sky glass behind the cracked window
-      const cwGrad = ctx.createLinearGradient(cw.x, cw.y, cw.x, cw.y + cw.h);
-      cwGrad.addColorStop(0, entryPal.top);
-      cwGrad.addColorStop(0.6, entryPal.mid);
-      cwGrad.addColorStop(1, entryPal.bot);
-      ctx.fillStyle = cwGrad;
-      ctx.fillRect(cw.x, cw.y, cw.w, cw.h);
+      // Detailed wooden exit door with panels, golden knob & keyhole!
+      ctx.fillStyle = '#8b5a2b';
+      ctx.strokeStyle = '#efe2cc';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.roundRect(door.x, door.y, door.w, door.h, [8, 8, 2, 2]);
+      ctx.fill();
+      ctx.stroke();
 
-      // Bold spiderweb glass cracks across the pane!
-      if (!cw.shattered) {
-        const mx = cw.x + cw.w * 0.52;
-        const my = cw.y + cw.h * 0.48;
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 6, cw.y + 12);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w - 4, cw.y + 18);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w - 8, cw.y + cw.h - 10);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 10, cw.y + cw.h - 6);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + cw.w * 0.45, cw.y + 4);
-        ctx.moveTo(mx, my); ctx.lineTo(cw.x + 4, cw.y + cw.h * 0.56);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(mx, my, 14, 0, Math.PI * 2);
-        ctx.arc(mx, my, 27, 0.3, 5.6);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = 'rgba(54, 30, 12, 0.5)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(door.x + 10, door.y + 10, door.w - 20, 32);
+      ctx.strokeRect(door.x + 10, door.y + 50, door.w - 20, 34);
 
-      // Window frame
-      ctx.strokeStyle = canBreak ? '#9ef8d2' : '#fff5e0';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(cw.x, cw.y, cw.w, cw.h);
+      // Golden doorknob + keyhole
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.arc(door.x + door.w - 14, door.y + 52, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2b1b12';
+      ctx.beginPath();
+      ctx.arc(door.x + door.w - 14, door.y + 52, 1.8, 0, Math.PI * 2);
+      ctx.fill();
 
-      // Clear weight requirement label above the cracked window
-      ctx.fillStyle = canBreak ? '#6ef7b7' : '#ffe066';
+      ctx.fillStyle = '#6ef7b7';
       ctx.font = "700 14px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText(canBreak ? 'SMASH THROUGH!' : `NEED ${this.requiredBreakWeight}+ LBS TO BREAK`, cw.x + cw.w / 2, cw.y - 12);
+      ctx.fillText('🚪 UNLOCK & ESCAPE!', door.x + door.w / 2, door.y - 12);
     }
 
-    // Shattered glass shards
-    for (const sh of this.windowShards) {
+    // Stage 1: Glowing Floating Golden Key (appears once Mabel reaches 3,000 points!)
+    const key = this.escapeKey;
+    if (key.unlocked && !key.collected) {
+      const bob = Math.sin(this.time * 4.5) * 6;
       ctx.save();
-      ctx.translate(sh.x, sh.y);
-      ctx.rotate(sh.rot);
-      ctx.fillStyle = `rgba(215, 245, 255, ${Math.min(1, sh.life)})`;
+      ctx.translate(key.x, key.y + bob);
+      const kGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 40);
+      kGlow.addColorStop(0, 'rgba(255, 215, 80, 0.72)');
+      kGlow.addColorStop(1, 'rgba(255, 215, 80, 0)');
+      ctx.fillStyle = kGlow;
       ctx.beginPath();
-      ctx.moveTo(0, -sh.size * 0.6);
-      ctx.lineTo(sh.size * 0.5, sh.size * 0.4);
-      ctx.lineTo(-sh.size * 0.5, sh.size * 0.5);
-      ctx.closePath();
+      ctx.arc(0, 0, 40, 0, Math.PI * 2);
       ctx.fill();
+
+      // Crisp Golden Key icon
+      ctx.strokeStyle = '#9c6610';
+      ctx.fillStyle = '#ffd166';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(-10, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#678fb0';
+      ctx.beginPath();
+      ctx.arc(-10, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(-2, -3, 22, 6);
+      ctx.strokeRect(-2, -3, 22, 6);
+      ctx.fillRect(10, 3, 4, 6);
+      ctx.fillRect(16, 3, 4, 8);
+
+      ctx.fillStyle = '#ffe066';
+      ctx.font = "700 13px 'Fredoka', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText('🔑 KEY', 2, -18);
       ctx.restore();
     }
 
@@ -2421,34 +2434,28 @@ class Level2Controller {
         { skinId: hc.skinId, combo: 0 },
         this.time
       );
-      // Full wrap-around house-cat collar going all the way around the neck + golden bell!
+      // Sleek collar tucked neatly around the neck crease (below the chin/cheeks so it never covers the face!)
       ctx.lineCap = 'round';
-      // Darker collar border for crisp readability on any cat fur
-      ctx.strokeStyle = 'rgba(20, 14, 28, 0.72)';
-      ctx.lineWidth = 10.5;
+      ctx.strokeStyle = 'rgba(20, 14, 28, 0.65)';
+      ctx.lineWidth = 6.2;
       ctx.beginPath();
-      ctx.moveTo(8, -48);
-      ctx.quadraticCurveTo(23, -24, 42, -34);
+      ctx.moveTo(11, -36);
+      ctx.quadraticCurveTo(21, -24, 33, -29);
       ctx.stroke();
-      // Main bright collar strap wrapping edge-to-edge around the full neck
       ctx.strokeStyle = collarColor;
-      ctx.lineWidth = 7.2;
+      ctx.lineWidth = 4.0;
       ctx.beginPath();
-      ctx.moveTo(8, -48);
-      ctx.quadraticCurveTo(23, -24, 42, -34);
+      ctx.moveTo(11, -36);
+      ctx.quadraticCurveTo(21, -24, 33, -29);
       ctx.stroke();
-      // Shiny golden bell dangling at the front of the collar
+      // Dainty golden bell hanging cleanly at the throat
       ctx.fillStyle = '#ffd166';
       ctx.strokeStyle = '#9c6610';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.arc(32, -25, 5.2, 0, Math.PI * 2);
+      ctx.arc(26, -24, 3.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#7a4d08';
-      ctx.beginPath();
-      ctx.arc(32, -23.5, 1.4, 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
 
       if (hc.alert) {
@@ -2594,6 +2601,38 @@ class Level2Controller {
 
     this.renderer.drawFloatingTexts(ctx, this.popups);
     ctx.restore();
+
+    // Screen-edge directional pointer arrow for the Golden Key (after 3,000 pts) or Exit Door (after grabbing the Key)!
+    if (this.phase === 'play' && (this.escapeKey.unlocked || this.exitDoor.unlocked)) {
+      const target = this.exitDoor.unlocked
+        ? { x: this.exitDoor.x + this.exitDoor.w * 0.5, label: '🚪 EXIT DOOR', color: '#6ef7b7' }
+        : (!this.escapeKey.collected ? { x: this.escapeKey.x, label: '🔑 KEY', color: '#ffd166' } : null);
+      if (target) {
+        const effW = viewW / z;
+        const onScreen = target.x >= this.cam.x + 30 && target.x <= this.cam.x + effW - 30;
+        if (!onScreen) {
+          const isRight = target.x > this.cam.x + effW * 0.5;
+          const distM = Math.max(1, Math.round(Math.abs(target.x - this.cat.x) / 50));
+          const px = isRight ? (viewW - 115) : 115;
+          const py = 96;
+          const bob = Math.sin(this.time * 6) * 5;
+          ctx.save();
+          ctx.fillStyle = 'rgba(20, 16, 36, 0.82)';
+          ctx.strokeStyle = target.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(px - 88 + (isRight ? bob : -bob), py - 22, 176, 44, 22);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = target.color;
+          ctx.font = "700 15px 'Fredoka', sans-serif";
+          ctx.textAlign = 'center';
+          const txt = isRight ? `${target.label} ${distM}m →` : `← ${distM}m ${target.label}`;
+          ctx.fillText(txt, px + (isRight ? bob : -bob), py + 6);
+          ctx.restore();
+        }
+      }
+    }
   }
 
   _renderFenceWakeupScene(ctx, w, h) {
