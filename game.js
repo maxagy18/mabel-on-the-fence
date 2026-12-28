@@ -123,7 +123,7 @@
       const unlocked = Boolean(shop.level2Unlocked);
       startLevel2Btn.classList.toggle('locked', !unlocked);
       startLevel2Btn.innerHTML = unlocked
-        ? '<span>🏠 LEVEL 2: CAT TREES</span>'
+        ? '<span>LEVEL 2: CAT TREES</span>'
         : '<span>🔒 LEVEL 2 (BEAT LVL 1)</span>';
     }
     if (startEndlessL2Btn) {
