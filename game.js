@@ -52,6 +52,7 @@
   const startBtn = document.getElementById('start-btn');
   const startLevel2Btn = document.getElementById('start-level2-btn');
   const startEndlessBtn = document.getElementById('start-endless-btn');
+  const startEndlessL2Btn = document.getElementById('start-endless-l2-btn');
   const victoryLevel2Btn = document.getElementById('victory-level2-btn');
   const l2PauseBtn = document.getElementById('l2-pause-btn');
   const l2RetryBtn = document.getElementById('l2-retry-btn');
@@ -124,6 +125,13 @@
       startLevel2Btn.innerHTML = unlocked
         ? '<span>🏠 LEVEL 2: CAT TREES</span>'
         : '<span>🔒 LEVEL 2 (BEAT LVL 1)</span>';
+    }
+    if (startEndlessL2Btn) {
+      const unlocked = Boolean(shop.level2Unlocked);
+      startEndlessL2Btn.classList.toggle('locked', !unlocked);
+      startEndlessL2Btn.innerHTML = unlocked
+        ? '<span>∞ ENDLESS LEVEL 2</span>'
+        : '<span>🔒 ENDLESS LVL 2</span>';
     }
   }
 
@@ -733,7 +741,7 @@
       })
     : null;
 
-  function startLevel2(playIntro = true) {
+  function startLevel2(playIntro = true, endless = false) {
     if (!level2) return;
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
@@ -746,7 +754,7 @@
     if (victoryScreen) victoryScreen.classList.add('hidden');
     shopScreen.classList.add('hidden');
     hudEl.classList.add('hidden');
-    level2.start(playIntro);
+    level2.start(playIntro, endless);
   }
 
   function returnToTitle() {
@@ -2318,9 +2326,22 @@
     });
   }
   if (startEndlessBtn) startEndlessBtn.addEventListener('click', () => startGame('endless'));
-  if (victoryLevel2Btn) victoryLevel2Btn.addEventListener('click', () => startLevel2(true));
+  if (startEndlessL2Btn) {
+    startEndlessL2Btn.addEventListener('click', () => {
+      if (!shop.level2Unlocked) {
+        sound.unlock();
+        sound.cantAfford();
+        startEndlessL2Btn.classList.remove('shake-no');
+        void startEndlessL2Btn.offsetWidth;
+        startEndlessL2Btn.classList.add('shake-no');
+        return;
+      }
+      startLevel2(false, true);
+    });
+  }
+  if (victoryLevel2Btn) victoryLevel2Btn.addEventListener('click', () => startLevel2(true, false));
   if (l2PauseBtn) l2PauseBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePause(); });
-  if (l2RetryBtn) l2RetryBtn.addEventListener('click', () => startLevel2(false));
+  if (l2RetryBtn) l2RetryBtn.addEventListener('click', () => startLevel2(false, Boolean(level2 && level2.endless)));
   if (l2BackBtn) l2BackBtn.addEventListener('click', returnToTitle);
   resumeBtn.addEventListener('click', togglePause);
   if (pauseMenuBtn) pauseMenuBtn.addEventListener('click', returnToTitle);
