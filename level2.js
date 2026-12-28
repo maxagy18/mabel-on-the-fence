@@ -325,6 +325,7 @@ class Level2Controller {
           this.treats.push({
             x: Math.round(tp.x + tp.w * 0.5),
             y: tp.y - 18,
+            platId: tp.id,
             eaten: false,
             respawnTimer: 0,
             phase: Math.random() * Math.PI * 2
@@ -639,7 +640,7 @@ class Level2Controller {
         const dir = this.exitDoor.x + this.exitDoor.w * 0.5 >= this.cat.x ? 'RIGHT →' : '← LEFT';
         hintEl.textContent = this.cat.permCollar
           ? `🎀 Disguised! Stroll past the Raccoon ${dir} to unlock the Door!`
-          : `🔑 Key found! Cut a Yarn Ball for a permanent collar, or head ${dir} to the Door!`;
+          : `🔑 TIP: Walk over a Yarn Ball to cut a PERMANENT COLLAR with your Key, then head ${dir}!`;
       } else if (this.escapeKey.unlocked) {
         const dir = this.escapeKey.x >= this.cat.x ? 'RIGHT →' : '← LEFT';
         hintEl.textContent = `🔑 Follow the arrow ${dir} to find the Golden Key!`;
@@ -653,45 +654,66 @@ class Level2Controller {
 
   _unlockKeyDirections() {
     this.escapeKey.unlocked = true;
-    // Place the Golden Key ~1,000px away from Mabel on an upper cat-tree perch!
+    // Key MUST spawn on a platform that currently has an uneaten treat — and that treat immediately disappears!
     const goRight = this.cat.x < this.worldW - 1400;
     const desiredX = goRight
       ? Math.min(this.worldW - 500, this.cat.x + 1050)
       : Math.max(450, this.cat.x - 1050);
-    let bestPlat = this.platforms[this.platforms.length - 1];
+
+    const availableTreats = this.treats.filter((tr) => !tr.eaten);
+    let chosenTreat = null;
     let bestDiff = Infinity;
-    for (const p of this.platforms) {
-      if (p.y > 460) continue;
-      const diff = Math.abs((p.x + p.w * 0.5) - desiredX);
-      if (diff < bestDiff) { bestDiff = diff; bestPlat = p; }
+    for (const tr of availableTreats) {
+      const diff = Math.abs(tr.x - desiredX);
+      if (diff < bestDiff) { bestDiff = diff; chosenTreat = tr; }
     }
-    this.escapeKey.x = Math.round(bestPlat.x + bestPlat.w * 0.5);
-    this.escapeKey.y = bestPlat.y - 26;
+
+    if (chosenTreat) {
+      chosenTreat.eaten = true; // Treat disappears once the Key spawns on its platform!
+      const hostPlat = this.platforms[chosenTreat.platId];
+      this.escapeKey.x = chosenTreat.x;
+      this.escapeKey.y = hostPlat ? (hostPlat.y - 26) : (chosenTreat.y - 8);
+    } else {
+      // Fallback only if every single treat in the entire house was eaten
+      const fallback = this.platforms[Math.min(this.platforms.length - 1, Math.max(1, Math.round(desiredX / 248)))];
+      this.escapeKey.x = Math.round(fallback.x + fallback.w * 0.5);
+      this.escapeKey.y = fallback.y - 26;
+    }
+
+    const keyRight = this.escapeKey.x >= this.cat.x;
     this.sound.victory();
-    this.addPopup(this.cat.x, this.cat.y - 68, `🔑 KEY DIRECTIONS UNLOCKED! GO ${goRight ? 'RIGHT →' : '← LEFT'}`, '#ffd166', 21);
+    this.addPopup(this.cat.x, this.cat.y - 68, `🔑 KEY DIRECTIONS UNLOCKED! GO ${keyRight ? 'RIGHT →' : '← LEFT'}`, '#ffd166', 21);
   }
 
   _unlockExitDoor() {
     this.exitDoor.unlocked = true;
-    // Place the Locked Exit Door ~1,050px away from where Mabel found the key!
+    // Place the Locked Exit Door sitting 100% FLAT on top of the TOP LEVEL of a cat tree!
     const goRight = this.cat.x < this.worldW - 1350;
     const desiredX = goRight
       ? Math.min(this.worldW - 260, this.cat.x + 1050)
       : Math.max(320, this.cat.x - 1050);
-    let bestPlat = this.platforms[this.platforms.length - 1];
-    let bestDiff = Infinity;
-    for (const p of this.platforms) {
-      if (p.y > 480 || p.y < 240) continue;
-      const diff = Math.abs((p.x + p.w * 0.5) - desiredX);
-      if (diff < bestDiff) { bestDiff = diff; bestPlat = p; }
-    }
-    this.exitDoor.x = Math.round(bestPlat.x + bestPlat.w * 0.5 - this.exitDoor.w * 0.5);
-    this.exitDoor.y = bestPlat.y - this.exitDoor.h;
 
-    // Spawn the Raccoon right at the Exit Door to guard it!
-    const guardTreeIdx = Math.max(0, Math.min(this.racPlatformRoute.length - 1, (bestPlat.tree || 1) - 1));
+    // Group platforms by tree and pick the highest (top-level) platform of the tree closest to desiredX!
+    const topByTree = new Map();
+    for (const p of this.platforms) {
+      if (!p.tree) continue;
+      const cur = topByTree.get(p.tree);
+      if (!cur || p.y < cur.y) topByTree.set(p.tree, p);
+    }
+    let bestTopPlat = this.platforms[this.platforms.length - 1];
+    let bestDiff = Infinity;
+    for (const topP of topByTree.values()) {
+      const diff = Math.abs((topP.x + topP.w * 0.5) - desiredX);
+      if (diff < bestDiff) { bestDiff = diff; bestTopPlat = topP; }
+    }
+
+    this.exitDoor.x = Math.round(bestTopPlat.x + bestTopPlat.w * 0.5 - this.exitDoor.w * 0.5);
+    this.exitDoor.y = bestTopPlat.y - this.exitDoor.h; // Sits flush & flat directly on the top perch!
+
+    // Spawn the Raccoon right at the Exit Door's cat tree to guard it!
+    const guardTreeIdx = Math.max(0, Math.min(this.racPlatformRoute.length - 1, (bestTopPlat.tree || 1) - 1));
     const guardPlatId = this.racPlatformRoute[guardTreeIdx];
-    const guardPlat = this.platforms[guardPlatId] || bestPlat;
+    const guardPlat = this.platforms[guardPlatId] || bestTopPlat;
     this.raccoon.active = true;
     this.raccoon.routeIdx = guardTreeIdx;
     this.raccoon.platId = guardPlat.id;
@@ -707,7 +729,8 @@ class Level2Controller {
     this.raccoon.guardMaxX = Math.min(this.worldW - 100, this.exitDoor.x + this.exitDoor.w + 320);
 
     this.sound.victory();
-    this.addPopup(this.cat.x, this.cat.y - 68, `🚪 KEY FOUND! EXIT DOOR ${goRight ? 'RIGHT →' : '← LEFT'} (RACCOON GUARDING!)`, '#6ef7b7', 20);
+    this.addPopup(this.cat.x, this.cat.y - 78, '🔑 GOT KEY! WALK OVER YARN TO CUT A PERMANENT COLLAR!', '#ffd166', 20);
+    this.addPopup(this.cat.x, this.cat.y - 46, `🚪 EXIT DOOR ${goRight ? 'RIGHT →' : '← LEFT'} (RACCOON GUARDING!)`, '#6ef7b7', 19);
   }
 
   addPopup(x, y, text, color = '#fff', size = 22) {
@@ -944,13 +967,17 @@ class Level2Controller {
           else hc.facing = 1;
           if (hc.pauseTimer > 0) continue;
 
-          // Patrol slowly back & forth around home territory (within +-4 trees)
+          // Patrol slowly back & forth around home territory (+-2 trees) and avoid bunching up with sibling house cats!
           const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
           if (rIdx !== -1) hc.routeIdx = rIdx;
           let nextIdx = hc.routeIdx + hc.routeDir;
-          const minIdx = Math.max(1, hc.homeRouteIdx - 4);
-          const maxIdx = Math.min(this.racPlatformRoute.length - 2, hc.homeRouteIdx + 4);
-          if (nextIdx < minIdx || nextIdx > maxIdx) {
+          const minIdx = Math.max(1, hc.homeRouteIdx - 2);
+          const maxIdx = Math.min(this.racPlatformRoute.length - 2, hc.homeRouteIdx + 2);
+          const candP = (nextIdx >= minIdx && nextIdx <= maxIdx) ? this.platforms[this.racPlatformRoute[nextIdx]] : null;
+          const crowded = candP && this.houseCats.some(
+            (other) => other.id !== hc.id && !other.chasing && Math.abs(other.x - (candP.x + candP.w * 0.5)) < 170
+          );
+          if (nextIdx < minIdx || nextIdx > maxIdx || crowded) {
             hc.routeDir *= -1;
             nextIdx = Math.max(minIdx, Math.min(maxIdx, hc.routeIdx + hc.routeDir));
           }
@@ -2519,6 +2546,15 @@ class Level2Controller {
       ctx.moveTo(-9, -4); ctx.quadraticCurveTo(0, -1, 9, 4);
       ctx.moveTo(-7, 6); ctx.quadraticCurveTo(1, 0, 7, -7);
       ctx.stroke();
+
+      // Clear prompt above yarn balls once Mabel has the Key so the player knows she can cut a permanent collar!
+      if (this.escapeKey.collected && !this.cat.permCollar) {
+        const pulse = 0.72 + 0.28 * Math.sin(this.time * 7);
+        ctx.fillStyle = `rgba(255, 224, 102, ${pulse})`;
+        ctx.font = "700 11px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText('✂️ CUT COLLAR!', 0, -18);
+      }
       ctx.restore();
     }
 
@@ -2778,29 +2814,39 @@ class Level2Controller {
       { skinId, combo: 0 },
       this.time
     );
-    // Draw Mabel's Yarn Collar (temporary near a yarn ball, or PERMANENT once cut with the Golden Key!)
+    // Draw Mabel's Yarn Collar — scales & shifts dynamically with Mabel's fatness so it ALWAYS fits her neck snugly!
     const activeCollar = cat.permCollar || cat.yarnCollar;
     if (activeCollar) {
+      const f = Math.min(1.15, 0.08 + cat.displayFatness * 0.78);
+      const df = f - 0.14;
+      const cx0 = 11 + df * 13;
+      const cy0 = -36 - df * 14;
+      const cmx = 21 + df * 15;
+      const cmy = -24 - df * 12;
+      const cx1 = 33 + df * 17;
+      const cy1 = -29 - df * 14;
+      const bandW = 4.0 + Math.max(0, df) * 2.4;
+
       ctx.lineCap = 'round';
       ctx.strokeStyle = 'rgba(20, 14, 28, 0.62)';
-      ctx.lineWidth = 6.2;
+      ctx.lineWidth = bandW + 2.2;
       ctx.beginPath();
-      ctx.moveTo(11, -36);
-      ctx.quadraticCurveTo(21, -24, 33, -29);
+      ctx.moveTo(cx0, cy0);
+      ctx.quadraticCurveTo(cmx, cmy, cx1, cy1);
       ctx.stroke();
       ctx.strokeStyle = activeCollar;
-      ctx.lineWidth = 4.0;
+      ctx.lineWidth = bandW;
       ctx.beginPath();
-      ctx.moveTo(11, -36);
-      ctx.quadraticCurveTo(21, -24, 33, -29);
+      ctx.moveTo(cx0, cy0);
+      ctx.quadraticCurveTo(cmx, cmy, cx1, cy1);
       ctx.stroke();
       if (cat.permCollar) {
-        // Little tied yarn knot/bow showing it's permanently cut & tied!
+        // Little tied golden charm/knot showing it's permanently cut & tied!
         ctx.fillStyle = '#ffd166';
         ctx.strokeStyle = '#9c6610';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(26, -24, 3.2, 0, Math.PI * 2);
+        ctx.arc(cmx + 5, cmy + 1, 3.2 + Math.max(0, df) * 1.1, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
