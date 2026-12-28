@@ -1730,10 +1730,10 @@ class Level2Controller {
       }
     }
 
-    // Cozy light-blue painted wainscot / baseboard trim along bottom of wall
-    ctx.fillStyle = '#6c99bd';
+    // Cozy medium-blue painted wainscot / baseboard trim along bottom of wall
+    ctx.fillStyle = '#486c8c';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 64);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.26)';
     ctx.fillRect(0, this.floorY - 64, this.worldW, 4);
 
     // Bright cozy house windows showing live real-time sky (morning -> sunset -> twilight -> night),
@@ -1883,9 +1883,9 @@ class Level2Controller {
 
     ctx.save();
     const bgGrad = ctx.createLinearGradient(0, 0, 0, viewH);
-    bgGrad.addColorStop(0, '#9ecae8');
-    bgGrad.addColorStop(0.55, '#c2e2f7');
-    bgGrad.addColorStop(1, '#8fbfe0');
+    bgGrad.addColorStop(0, '#678fb0');
+    bgGrad.addColorStop(0.55, '#81a8c9');
+    bgGrad.addColorStop(1, '#5b82a3');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, viewW, viewH);
 
@@ -2134,51 +2134,52 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Detailed Spilled Water Puddles + Low Ceramic Water Bowl on cat-tree perches!
+    // Draw Detailed 2D Side-View Water Bowls with shimmering water inside!
     for (const wb of this.waterBowls) {
       ctx.save();
       ctx.translate(wb.x, wb.y);
-      // Wide, shallow spilled water puddle spreading flat across the perch
-      ctx.fillStyle = 'rgba(40, 158, 218, 0.78)';
+      // Shimmering water cresting slightly at the top of the 2D bowl
+      ctx.fillStyle = '#56ccf2';
       ctx.beginPath();
-      ctx.ellipse(0, -1.2, 36, 4.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -11, 15, 3.2, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(130, 232, 255, 0.85)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
       ctx.beginPath();
-      ctx.ellipse(-4, -1.8, 26, 2.6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Glossy puddle ripples & specular highlights
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-      ctx.beginPath();
-      ctx.ellipse(-18, -2.2, 8, 1.0, 0, 0, Math.PI * 2);
-      ctx.ellipse(19, -1.6, 6.5, 0.9, 0, 0, Math.PI * 2);
+      ctx.ellipse(-4, -11.6, 5.5, 1.1, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Low-profile detailed ceramic water dish sitting in the center of the puddle
-      ctx.fillStyle = '#2c7da0';
+      // Detailed 2D ceramic bowl body (flat side view with glossy highlight)
+      ctx.fillStyle = '#2d82b7';
       ctx.strokeStyle = '#184e77';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.moveTo(-14, -7); ctx.lineTo(14, -7);
-      ctx.lineTo(12, 0); ctx.lineTo(-12, 0);
+      ctx.moveTo(-17, -11);
+      ctx.lineTo(17, -11);
+      ctx.quadraticCurveTo(15, 0, 12, 0);
+      ctx.lineTo(-12, 0);
+      ctx.quadraticCurveTo(-15, 0, -17, -11);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // White ceramic rim + tiny paw-print badge on bowl front
+
+      // Rolled white ceramic rim + side sheen + tiny paw badge
       ctx.fillStyle = '#e0f4ff';
+      ctx.strokeStyle = '#184e77';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(0, -7, 14.5, 2.5, 0, 0, Math.PI * 2);
+      ctx.roundRect(-18.5, -12.5, 37, 3.2, 1.6);
       ctx.fill();
-      ctx.fillStyle = '#62d2ff';
-      ctx.beginPath();
-      ctx.ellipse(0, -7, 11.8, 1.9, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.fillRect(-13, -8.5, 4, 6.5);
+
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(0, -3.2, 1.4, 0, Math.PI * 2);
-      ctx.arc(-2.1, -4.5, 0.7, 0, Math.PI * 2);
-      ctx.arc(0, -5.0, 0.7, 0, Math.PI * 2);
-      ctx.arc(2.1, -4.5, 0.7, 0, Math.PI * 2);
+      ctx.arc(0, -4.2, 1.6, 0, Math.PI * 2);
+      ctx.arc(-2.3, -5.8, 0.8, 0, Math.PI * 2);
+      ctx.arc(0, -6.3, 0.8, 0, Math.PI * 2);
+      ctx.arc(2.3, -5.8, 0.8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
@@ -2187,89 +2188,77 @@ class Level2Controller {
         ctx.strokeStyle = `rgba(124, 232, 255, ${1 - p})`;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(wb.x, wb.y - 4, 14 + p * 54, 0, Math.PI * 2);
+        ctx.arc(wb.x, wb.y - 10, 12 + p * 52, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
 
-    // Draw Detailed Rimmed Litter Boxes with textured litter, front dip, paw emblem & slotted scoop!
+    // Draw Detailed 2D Side-View Litter Bowls/Trays with sandy cat litter & scoop inside!
     for (const lb of this.litterBoxes) {
       ctx.save();
       ctx.translate(lb.x, lb.y);
       const ready = lb.cooldown <= 0;
       ctx.globalAlpha = ready ? 1 : 0.55;
 
-      // Soft contact shadow
-      ctx.fillStyle = 'rgba(20, 12, 28, 0.22)';
+      // Textured sandy cat litter mound rising cleanly inside the 2D bowl
+      ctx.fillStyle = '#ebd7a7';
+      ctx.strokeStyle = '#c2a66b';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(0, 0.5, 24, 3, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Back raised splash wall of the litter box
-      ctx.fillStyle = '#2b8a8c';
-      ctx.strokeStyle = '#1b4965';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(-23, -17, 46, 17, [5, 5, 2, 2]);
+      ctx.moveTo(-19, -11);
+      ctx.quadraticCurveTo(0, -19, 19, -11);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-
-      // Textured sandy cat litter mound inside with tiny litter pebbles
-      ctx.fillStyle = '#ebd7a7';
-      ctx.beginPath();
-      ctx.ellipse(0, -11.5, 19.5, 4.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#c8b07b';
-      for (const [gx, gy] of [[-11, -11.5], [-4, -12.8], [3, -11.2], [9, -12.4], [-7, -10.5], [6, -10.4]]) {
+      // Little sandy litter grains/pebbles
+      ctx.fillStyle = '#b99c61';
+      for (const [gx, gy] of [[-10, -12.5], [-4, -14.5], [2, -13.2], [8, -12.8], [0, -15.5]]) {
         ctx.beginPath();
         ctx.arc(gx, gy, 1.1, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Front tray body with low cat-entry dip in the center
-      ctx.fillStyle = '#38a3a5';
-      ctx.strokeStyle = '#1b4965';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(-23, -12);
-      ctx.lineTo(-9, -12);
-      ctx.quadraticCurveTo(0, -8.5, 9, -12);
-      ctx.lineTo(23, -12);
-      ctx.lineTo(20, 0);
-      ctx.lineTo(-20, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Crisp white top rim highlight + cute paw emblem on front
-      ctx.strokeStyle = '#c8f4f5';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-22.5, -12); ctx.lineTo(-9, -12);
-      ctx.quadraticCurveTo(0, -8.8, 9, -12);
-      ctx.lineTo(22.5, -12);
-      ctx.stroke();
-
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-      ctx.beginPath();
-      ctx.arc(0, -4.5, 1.8, 0, Math.PI * 2);
-      ctx.arc(-2.6, -6.2, 0.9, 0, Math.PI * 2);
-      ctx.arc(0, -6.8, 0.9, 0, Math.PI * 2);
-      ctx.arc(2.6, -6.2, 0.9, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Slotted yellow litter scoop resting on the right rim!
+      // Yellow scoop handle peeking out of the sandy litter
       ctx.strokeStyle = '#e09f3e';
       ctx.lineWidth = 2.6;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(13, -13); ctx.lineTo(21, -24);
+      ctx.moveTo(10, -13); ctx.lineTo(18, -22);
       ctx.stroke();
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath();
-      ctx.roundRect(18.5, -26.5, 6, 4.5, 2);
-      ctx.fill();
 
+      // Detailed 2D side-view teal litter bowl/pan
+      ctx.fillStyle = '#38a3a5';
+      ctx.strokeStyle = '#1b4965';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-22, -11);
+      ctx.lineTo(22, -11);
+      ctx.quadraticCurveTo(20, 0, 17, 0);
+      ctx.lineTo(-17, 0);
+      ctx.quadraticCurveTo(-20, 0, -22, -11);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp rounded top rim + side shine + cute paw emblem
+      ctx.fillStyle = '#c8f4f5';
+      ctx.strokeStyle = '#1b4965';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-23.5, -12.5, 47, 3.2, 1.6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fillRect(-17, -8.5, 4.5, 6.5);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, -4.2, 1.7, 0, Math.PI * 2);
+      ctx.arc(-2.5, -5.8, 0.85, 0, Math.PI * 2);
+      ctx.arc(0, -6.4, 0.85, 0, Math.PI * 2);
+      ctx.arc(2.5, -5.8, 0.85, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
