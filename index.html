@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=117" />
+  <link rel="stylesheet" href="styles.css?v=118" />
 </head>
 <body>
   <div id="game-shell">
@@ -119,7 +119,12 @@
           A mischievous raccoon drenched Mabel on the couch! Sprint across the fence, dodge plants (getting hit slows you down!), eat lizards &amp; birds, and blast Fart Boosts to slow the raccoon down!
         </p>
 
-        <div class="legend-grid">
+        <div class="legend-tabs" role="tablist" aria-label="Level instructions">
+          <button id="legend-tab-1" class="legend-tab active" type="button">HOW TO PLAY LEVEL 1</button>
+          <button id="legend-tab-2" class="legend-tab" type="button">HOW TO PLAY LEVEL 2</button>
+        </div>
+
+        <div id="legend-l1" class="legend-grid">
           <div class="legend-item">
             <span class="legend-badge badge-avoid">AVOID</span>
             <div>
@@ -139,6 +144,30 @@
             <div>
               <strong>Flying Birds</strong>
               <span>Jump or Fart Boost to air-chomp!</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="legend-l2" class="legend-grid hidden">
+          <div class="legend-item">
+            <span class="legend-badge badge-lizard">TREATS</span>
+            <div>
+              <strong>3,000 Pts &amp; Stamina</strong>
+              <span>Eat fish treats to stay awake &amp; unlock the Key! Use litter boxes before 30 lbs.</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-badge badge-avoid">STEALTH</span>
+            <div>
+              <strong>House Cats &amp; Traps</strong>
+              <span>Avoid house cats, squeaky rats, hanging strings &amp; wet paw trails.</span>
+            </div>
+          </div>
+          <div class="legend-item">
+            <span class="legend-badge badge-bird">ESCAPE</span>
+            <div>
+              <strong>Key + Yarn Collar</strong>
+              <span>Grab the Key, walk over Yarn to cut a permanent collar, and sneak past the Raccoon to the Door!</span>
             </div>
           </div>
         </div>
@@ -350,9 +379,9 @@
     </section>
   </div>
 
-  <script src="audio.js?v=117"></script>
-  <script src="renderer.js?v=117"></script>
-  <script src="level2.js?v=117"></script>
-  <script src="game.js?v=117"></script>
+  <script src="audio.js?v=118"></script>
+  <script src="renderer.js?v=118"></script>
+  <script src="level2.js?v=118"></script>
+  <script src="game.js?v=118"></script>
 </body>
 </html>
