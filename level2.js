@@ -126,11 +126,30 @@ class Level2Controller {
   }
 
   _buildCatTreePlatforms() {
+    this.platforms = [];
+    this.racPlatformRoute = [];
+    this.mouseTraps = [];
+    this.stringTraps = [];
+    this.waterBowls = [];
+    this.treats = [];
+    this.litterBoxes = [];
+    this.yarnBalls = [];
+
     let nextId = 0;
     const addPlat = (p) => {
       const plat = { id: nextId++, ...p };
       this.platforms.push(plat);
       return plat;
+    };
+
+    const randInt = (min, max) => Math.floor(min + Math.random() * (max - min + 1));
+    const shuffle = (arr) => {
+      const copy = [...arr];
+      for (let k = copy.length - 1; k > 0; k--) {
+        const j = Math.floor(Math.random() * (k + 1));
+        [copy[k], copy[j]] = [copy[j], copy[k]];
+      }
+      return copy;
     };
 
     const palettes = [
@@ -142,8 +161,8 @@ class Level2Controller {
 
     const numTrees = 42;
     const startX = 145;
-    const stepX = 248; // 42 real cat trees spanning x=145..10313 (2x horizontal length!) at the original room height!
-    const basePattern = [495, 450, 480, 440, 470, 425, 465, 435, 475, 430, 465, 420, 460, 435];
+    const stepX = 248; // 42 freshly randomized cat trees spanning x=145..10313!
+    let prevBaseY = 470;
 
     // Strict rule: NEVER place any object on Mabel's starting platform (id 0), and at most ONE object per platform!
     const usedPlatIds = new Set([0]);
@@ -157,15 +176,21 @@ class Level2Controller {
       return null;
     };
 
+    const yarnColors = ['#ff6b9d', '#4ecdc4', '#ffd166', '#9b5de5'];
+
     for (let i = 0; i < numTrees; i++) {
       const cx = startX + i * stepX;
-      const pal = palettes[i % palettes.length];
-      const baseY = basePattern[i % basePattern.length];
+      const pal = palettes[randInt(0, palettes.length - 1)];
       const isLast = i === numTrees - 1;
+      // Smoothly randomized base height (within jump reach of neighboring trees!)
+      const baseY = i === 0
+        ? randInt(465, 495)
+        : Math.max(418, Math.min(500, prevBaseY + randInt(-46, 46)));
+      prevBaseY = baseY;
       const treePlats = [];
 
       // 1) Main patrol-level perch (id 0 on Tree 1 is Mabel's clean starting perch!)
-      const midW = isLast ? 185 : (152 + ((i * 19) % 28));
+      const midW = isLast ? 185 : randInt(148, 182);
       const midPlat = addPlat({
         x: Math.round(cx - midW * 0.5),
         y: baseY,
@@ -178,10 +203,10 @@ class Level2Controller {
       this.racPlatformRoute.push(midPlat.id);
       treePlats.push(midPlat);
 
-      // 2) Upper perch on every tree (106px above mid)
-      const highW = isLast ? 175 : (138 + ((i * 13) % 24));
-      const highY = baseY - 106;
-      const highOff = (i % 2 === 0 ? 12 : -12);
+      // 2) Upper perch on every tree (102-110px above mid)
+      const highW = isLast ? 175 : randInt(136, 164);
+      const highY = baseY - randInt(102, 110);
+      const highOff = Math.random() < 0.5 ? randInt(6, 15) : -randInt(6, 15);
       treePlats.push(addPlat({
         x: Math.round(cx - highW * 0.5 + (isLast ? 0 : highOff)),
         y: highY,
@@ -192,10 +217,10 @@ class Level2Controller {
         tree: i + 1
       }));
 
-      // 3) Top canopy perch on most trees (104px above high -> y ~ 198-275)
-      if (isLast || i % 2 === 0 || i % 3 === 1) {
-        const topW = isLast ? 190 : (130 + ((i * 11) % 20));
-        const topY = Math.max(198, highY - 104);
+      // 3) Top canopy perch (~70% chance on each tree, always on last tree!)
+      if (isLast || Math.random() < 0.72) {
+        const topW = isLast ? 190 : randInt(128, 154);
+        const topY = Math.max(198, highY - randInt(100, 108));
         treePlats.push(addPlat({
           x: Math.round(cx - topW * 0.5 + (isLast ? 0 : -highOff * 0.6)),
           y: topY,
@@ -207,10 +232,10 @@ class Level2Controller {
         }));
       }
 
-      // 4) Low under-route perch on alternating trees (above the floor at y ~ 560-595)
-      if (!isLast && i > 0 && i % 2 === 1 && baseY <= 485) {
-        const lowW = 142 + ((i * 17) % 22);
-        const lowY = Math.min(595, baseY + 104);
+      // 4) Low under-route perch (~55% chance when room above floor!)
+      if (!isLast && i > 0 && baseY <= 488 && Math.random() < 0.58) {
+        const lowW = randInt(138, 166);
+        const lowY = Math.min(595, baseY + randInt(98, 108));
         treePlats.push(addPlat({
           x: Math.round(cx - lowW * 0.5 - highOff * 0.5),
           y: lowY,
@@ -222,17 +247,15 @@ class Level2Controller {
         }));
       }
 
-      // Sort this tree's perches from top to bottom for clean vertical object distribution
+      // Sort this tree's perches from top to bottom
       const byY = [...treePlats].sort((a, b) => a.y - b.y);
-      const upperPlats = byY.filter((p) => p.y < baseY - 220);
-      const middlePlats = byY.filter((p) => p.y >= baseY - 220 && p.y <= baseY + 120);
-      const lowerPlats = byY.filter((p) => p.y > baseY + 120);
+      const shuffledPlats = shuffle(byY);
 
-      // 4) Place AT MOST ONE object per platform across ALL vertical stories (and NEVER on starting platform id 0)!
+      // 5) Randomly distribute objects across this tree (strictly 1 object per platform, NEVER id 0!)
       if (i >= 1 && !isLast) {
-        // Hanging Cat-String Toys (both mid-story and upper-story!)
-        if (i % 3 === 1) {
-          const sp = claimPlat([...middlePlats, ...upperPlats]);
+        // Hanging Cat-String Toy (~28% of trees)
+        if (Math.random() < 0.28) {
+          const sp = claimPlat([midPlat]);
           if (sp) {
             const above = byY.find((p) => p.y < sp.y - 50 && p.y >= sp.y - 140);
             if (above) {
@@ -241,7 +264,7 @@ class Level2Controller {
                 topY: above.y + above.h,
                 bottomY: sp.y - 22,
                 platY: sp.y,
-                color: i % 2 === 0 ? '#ff6b9d' : '#ffd166',
+                color: Math.random() < 0.5 ? '#ff6b9d' : '#ffd166',
                 cooldown: 0,
                 ringT: 0,
                 swingBoost: 0
@@ -250,54 +273,61 @@ class Level2Controller {
           }
         }
 
-        // Litter Boxes spaced every 3rd tree (leaves plenty of perches for cat treats!)
-        if (i % 3 === 1) {
-          const lp = claimPlat([...lowerPlats, ...middlePlats, ...byY]);
+        // Litter Box (~30% of trees, guaranteed every 4th tree minimum so you never run out!)
+        if (i % 4 === 2 || Math.random() < 0.14) {
+          const lp = claimPlat(shuffledPlats);
           if (lp) {
             this.litterBoxes.push({ x: Math.round(lp.x + lp.w * 0.5), y: lp.y, cooldown: 0 });
           }
         }
 
-        // Water Bowls spread across stories!
-        if (i % 3 === 2) {
-          const wp = claimPlat([...middlePlats, ...lowerPlats, ...upperPlats]);
+        // Water Bowl (~28% of trees)
+        if (Math.random() < 0.28) {
+          const wp = claimPlat(shuffledPlats);
           if (wp) {
             this.waterBowls.push({ x: Math.round(wp.x + wp.w * 0.5), y: wp.y, cooldown: 0, ringT: 0 });
           }
         }
 
-        // Balls of Yarn (wrap around Mabel as a temporary collar disguise; cut with Key for a PERMANENT collar!)
-        if (i % 4 === 0) {
-          const yarnColors = ['#ff6b9d', '#4ecdc4', '#ffd166', '#9b5de5'];
-          const yp = claimPlat([...middlePlats, ...byY]);
+        // Ball of Yarn (~26% of trees, guaranteed every 5th tree so you always have disguise options!)
+        if (i % 5 === 3 || Math.random() < 0.12) {
+          const yp = claimPlat(shuffledPlats);
           if (yp) {
             this.yarnBalls.push({
               x: Math.round(yp.x + yp.w * 0.5),
               y: yp.y,
-              color: yarnColors[(i / 4) % yarnColors.length]
+              color: yarnColors[randInt(0, yarnColors.length - 1)]
             });
           }
         }
 
-        // Squeaky Mouse / Rat Traps across stories!
-        if (i % 2 === 1) {
-          const mp = claimPlat([...middlePlats, ...upperPlats, ...lowerPlats]);
+        // Stuffed Rat Trap (~42% of trees)
+        if (Math.random() < 0.42) {
+          const mp = claimPlat(shuffledPlats);
           if (mp) {
-            this.mouseTraps.push({ x: Math.round(mp.x + mp.w * 0.5), y: mp.y, facing: (i % 4 === 1) ? -1 : 1, cooldown: 0, ringT: 0 });
+            this.mouseTraps.push({
+              x: Math.round(mp.x + mp.w * 0.5),
+              y: mp.y,
+              facing: Math.random() < 0.5 ? -1 : 1,
+              cooldown: 0,
+              ringT: 0,
+              wiggleT: 0
+            });
           }
         }
       }
 
-      // Place non-respawning Cat Treats on ALL remaining unclaimed perches of this tree (strictly 1 object per platform, never id 0!)
+      // Fill remaining unclaimed perches on this tree with Cat Treats (strictly 1 object per platform, never id 0!)
       let placedTreats = 0;
-      for (const cand of byY) {
+      for (const cand of shuffledPlats) {
         const tp = claimPlat([cand]);
         if (tp) {
           this.treats.push({
             x: Math.round(tp.x + tp.w * 0.5),
             y: tp.y - 18,
             eaten: false,
-            phase: i * 0.7 + placedTreats * 1.4
+            respawnTimer: 0,
+            phase: Math.random() * Math.PI * 2
           });
           placedTreats++;
         }
@@ -309,25 +339,30 @@ class Level2Controller {
     this.houseCats = [];
     const playerSkin = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     const otherSkins = ['mittens', 'marmalade', 'mochi', 'nimbus', 'mabel'].filter((s) => s !== playerSkin);
-    const spawnTreeIndices = [2, 5, 8, 12, 15, 18, 22, 25, 29, 32, 36, 39];
+    // Spread 12 house cats across randomized zones of the 42 cat trees!
+    const numCats = 12;
+    const zoneSize = (this.racPlatformRoute.length - 4) / numCats;
 
-    for (let idx = 0; idx < spawnTreeIndices.length; idx++) {
-      const rIdx = Math.min(spawnTreeIndices[idx], this.racPlatformRoute.length - 1);
+    for (let idx = 0; idx < numCats; idx++) {
+      const zMin = Math.max(2, Math.floor(2 + idx * zoneSize));
+      const zMax = Math.min(this.racPlatformRoute.length - 2, Math.floor(2 + (idx + 1) * zoneSize - 0.1));
+      const rIdx = zMin + Math.floor(Math.random() * Math.max(1, zMax - zMin + 1));
       const pid = this.racPlatformRoute[rIdx];
       const p = this.platforms[pid];
+      const dir = Math.random() < 0.5 ? -1 : 1;
       this.houseCats.push({
         id: idx,
-        skinId: otherSkins[idx % otherSkins.length],
+        skinId: otherSkins[Math.floor(Math.random() * otherSkins.length)],
         routeIdx: rIdx,
         homeRouteIdx: rIdx,
         platId: pid,
         nextPlatId: pid,
-        routeDir: idx % 2 === 0 ? -1 : 1,
-        x: p.x + p.w * 0.5,
+        routeDir: dir,
+        x: p.x + p.w * (0.3 + Math.random() * 0.4),
         y: p.y,
-        facing: idx % 2 === 0 ? -1 : 1,
+        facing: dir,
         state: 'pause', // 'walk' | 'pause' | 'jump' | 'play'
-        pauseTimer: 1.6 + (idx % 4) * 0.7,
+        pauseTimer: 1.2 + Math.random() * 2.6,
         playTimer: 0,
         playCooldown: 0,
         playToy: null,
@@ -434,6 +469,9 @@ class Level2Controller {
     this.lastPawX = 150;
     this.lastPawY = 500;
     this.hiddenNearTimer = 0;
+
+    // Generate a brand-new randomized Cat Tree House layout every time you play or retry Level 2!
+    this._buildCatTreePlatforms();
 
     const firstPlat = this.platforms[0];
     this.cat = {
