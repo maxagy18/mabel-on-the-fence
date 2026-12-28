@@ -2421,21 +2421,34 @@ class Level2Controller {
         { skinId: hc.skinId, combo: 0 },
         this.time
       );
-      // Colorful house-cat collar with shiny golden bell around the neck!
-      ctx.strokeStyle = collarColor;
-      ctx.lineWidth = 6.5;
+      // Full wrap-around house-cat collar going all the way around the neck + golden bell!
       ctx.lineCap = 'round';
+      // Darker collar border for crisp readability on any cat fur
+      ctx.strokeStyle = 'rgba(20, 14, 28, 0.72)';
+      ctx.lineWidth = 10.5;
       ctx.beginPath();
-      ctx.moveTo(14, -36);
-      ctx.quadraticCurveTo(25, -31, 35, -35);
+      ctx.moveTo(8, -48);
+      ctx.quadraticCurveTo(23, -24, 42, -34);
       ctx.stroke();
-      ctx.fillStyle = '#ffd166';
-      ctx.strokeStyle = '#b57c16';
-      ctx.lineWidth = 1.6;
+      // Main bright collar strap wrapping edge-to-edge around the full neck
+      ctx.strokeStyle = collarColor;
+      ctx.lineWidth = 7.2;
       ctx.beginPath();
-      ctx.arc(28, -28, 4.6, 0, Math.PI * 2);
+      ctx.moveTo(8, -48);
+      ctx.quadraticCurveTo(23, -24, 42, -34);
+      ctx.stroke();
+      // Shiny golden bell dangling at the front of the collar
+      ctx.fillStyle = '#ffd166';
+      ctx.strokeStyle = '#9c6610';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(32, -25, 5.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = '#7a4d08';
+      ctx.beginPath();
+      ctx.arc(32, -23.5, 1.4, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
 
       if (hc.alert) {
