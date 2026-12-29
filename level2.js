@@ -277,7 +277,7 @@ class Level2Controller {
         if (i % 4 === 2 || Math.random() < 0.14) {
           const lp = claimPlat(shuffledPlats);
           if (lp) {
-            this.litterBoxes.push({ x: Math.round(lp.x + lp.w * 0.5), y: lp.y, cooldown: 0 });
+            this.litterBoxes.push({ x: Math.round(lp.x + lp.w * 0.5), y: lp.y, cooldown: 0, useProgress: 0 });
           }
         }
 
@@ -519,7 +519,7 @@ class Level2Controller {
     for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
     for (const wb of this.waterBowls) { wb.cooldown = 0; wb.ringT = 0; }
     for (const t of this.treats) { t.eaten = false; t.respawnTimer = 0; }
-    for (const lb of this.litterBoxes) { lb.cooldown = 0; }
+    for (const lb of this.litterBoxes) { lb.cooldown = 0; lb.useProgress = 0; }
     this._syncHud();
 
     const startRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
@@ -738,12 +738,13 @@ class Level2Controller {
     this.raccoon.guardMaxX = Math.min(this.worldW - 100, bestWinX + 150 + 150);
 
     this.sound.victory();
-    this.addPopup(this.cat.x, this.cat.y - 78, '🔑 GOT KEY! WALK OVER YARN TO CUT A PERMANENT COLLAR!', '#ffd166', 20);
-    this.addPopup(this.cat.x, this.cat.y - 46, `🪟 LOCKED WINDOW ${goRight ? 'RIGHT →' : '← LEFT'} (RACCOON GUARDING!)`, '#6ef7b7', 19);
+    this.addPopup(this.cat.x, this.cat.y - 82, '🔑 GOT KEY! WALK OVER YARN TO CUT A PERMANENT COLLAR!', '#ffd166', 20, 4.4);
+    this.addPopup(this.cat.x, this.cat.y - 48, `🪟 LOCKED WINDOW ${goRight ? 'RIGHT →' : '← LEFT'} (RACCOON GUARDING!)`, '#6ef7b7', 19, 4.4);
   }
 
-  addPopup(x, y, text, color = '#fff', size = 22) {
-    this.popups.push({ x, y, vy: -52, text, color, size, life: 1.15, maxLife: 1.15 });
+  addPopup(x, y, text, color = '#fff', size = 22, duration = 1.15) {
+    const vy = duration > 2.0 ? -16 : -52;
+    this.popups.push({ x, y, vy, text, color, size, life: duration, maxLife: duration });
   }
 
   _startSleepFail(reason) {
@@ -1448,7 +1449,7 @@ class Level2Controller {
     cat.scaleX += (1 - cat.scaleX) * Math.min(1, dt * 12);
     cat.scaleY += (1 - cat.scaleY) * Math.min(1, dt * 12);
 
-    // If distracted by a hanging cat-string toy, Mabel playfully bats at it for ~2s!
+    // If distracted by a hanging cat-string toy, smoothly pull Mabel right under the string (no teleport!) while batting playfully!
     if (cat.distractedTimer > 0) {
       cat.distractedTimer = Math.max(0, cat.distractedTimer - dt);
       cat.crawling = false;
@@ -1456,7 +1457,12 @@ class Level2Controller {
       this.jumpQueued = false;
       if (cat.distractTarget) {
         const pullX = cat.distractTarget.x - 10;
-        cat.x += (pullX - cat.x) * Math.min(1, dt * 8);
+        const pullY = cat.distractTarget.platY;
+        const alpha = 1 - Math.exp(-9.5 * dt);
+        cat.x += (pullX - cat.x) * alpha;
+        cat.y += (pullY - cat.y) * alpha;
+        cat.vy = 0;
+        cat.onGround = true;
         cat.facing = cat.distractTarget.x >= cat.x ? 1 : -1;
         cat.distractTarget.swingBoost = 1.0;
       }
@@ -1531,25 +1537,27 @@ class Level2Controller {
 
     const wasOnGround = cat.onGround;
     const prevY = cat.y;
-    cat.vy += 1750 * dt;
-    cat.x = Math.max(40, Math.min(this.worldW - 40, cat.x + cat.vx * dt));
-    cat.y += cat.vy * dt;
+    if (cat.distractedTimer <= 0) {
+      cat.vy += 1750 * dt;
+      cat.x = Math.max(40, Math.min(this.worldW - 40, cat.x + cat.vx * dt));
+      cat.y += cat.vy * dt;
 
-    cat.onGround = false;
-    if (cat.vy >= 0) {
-      for (const p of this.platforms) {
-        if (cat.dropTimer > 0 && p.id === cat.dropPlatId) continue;
-        if (cat.x >= p.x - 12 && cat.x <= p.x + p.w + 12) {
-          if (prevY <= p.y + 12 && cat.y >= p.y) {
-            cat.y = p.y;
-            cat.vy = 0;
-            cat.onGround = true;
-            if (!wasOnGround) {
-              cat.scaleX = 1.2;
-              cat.scaleY = 0.82;
-              this.sound.carpetLand();
+      cat.onGround = false;
+      if (cat.vy >= 0) {
+        for (const p of this.platforms) {
+          if (cat.dropTimer > 0 && p.id === cat.dropPlatId) continue;
+          if (cat.x >= p.x - 12 && cat.x <= p.x + p.w + 12) {
+            if (prevY <= p.y + 12 && cat.y >= p.y) {
+              cat.y = p.y;
+              cat.vy = 0;
+              cat.onGround = true;
+              if (!wasOnGround) {
+                cat.scaleX = 1.2;
+                cat.scaleY = 0.82;
+                this.sound.carpetLand();
+              }
+              break;
             }
-            break;
           }
         }
       }
@@ -1627,14 +1635,25 @@ class Level2Controller {
       }
     }
 
-    // Update Litter Boxes (resets Mabel's weight back to 10 lbs!)
+    // Update Litter Boxes: stay near a ready litter box for 2.0 seconds to lose weight back to 10 lbs!
     for (const lb of this.litterBoxes) {
-      if (lb.cooldown > 0) lb.cooldown = Math.max(0, lb.cooldown - dt);
-      if (lb.cooldown <= 0 && cat.weight > 10 && Math.abs(cat.x - lb.x) < 28 && Math.abs(cat.y - lb.y) < 24) {
-        lb.cooldown = 5.5;
-        cat.weight = 10;
-        this.sound.litterBox();
-        this.addPopup(lb.x, lb.y - 34, 'LIGHT AGAIN! 10 LBS', '#7ce8ff', 19);
+      if (lb.cooldown > 0) {
+        lb.cooldown = Math.max(0, lb.cooldown - dt);
+        lb.useProgress = 0;
+        continue;
+      }
+      const nearBox = cat.weight > 10 && Math.abs(cat.x - lb.x) < 34 && Math.abs(cat.y - lb.y) < 26;
+      if (nearBox) {
+        lb.useProgress = (lb.useProgress || 0) + dt;
+        if (lb.useProgress >= 2.0) {
+          lb.useProgress = 0;
+          lb.cooldown = 5.5;
+          cat.weight = 10;
+          this.sound.litterBox();
+          this.addPopup(lb.x, lb.y - 36, 'LIGHT AGAIN! 10 LBS', '#7ce8ff', 19, 1.5);
+        }
+      } else if (lb.useProgress > 0) {
+        lb.useProgress = Math.max(0, lb.useProgress - dt * 2.5);
       }
     }
 
@@ -2361,10 +2380,11 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Detailed 2D Side-View Water Bowls with shimmering water inside (grayed out while on cooldown!)
+    // Draw Detailed 2D Side-View Water Bowls (slightly bigger 1.22x, grayed out while on cooldown!)
     for (const wb of this.waterBowls) {
       ctx.save();
       ctx.translate(wb.x, wb.y);
+      ctx.scale(1.22, 1.22);
       if (wb.cooldown > 0) {
         ctx.filter = 'grayscale(0.95)';
         ctx.globalAlpha = 0.52;
@@ -2493,6 +2513,25 @@ class Level2Controller {
       ctx.arc(2.5, -5.8, 0.85, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+
+      // Clear 2-second progress bar & status label while Mabel is using the litter box!
+      if (lb.useProgress > 0 && lb.cooldown <= 0) {
+        const pct = Math.min(1, lb.useProgress / 2.0);
+        ctx.save();
+        ctx.fillStyle = 'rgba(20, 16, 36, 0.82)';
+        ctx.beginPath();
+        ctx.roundRect(lb.x - 28, lb.y - 34, 56, 8, 4);
+        ctx.fill();
+        ctx.fillStyle = '#7ce8ff';
+        ctx.beginPath();
+        ctx.roundRect(lb.x - 27, lb.y - 33, 54 * pct, 6, 3);
+        ctx.fill();
+        ctx.fillStyle = '#dff7ff';
+        ctx.font = "700 11px 'Fredoka', sans-serif";
+        ctx.textAlign = 'center';
+        ctx.fillText('USING LITTER BOX...', lb.x, lb.y - 40);
+        ctx.restore();
+      }
     }
 
     // Draw Bobbing Golden Fish-Shaped Cat Treats (+100 pts, +stamina, +4 lbs!)
@@ -2631,13 +2670,13 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Simpler, Clean Stuffed-Animal Plush Rat Toys (wiggle when batted, grayed out while on cooldown!)
+    // Draw Slightly Bigger (1.22x) Grey Stuffed-Animal Plush Mice (wiggle when batted, grayed out while on cooldown!)
     for (const m of this.mouseTraps) {
       const wigX = m.wiggleT > 0 ? Math.sin(this.time * 28) * 3 : 0;
       const wigY = m.wiggleT > 0 ? -Math.abs(Math.sin(this.time * 18)) * 3.5 : 0;
       ctx.save();
       ctx.translate(m.x + wigX, m.y + wigY);
-      ctx.scale(m.facing, 1);
+      ctx.scale(m.facing * 1.22, 1.22);
       if (m.cooldown > 0) {
         ctx.filter = 'grayscale(0.95)';
         ctx.globalAlpha = 0.52;
@@ -2658,16 +2697,16 @@ class Level2Controller {
       ctx.quadraticCurveTo(-21, -11, -18, -3);
       ctx.stroke();
 
-      // Plump stuffed plush body + cream belly
-      ctx.fillStyle = '#b59b84';
-      ctx.strokeStyle = '#5a4638';
+      // Plump grey stuffed plush body + light grey belly
+      ctx.fillStyle = '#9aa4b2';
+      ctx.strokeStyle = '#475569';
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.ellipse(0, -7.5, 13.5, 8, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#f5e6d3';
+      ctx.fillStyle = '#dfe4ea';
       ctx.beginPath();
       ctx.ellipse(1, -4.5, 8.5, 3.6, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -2675,7 +2714,7 @@ class Level2Controller {
       // Single clean dashed plush seam along the back
       ctx.save();
       ctx.setLineDash([2.5, 2.5]);
-      ctx.strokeStyle = 'rgba(72, 52, 40, 0.5)';
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.55)';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
       ctx.moveTo(-10, -10.5);
@@ -2683,8 +2722,8 @@ class Level2Controller {
       ctx.stroke();
       ctx.restore();
 
-      // Round felt ears with pink inner felt
-      ctx.fillStyle = '#a1866f';
+      // Round grey felt ear with pink inner felt
+      ctx.fillStyle = '#7f8a99';
       ctx.beginPath();
       ctx.arc(4, -14.5, 4.4, 0, Math.PI * 2);
       ctx.fill();
