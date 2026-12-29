@@ -2347,10 +2347,14 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Detailed 2D Side-View Water Bowls with shimmering water inside!
+    // Draw Detailed 2D Side-View Water Bowls with shimmering water inside (grayed out while on cooldown!)
     for (const wb of this.waterBowls) {
       ctx.save();
       ctx.translate(wb.x, wb.y);
+      if (wb.cooldown > 0) {
+        ctx.filter = 'grayscale(0.95)';
+        ctx.globalAlpha = 0.52;
+      }
       // Shimmering water cresting slightly at the top of the 2D bowl
       ctx.fillStyle = '#56ccf2';
       ctx.beginPath();
@@ -2406,12 +2410,14 @@ class Level2Controller {
       }
     }
 
-    // Draw Detailed 2D Side-View Litter Bowls/Trays with sandy cat litter & scoop inside!
+    // Draw Detailed 2D Side-View Litter Bowls/Trays with sandy cat litter & scoop inside (grayed out while on cooldown!)
     for (const lb of this.litterBoxes) {
       ctx.save();
       ctx.translate(lb.x, lb.y);
-      const ready = lb.cooldown <= 0;
-      ctx.globalAlpha = ready ? 1 : 0.55;
+      if (lb.cooldown > 0) {
+        ctx.filter = 'grayscale(0.95)';
+        ctx.globalAlpha = 0.52;
+      }
 
       // Textured sandy cat litter mound rising cleanly inside the 2D bowl
       ctx.fillStyle = '#ebd7a7';
@@ -2611,13 +2617,17 @@ class Level2Controller {
       ctx.restore();
     }
 
-    // Draw Simpler, Clean Stuffed-Animal Plush Rat Toys (wiggle when a house cat bats them!)
+    // Draw Simpler, Clean Stuffed-Animal Plush Rat Toys (wiggle when batted, grayed out while on cooldown!)
     for (const m of this.mouseTraps) {
       const wigX = m.wiggleT > 0 ? Math.sin(this.time * 28) * 3 : 0;
       const wigY = m.wiggleT > 0 ? -Math.abs(Math.sin(this.time * 18)) * 3.5 : 0;
       ctx.save();
       ctx.translate(m.x + wigX, m.y + wigY);
       ctx.scale(m.facing, 1);
+      if (m.cooldown > 0) {
+        ctx.filter = 'grayscale(0.95)';
+        ctx.globalAlpha = 0.52;
+      }
 
       // Soft contact shadow
       ctx.fillStyle = 'rgba(20, 12, 28, 0.22)';
@@ -2691,12 +2701,17 @@ class Level2Controller {
       }
     }
 
-    // Draw Hanging Cat-String Toys (silently distract Mabel into playing!)
+    // Draw Hanging Cat-String Toys (silently distract Mabel into playing; grayed out while on cooldown!)
     for (const s of this.stringTraps) {
       const swayAmp = 7 + s.swingBoost * 16;
       const sway = Math.sin(this.time * (s.swingBoost > 0 ? 14 : 2.6) + s.x * 0.02) * swayAmp;
       const tipX = s.x + sway;
       const tipY = s.bottomY;
+      ctx.save();
+      if (s.cooldown > 0) {
+        ctx.filter = 'grayscale(0.95)';
+        ctx.globalAlpha = 0.52;
+      }
       ctx.strokeStyle = '#f5e6cc';
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -2708,6 +2723,7 @@ class Level2Controller {
       ctx.beginPath();
       ctx.arc(tipX, tipY, 7.5, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
     }
 
     // Draw Wandering House Cats (no flashlight beam visual — still spot & chase Mabel if she enters their line of sight!)
