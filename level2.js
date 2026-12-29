@@ -2159,45 +2159,6 @@ class Level2Controller {
       ctx.fillText('🚪 UNLOCK & ESCAPE!', door.x + door.w / 2, door.y - 12);
     }
 
-    // Stage 1: Glowing Floating Golden Key (appears once Mabel reaches 3,000 points!)
-    const key = this.escapeKey;
-    if (key.unlocked && !key.collected) {
-      const bob = Math.sin(this.time * 4.5) * 6;
-      ctx.save();
-      ctx.translate(key.x, key.y + bob);
-      const kGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 40);
-      kGlow.addColorStop(0, 'rgba(255, 215, 80, 0.72)');
-      kGlow.addColorStop(1, 'rgba(255, 215, 80, 0)');
-      ctx.fillStyle = kGlow;
-      ctx.beginPath();
-      ctx.arc(0, 0, 40, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Crisp Golden Key icon
-      ctx.strokeStyle = '#9c6610';
-      ctx.fillStyle = '#ffd166';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(-10, 0, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#678fb0';
-      ctx.beginPath();
-      ctx.arc(-10, 0, 3.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(-2, -3, 22, 6);
-      ctx.strokeRect(-2, -3, 22, 6);
-      ctx.fillRect(10, 3, 4, 6);
-      ctx.fillRect(16, 3, 4, 8);
-
-      ctx.fillStyle = '#ffe066';
-      ctx.font = "700 13px 'Fredoka', sans-serif";
-      ctx.textAlign = 'center';
-      ctx.fillText('🔑 KEY', 2, -18);
-      ctx.restore();
-    }
-
     // Hardwood floor with wood planks, cozy woven area rugs, cat beds, bowls, potted plants & yarn balls!
     ctx.fillStyle = '#5c3824';
     ctx.fillRect(0, this.floorY, this.worldW, 420);
@@ -2510,6 +2471,45 @@ class Level2Controller {
       ctx.beginPath();
       ctx.arc(6.5, -1.2, 1.3, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw Glowing Floating Golden Key IN FRONT of cat-tree posts & perches so the entire key is 100% visible!
+    const key = this.escapeKey;
+    if (key.unlocked && !key.collected) {
+      const bob = Math.sin(this.time * 4.5) * 6;
+      ctx.save();
+      ctx.translate(key.x, key.y + bob);
+      const kGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 42);
+      kGlow.addColorStop(0, 'rgba(255, 215, 80, 0.78)');
+      kGlow.addColorStop(1, 'rgba(255, 215, 80, 0)');
+      ctx.fillStyle = kGlow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp Golden Key icon
+      ctx.strokeStyle = '#9c6610';
+      ctx.fillStyle = '#ffd166';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(-10, 0, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#678fb0';
+      ctx.beginPath();
+      ctx.arc(-10, 0, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(-2, -3, 22, 6);
+      ctx.strokeRect(-2, -3, 22, 6);
+      ctx.fillRect(10, 3, 4, 6);
+      ctx.fillRect(16, 3, 4, 8);
+
+      ctx.fillStyle = '#ffe066';
+      ctx.font = "700 13px 'Fredoka', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText('🔑 KEY', 2, -18);
       ctx.restore();
     }
 
