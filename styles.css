@@ -100,6 +100,7 @@ html, body {
 .hud .hud-right,
 .l2-hud .hud-right {
   margin-left: auto;
+  align-items: flex-start;
 }
 
 .pill {
