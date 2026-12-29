@@ -1115,6 +1115,7 @@
 
   function triggerLevelComplete() {
     state.mode = 'victory';
+    state.shake = 0;
     state.gameOverAt = performance.now();
     sound.setMusicPaused(true);
     sound.victory();
