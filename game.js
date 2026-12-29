@@ -1447,13 +1447,21 @@
   }
 
   function update(dt) {
+    // Freeze EVERYTHING cleanly on pause, gameover, victory, or shop-from-endscreen!
+    if (
+      state.mode === 'paused' ||
+      state.mode === 'gameover' ||
+      state.mode === 'victory' ||
+      (state.mode === 'shop' && !(state.intro && state.intro.onTitleCouch))
+    ) {
+      return;
+    }
+
     state.time += dt;
     // Unified 10-minute real-time day/night cycle across Title, Intro, Level 1, and Outro!
     if (window.getDayPhase) {
       state.phaseFloat = window.getDayPhase();
     }
-
-    if (state.mode === 'paused') return;
 
     if (state.hitstop > 0) {
       state.hitstop = Math.max(0, state.hitstop - dt);
@@ -1619,7 +1627,6 @@
 
       if (outro.t >= 5.8) {
         if (state.gameMode === 'story') {
-          state.outro = null;
           triggerLevelComplete();
         } else {
           // Endless Mode: hop right back off the couch and keep running forever!
@@ -1658,22 +1665,8 @@
       return;
     }
 
-    // Background idle run on gameover / shop-from-gameover
+    // Any other non-playing state stays completely frozen!
     if (state.mode !== 'playing') {
-      lerpCamera(1.0, state.width * 0.5, state.fenceY - 72, 4, dt);
-      const idleSpeed = 165;
-      const idx = idleSpeed * dt;
-      state.scroll += idx;
-      for (const seg of state.fenceSegments) seg.x -= idx;
-      ensureFenceCoverage();
-      state.catFenceY = getFenceYAt(state.cat.x);
-      state.cat.y = state.catFenceY;
-      state.cat.onGround = true;
-      state.cat.runPhase += dt * 11;
-      state.cat.scaleX += (1 - state.cat.scaleX) * Math.min(1, dt * 12);
-      state.cat.scaleY += (1 - state.cat.scaleY) * Math.min(1, dt * 12);
-      updateParticles(dt);
-      updatePopups(dt);
       return;
     }
 
