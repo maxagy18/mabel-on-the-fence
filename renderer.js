@@ -340,8 +340,8 @@ class GameRenderer {
       ctx.translate(-cam.worldX, -cam.worldY);
     }
 
-    // Apply subtle screen shake (frozen while paused, resumes when unpaused!)
-    if (state.mode !== 'paused' && state.shake > 0.2) {
+    // Apply subtle screen shake only during active gameplay/cutscenes (never on pause, gameover, victory, or menus!)
+    if ((state.mode === 'playing' || state.mode === 'intro' || state.mode === 'outro') && state.shake > 0.2) {
       const sx = (Math.random() - 0.5) * state.shake * 2;
       const sy = (Math.random() - 0.5) * state.shake * 2;
       ctx.translate(sx, sy);
