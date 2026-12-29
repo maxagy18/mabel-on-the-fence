@@ -725,8 +725,8 @@ class Level2Controller {
     this.raccoon.pauseTimer = 0.4;
     this.raccoon.chasing = false;
     this.raccoon.alert = false;
-    this.raccoon.guardMinX = Math.max(100, this.exitDoor.x - 320);
-    this.raccoon.guardMaxX = Math.min(this.worldW - 100, this.exitDoor.x + this.exitDoor.w + 320);
+    this.raccoon.guardMinX = Math.max(100, this.exitDoor.x - 140);
+    this.raccoon.guardMaxX = Math.min(this.worldW - 100, this.exitDoor.x + this.exitDoor.w + 140);
 
     this.sound.victory();
     this.addPopup(this.cat.x, this.cat.y - 78, '🔑 GOT KEY! WALK OVER YARN TO CUT A PERMANENT COLLAR!', '#ffd166', 20);
@@ -867,17 +867,14 @@ class Level2Controller {
           hc.alert = false;
           hc.investigateTarget = null;
           hc.investigateTimer = 0;
-          hc.leaveAreaTimer = 3.6;
-          // Walk away in the opposite direction from Mabel's yarn spot!
-          hc.routeDir = hc.x >= cat.x ? 1 : -1;
-          const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
-          if (rIdx !== -1) hc.routeIdx = rIdx;
-          let awayIdx = Math.max(1, Math.min(this.racPlatformRoute.length - 2, hc.routeIdx + hc.routeDir));
-          if (awayIdx === hc.routeIdx) {
-            hc.routeDir *= -1;
-            awayIdx = Math.max(1, Math.min(this.racPlatformRoute.length - 2, hc.routeIdx + hc.routeDir));
-          }
-          hc.nextPlatId = this.racPlatformRoute[awayIdx];
+          hc.leaveAreaTimer = 3.8;
+          // Walk & hop away normally perch-by-perch (never one giant leap across the house!)
+          const awayDir = hc.x >= cat.x ? 1 : -1;
+          hc.routeDir = awayDir;
+          hc.leaveTarget = {
+            x: Math.max(160, Math.min(this.worldW - 160, hc.x + awayDir * 420)),
+            y: 460
+          };
           hc.state = 'walk';
           this.addPopup(hc.x, hc.y - 46, 'OH, JUST A HOUSE CAT...', '#ffe066', 16);
           continue;
@@ -926,7 +923,15 @@ class Level2Controller {
         continue;
       }
 
-      const activeTarget = hc.chasing ? { x: cat.x, y: cat.y } : (hc.investigateTarget || trailTarget);
+      if (hc.leaveAreaTimer <= 0 && hc.leaveTarget) {
+        hc.leaveTarget = null;
+        // Anchor home territory near where the cat wandered to so it never giant-leaps back across the house!
+        const nearestIdx = Math.max(1, Math.min(this.racPlatformRoute.length - 2, Math.round((hc.x - 145) / 248)));
+        hc.homeRouteIdx = nearestIdx;
+        hc.routeIdx = nearestIdx;
+      }
+
+      const activeTarget = hc.chasing ? { x: cat.x, y: cat.y } : (hc.leaveTarget || hc.investigateTarget || trailTarget);
       const hasGoal = Boolean(activeTarget);
 
       // Playing with a real hanging string or stuffed rat trap on the cat tree!
@@ -969,7 +974,18 @@ class Level2Controller {
 
           // Patrol slowly back & forth around home territory (+-2 trees) and avoid bunching up with sibling house cats!
           const rIdx = this.racPlatformRoute.indexOf(currPlat.id);
-          if (rIdx !== -1) hc.routeIdx = rIdx;
+          if (rIdx !== -1) {
+            hc.routeIdx = rIdx;
+          } else {
+            // If standing on an upper/lower perch not in racPlatformRoute, hop normally to the closest reachable perch!
+            const nearP = this._findBestTargetPlatform(currPlat, currPlat.x + currPlat.w * 0.5 + hc.routeDir * 120, 465);
+            if (nearP) {
+              hc.nextPlatId = nearP.id;
+              hc.facing = nearP.x >= currPlat.x ? 1 : -1;
+              hc.state = 'walk';
+              continue;
+            }
+          }
           let nextIdx = hc.routeIdx + hc.routeDir;
           const minIdx = Math.max(1, hc.homeRouteIdx - 2);
           const maxIdx = Math.min(this.racPlatformRoute.length - 2, hc.homeRouteIdx + 2);
@@ -990,9 +1006,9 @@ class Level2Controller {
       }
 
       if (hc.state === 'walk') {
-        const walkSpeed = hc.chasing ? 162 : (hc.investigateTarget ? 88 : (hc.trackingTrail ? 96 : 68));
+        const walkSpeed = hc.chasing ? 162 : (hc.leaveTarget ? 78 : (hc.investigateTarget ? 88 : (hc.trackingTrail ? 96 : 68)));
         hc.y = currPlat.y;
-        hc.runPhase += dt * (hc.chasing ? 13.5 : (hc.investigateTarget ? 7.8 : (hc.trackingTrail ? 8.2 : 6.2)));
+        hc.runPhase += dt * (hc.chasing ? 13.5 : (hc.leaveTarget ? 7.0 : (hc.investigateTarget ? 7.8 : (hc.trackingTrail ? 8.2 : 6.2))));
 
         // If wandering (not chasing, leaving, or investigating noise), stop to play with any real string or rat trap on this perch!
         if (!hasGoal && hc.leaveAreaTimer <= 0 && hc.playCooldown <= 0) {
@@ -1014,6 +1030,14 @@ class Level2Controller {
           if (Math.abs(dxOn) > 10) {
             hc.facing = dxOn >= 0 ? 1 : -1;
             hc.x = Math.max(currPlat.x + 18, Math.min(currPlat.x + currPlat.w - 18, hc.x + hc.facing * walkSpeed * dt));
+          } else if (!hc.chasing && hc.leaveTarget) {
+            hc.leaveTarget = null;
+            hc.leaveAreaTimer = 0;
+            const nearestIdx = Math.max(1, Math.min(this.racPlatformRoute.length - 2, Math.round((hc.x - 145) / 248)));
+            hc.homeRouteIdx = nearestIdx;
+            hc.routeIdx = nearestIdx;
+            hc.state = 'pause';
+            hc.pauseTimer = 2.2;
           } else if (!hc.chasing && hc.investigateTarget) {
             hc.investigateTarget = null;
             hc.investigateTimer = 0;
@@ -1105,6 +1129,18 @@ class Level2Controller {
   _updateRaccoonOnCatTrees(dt) {
     const rac = this.raccoon;
     if (!rac.active) return;
+
+    // Keep the Raccoon close by the Exit Door when guarding it (break off chase if pulled too far from the door!)
+    if (!this.endless && this.exitDoor.unlocked && rac.chasing) {
+      const doorCX = this.exitDoor.x + this.exitDoor.w * 0.5;
+      if (Math.abs(rac.x - doorCX) > 260) {
+        rac.chasing = false;
+        rac.alert = false;
+        rac.chaseTimer = 0;
+        rac.investigateTarget = { x: doorCX, y: this.exitDoor.y + this.exitDoor.h };
+        rac.investigateTimer = 3.5;
+      }
+    }
 
     // Raccoon guards the Cracked Window exit area once it spawns in!
     const minGuardX = rac.guardMinX || 0;
