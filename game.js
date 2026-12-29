@@ -360,9 +360,11 @@
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const oldFenceY = state.fenceY;
     state.width = window.innerWidth;
     state.height = window.innerHeight;
     state.fenceY = Math.round(state.height * 0.74);
+    const deltaY = oldFenceY ? (state.fenceY - oldFenceY) : 0;
     canvas.width = Math.floor(state.width * dpr);
     canvas.height = Math.floor(state.height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -372,12 +374,48 @@
       seg.y = state.fenceY + getTierOffset(seg.tier);
     }
 
+    // Re-sync ALL active obstacles, animals, litter boxes, hazards, raccoon & camera to the new fence height!
+    for (const p of state.plants) {
+      p.baseY = getFenceYAt(p.x);
+    }
+    for (const lb of state.litterBoxes) {
+      lb.baseY = getFenceYAt(lb.x);
+    }
+    for (const l of state.lizards) {
+      l.y = getFenceYAt(l.x);
+    }
+    if (deltaY !== 0) {
+      for (const b of state.birds) {
+        b.y += deltaY;
+        if (b.baseY != null) b.baseY += deltaY;
+      }
+      for (const hz of state.hazards) {
+        if (hz.kind === 'tumbleweed') {
+          hz.baseY = getFenceYAt(hz.x);
+          hz.y = hz.baseY;
+        } else {
+          hz.y += deltaY;
+          if (hz.baseY != null) hz.baseY += deltaY;
+        }
+      }
+      for (const h of state.hawks) {
+        h.y += deltaY;
+        if (h.baseY != null) h.baseY += deltaY;
+      }
+      state.camera.worldY += deltaY;
+    }
+    state.camera.screenY = state.height * 0.64;
+    if (state.goalCouch) {
+      state.goalCouch.baseY = getFenceYAt(state.goalCouch.x);
+    }
+
     if (state.mode !== 'playing') {
       state.cat.x = getCatStartX();
     } else if (state.playTime > 1.2) {
       state.cat.x = getCatCenterX();
     }
     state.catFenceY = getFenceYAt(state.cat.x);
+    state.dog.y = getFenceYAt(state.dog.x);
     if (state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch)) {
       state.intro = {
         t: 0,
@@ -392,6 +430,8 @@
     }
     if (state.cat.onGround || state.mode === 'title') {
       state.cat.y = state.catFenceY;
+    } else if (deltaY !== 0) {
+      state.cat.y += deltaY;
     }
   }
 
