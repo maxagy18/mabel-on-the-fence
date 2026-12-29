@@ -497,6 +497,7 @@
 
     // Allow single jump on ground or within coyote time
     if (cat.onGround || cat.coyoteTimer > 0) {
+      sound.jump();
       cat.vy = jumpPower;
       cat.onGround = false;
       cat.coyoteTimer = 0;
@@ -504,7 +505,6 @@
       cat.jumpsLeft = 0;
       cat.scaleX = 0.82;
       cat.scaleY = 1.24;
-      sound.jump();
       spawnParticles({
         x: cat.x,
         y: state.catFenceY,
