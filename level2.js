@@ -86,9 +86,9 @@ class Level2Controller {
     this._buildCatTreePlatforms();
     this._spawnHouseCats();
 
-    // Stage 1: Golden Key (directions unlock at 3,000 points); Stage 2: Exit Door (directions unlock when key is collected!)
+    // Stage 1: Golden Key (directions unlock at 3,000 points); Stage 2: Locked House Window (one of the existing house windows!)
     this.escapeKey = { unlocked: false, collected: false, x: 4200, y: 300 };
-    this.exitDoor = { unlocked: false, opened: false, x: 5200, y: 300, w: 68, h: 96 };
+    this.exitDoor = { unlocked: false, opened: false, x: 5080, y: 105, w: 150, h: 190 };
 
     const initRacRouteIdx = Math.min(2, this.racPlatformRoute.length - 1);
     const initRacPlatId = this.racPlatformRoute[initRacRouteIdx];
@@ -340,14 +340,22 @@ class Level2Controller {
     this.houseCats = [];
     const playerSkin = this.callbacks ? this.callbacks.getSkinId() : 'mabel';
     const otherSkins = ['mittens', 'marmalade', 'mochi', 'nimbus', 'mabel'].filter((s) => s !== playerSkin);
-    // Spread 12 house cats across randomized zones of the 42 cat trees!
+    // Guarantee house cats right in the beginning area (Trees 2-3 & 4-5) plus 10 more spread evenly across the 42 cat trees!
     const numCats = 12;
-    const zoneSize = (this.racPlatformRoute.length - 4) / numCats;
+    const restZoneSize = (this.racPlatformRoute.length - 8) / (numCats - 2);
 
     for (let idx = 0; idx < numCats; idx++) {
-      const zMin = Math.max(2, Math.floor(2 + idx * zoneSize));
-      const zMax = Math.min(this.racPlatformRoute.length - 2, Math.floor(2 + (idx + 1) * zoneSize - 0.1));
-      const rIdx = zMin + Math.floor(Math.random() * Math.max(1, zMax - zMin + 1));
+      let rIdx;
+      if (idx === 0) {
+        rIdx = 2 + (Math.random() < 0.5 ? 0 : 1); // Always right near the start (Tree 3 or 4)!
+      } else if (idx === 1) {
+        rIdx = 5 + (Math.random() < 0.5 ? 0 : 1); // Second cat just ahead (Tree 6 or 7)!
+      } else {
+        const k = idx - 2;
+        const zMin = Math.max(7, Math.floor(7 + k * restZoneSize));
+        const zMax = Math.min(this.racPlatformRoute.length - 2, Math.floor(7 + (k + 1) * restZoneSize - 0.1));
+        rIdx = zMin + Math.floor(Math.random() * Math.max(1, zMax - zMin + 1));
+      }
       const pid = this.racPlatformRoute[rIdx];
       const p = this.platforms[pid];
       const dir = Math.random() < 0.5 ? -1 : 1;
@@ -506,7 +514,7 @@ class Level2Controller {
     this.sleepAnimT = 0;
     this.sleepReason = null;
     this.escapeKey = { unlocked: false, collected: false, x: 4200, y: 300 };
-    this.exitDoor = { unlocked: false, opened: false, x: 5200, y: 300, w: 68, h: 96 };
+    this.exitDoor = { unlocked: false, opened: false, x: 5080, y: 105, w: 150, h: 190 };
     for (const m of this.mouseTraps) { m.cooldown = 0; m.ringT = 0; }
     for (const s of this.stringTraps) { s.cooldown = 0; s.ringT = 0; s.swingBoost = 0; }
     for (const wb of this.waterBowls) { wb.cooldown = 0; wb.ringT = 0; }
@@ -602,7 +610,7 @@ class Level2Controller {
         scoreEl.textContent = `${this.score.toLocaleString()} (BEST ${Math.max(this.endlessBest, this.score).toLocaleString()})`;
         scoreEl.style.color = '#7ce8ff';
       } else if (this.exitDoor.unlocked) {
-        scoreEl.textContent = 'FIND THE DOOR! 🚪';
+        scoreEl.textContent = 'FIND THE WINDOW! 🪟';
         scoreEl.style.color = '#6ef7b7';
       } else if (this.escapeKey.unlocked) {
         scoreEl.textContent = 'FIND THE KEY! 🔑';
@@ -639,8 +647,8 @@ class Level2Controller {
       } else if (this.exitDoor.unlocked) {
         const dir = this.exitDoor.x + this.exitDoor.w * 0.5 >= this.cat.x ? 'RIGHT →' : '← LEFT';
         hintEl.textContent = this.cat.permCollar
-          ? `🎀 Disguised! Stroll past the Raccoon ${dir} to unlock the Door!`
-          : `🔑 TIP: Walk over a Yarn Ball to cut a PERMANENT COLLAR with your Key, then head ${dir}!`;
+          ? `🎀 Disguised! Stroll past the Raccoon ${dir} to unlock the Escape Window!`
+          : `🔑 TIP: Walk over a Yarn Ball to cut a PERMANENT COLLAR with your Key, then head ${dir} to the Locked Window!`;
       } else if (this.escapeKey.unlocked) {
         const dir = this.escapeKey.x >= this.cat.x ? 'RIGHT →' : '← LEFT';
         hintEl.textContent = `🔑 Follow the arrow ${dir} to find the Golden Key!`;
@@ -687,33 +695,34 @@ class Level2Controller {
 
   _unlockExitDoor() {
     this.exitDoor.unlocked = true;
-    // Place the Locked Exit Door sitting 100% FLAT on top of the TOP LEVEL of a cat tree!
-    const goRight = this.cat.x < this.worldW - 1350;
+    // Choose one of the EXISTING house windows (wx = 440 + k * 580, wy = 105, w = 150, h = 190) ~1,050px away from Mabel!
+    const goRight = this.cat.x < this.worldW - 1400;
     const desiredX = goRight
-      ? Math.min(this.worldW - 260, this.cat.x + 1050)
-      : Math.max(320, this.cat.x - 1050);
+      ? Math.min(this.worldW - 500, this.cat.x + 1050)
+      : Math.max(440, this.cat.x - 1050);
 
-    // Group platforms by tree and pick the highest (top-level) platform of the tree closest to desiredX!
-    const topByTree = new Map();
-    for (const p of this.platforms) {
-      if (!p.tree) continue;
-      const cur = topByTree.get(p.tree);
-      if (!cur || p.y < cur.y) topByTree.set(p.tree, p);
-    }
-    let bestTopPlat = this.platforms[this.platforms.length - 1];
-    let bestDiff = Infinity;
-    for (const topP of topByTree.values()) {
-      const diff = Math.abs((topP.x + topP.w * 0.5) - desiredX);
-      if (diff < bestDiff) { bestDiff = diff; bestTopPlat = topP; }
+    let bestWinX = 440;
+    let bestWinDiff = Infinity;
+    for (let wx = 440; wx < this.worldW - 360; wx += 580) {
+      const diff = Math.abs((wx + 75) - desiredX);
+      if (diff < bestWinDiff) { bestWinDiff = diff; bestWinX = wx; }
     }
 
-    this.exitDoor.x = Math.round(bestTopPlat.x + bestTopPlat.w * 0.5 - this.exitDoor.w * 0.5);
-    this.exitDoor.y = bestTopPlat.y - this.exitDoor.h; // Sits flush & flat directly on the top perch!
+    this.exitDoor.x = bestWinX;
+    this.exitDoor.y = 105;
+    this.exitDoor.w = 150;
+    this.exitDoor.h = 190;
 
-    // Spawn the Raccoon right at the Exit Door's cat tree to guard it!
-    const guardTreeIdx = Math.max(0, Math.min(this.racPlatformRoute.length - 1, (bestTopPlat.tree || 1) - 1));
-    const guardPlatId = this.racPlatformRoute[guardTreeIdx];
-    const guardPlat = this.platforms[guardPlatId] || bestTopPlat;
+    // Spawn the Raccoon on the cat tree CLOSEST to this locked escape window to guard it!
+    const winCenterX = bestWinX + 75;
+    let guardTreeIdx = 0;
+    let bestTreeDiff = Infinity;
+    for (let rIdx = 0; rIdx < this.racPlatformRoute.length; rIdx++) {
+      const rp = this.platforms[this.racPlatformRoute[rIdx]];
+      const diff = Math.abs((rp.x + rp.w * 0.5) - winCenterX);
+      if (diff < bestTreeDiff) { bestTreeDiff = diff; guardTreeIdx = rIdx; }
+    }
+    const guardPlat = this.platforms[this.racPlatformRoute[guardTreeIdx]];
     this.raccoon.active = true;
     this.raccoon.routeIdx = guardTreeIdx;
     this.raccoon.platId = guardPlat.id;
@@ -725,12 +734,12 @@ class Level2Controller {
     this.raccoon.pauseTimer = 0.4;
     this.raccoon.chasing = false;
     this.raccoon.alert = false;
-    this.raccoon.guardMinX = Math.max(100, this.exitDoor.x - 140);
-    this.raccoon.guardMaxX = Math.min(this.worldW - 100, this.exitDoor.x + this.exitDoor.w + 140);
+    this.raccoon.guardMinX = Math.max(100, bestWinX - 150);
+    this.raccoon.guardMaxX = Math.min(this.worldW - 100, bestWinX + 150 + 150);
 
     this.sound.victory();
     this.addPopup(this.cat.x, this.cat.y - 78, '🔑 GOT KEY! WALK OVER YARN TO CUT A PERMANENT COLLAR!', '#ffd166', 20);
-    this.addPopup(this.cat.x, this.cat.y - 46, `🚪 EXIT DOOR ${goRight ? 'RIGHT →' : '← LEFT'} (RACCOON GUARDING!)`, '#6ef7b7', 19);
+    this.addPopup(this.cat.x, this.cat.y - 46, `🪟 LOCKED WINDOW ${goRight ? 'RIGHT →' : '← LEFT'} (RACCOON GUARDING!)`, '#6ef7b7', 19);
   }
 
   addPopup(x, y, text, color = '#fff', size = 22) {
@@ -1638,10 +1647,10 @@ class Level2Controller {
       }
     }
 
-    // Stage 2: Unlock & escape through the Exit Door once Mabel has the key (no weight requirement!)
+    // Stage 2: Unlock & escape through the existing Locked House Window once Mabel has the key!
     const door = this.exitDoor;
     if (door.unlocked && !door.opened) {
-      if (cat.x > door.x - 14 && cat.x < door.x + door.w + 14 && cat.y > door.y && cat.y < door.y + door.h + 24) {
+      if (cat.x > door.x - 16 && cat.x < door.x + door.w + 16 && cat.y > door.y && cat.y < door.y + door.h + 44) {
         door.opened = true;
         this._syncHud();
         this._triggerWin();
@@ -2153,46 +2162,51 @@ class Level2Controller {
     ctx.lineWidth = 6;
     ctx.strokeRect(95, 140, 110, 140);
 
-    // Stage 2: Glowing Locked Exit Door (appears once Mabel collects the Golden Key!)
+    // Stage 2: Highlight the chosen EXISTING House Window as the Locked Escape Window (glowing frame + padlock!)
     const door = this.exitDoor;
     if (door.unlocked) {
+      const cxW = door.x + door.w * 0.5;
+      const cyW = door.y + door.h * 0.5;
       const pulse = 0.72 + 0.28 * Math.sin(this.time * 5);
-      const dGlow = ctx.createRadialGradient(door.x + door.w / 2, door.y + door.h / 2, 10, door.x + door.w / 2, door.y + door.h / 2, 118);
+      const dGlow = ctx.createRadialGradient(cxW, cyW, 18, cxW, cyW, 145);
       dGlow.addColorStop(0, `rgba(110, 247, 183, ${0.52 * pulse})`);
       dGlow.addColorStop(1, 'rgba(110, 247, 183, 0)');
       ctx.fillStyle = dGlow;
       ctx.beginPath();
-      ctx.arc(door.x + door.w / 2, door.y + door.h / 2, 118, 0, Math.PI * 2);
+      ctx.arc(cxW, cyW, 145, 0, Math.PI * 2);
       ctx.fill();
 
-      // Detailed wooden exit door with panels, golden knob & keyhole!
-      ctx.fillStyle = '#8b5a2b';
-      ctx.strokeStyle = '#efe2cc';
-      ctx.lineWidth = 5;
+      // Glowing mint-gold highlight around the existing window frame!
+      ctx.strokeStyle = '#6ef7b7';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(door.x - 3, door.y - 3, door.w + 6, door.h + 6);
+
+      // Golden padlock right in the center of the window latch!
+      ctx.save();
+      ctx.translate(cxW, cyW + 8);
+      ctx.strokeStyle = '#ffd166';
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      ctx.roundRect(door.x, door.y, door.w, door.h, [8, 8, 2, 2]);
+      ctx.arc(0, -12, 11, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.strokeStyle = '#9c6610';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-16, -12, 32, 26, 5);
       ctx.fill();
       ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(54, 30, 12, 0.5)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(door.x + 10, door.y + 10, door.w - 20, 32);
-      ctx.strokeRect(door.x + 10, door.y + 50, door.w - 20, 34);
-
-      // Golden doorknob + keyhole
-      ctx.fillStyle = '#ffd166';
-      ctx.beginPath();
-      ctx.arc(door.x + door.w - 14, door.y + 52, 5.5, 0, Math.PI * 2);
-      ctx.fill();
       ctx.fillStyle = '#2b1b12';
       ctx.beginPath();
-      ctx.arc(door.x + door.w - 14, door.y + 52, 1.8, 0, Math.PI * 2);
+      ctx.arc(0, -1, 3.6, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillRect(-1.8, 1, 3.6, 7);
+      ctx.restore();
 
       ctx.fillStyle = '#6ef7b7';
-      ctx.font = "700 14px 'Fredoka', sans-serif";
+      ctx.font = "700 15px 'Fredoka', sans-serif";
       ctx.textAlign = 'center';
-      ctx.fillText('🚪 UNLOCK & ESCAPE!', door.x + door.w / 2, door.y - 12);
+      ctx.fillText('🔓 UNLOCK WINDOW & ESCAPE!', cxW, door.y - 12);
     }
 
     // Hardwood floor with wood planks, cozy woven area rugs, cat beds, bowls, potted plants & yarn balls!
@@ -2958,10 +2972,10 @@ class Level2Controller {
     this.renderer.drawFloatingTexts(ctx, this.popups);
     ctx.restore();
 
-    // Screen-edge directional pointer arrow for the Golden Key (after 3,000 pts) or Exit Door (after grabbing the Key)!
+    // Screen-edge directional pointer arrow for the Golden Key (after 3,000 pts) or Locked Window (after grabbing the Key)!
     if (this.phase === 'play' && (this.escapeKey.unlocked || this.exitDoor.unlocked)) {
       const target = this.exitDoor.unlocked
-        ? { x: this.exitDoor.x + this.exitDoor.w * 0.5, label: '🚪 EXIT DOOR', color: '#6ef7b7' }
+        ? { x: this.exitDoor.x + this.exitDoor.w * 0.5, label: '🪟 LOCKED WINDOW', color: '#6ef7b7' }
         : (!this.escapeKey.collected ? { x: this.escapeKey.x, label: '🔑 KEY', color: '#ffd166' } : null);
       if (target) {
         const effW = viewW / z;
