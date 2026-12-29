@@ -498,16 +498,44 @@
     }
   }
 
+  let lastRaccoonFartIdx = -1;
+  const RACCOON_FART_LINES = [
+    'COUGH! EWW!',
+    'BLEGH!! STINKY!!',
+    'ACK!! MY EYES!!',
+    'WHOA!! TOXIC!!',
+    'PU!! GROSS!!',
+    'GAG!! WHAT DID SHE EAT?!',
+    'NOT AGAIN!! *COUGH*',
+    'YUCK!! TOO SMELLY!!'
+  ];
+
   function addPopup(x, y, text, color = '#fff', size = 22) {
+    // Prevent ANY floating text from overlapping another active popup!
+    const estHalfW = (txt, sz) => Math.max(68, String(txt || '').length * (sz || 22) * 0.34);
+    const myHalfW = estHalfW(text, size);
+    let finalY = y;
+    for (let pass = 0; pass < 10; pass++) {
+      let collided = false;
+      for (const p of state.popups) {
+        const pHalfW = estHalfW(p.text, p.size);
+        const minGapY = Math.max(28, ((size || 22) + (p.size || 22)) * 0.68);
+        if (Math.abs(p.x - x) < (myHalfW + pHalfW) && Math.abs(p.y - finalY) < minGapY) {
+          finalY = p.y - minGapY;
+          collided = true;
+        }
+      }
+      if (!collided) break;
+    }
     state.popups.push({
       x,
-      y,
-      vy: -68,
+      y: finalY,
+      vy: -62,
       text,
       color,
       size,
-      life: 0.95,
-      maxLife: 0.95
+      life: 1.0,
+      maxLife: 1.0
     });
   }
 
@@ -610,8 +638,10 @@
         state.dog.stunTimer = 2.6 * eff;
         state.dog.stunPushRate = 56 * eff;
         setTimeout(() => sound.dogCough(), 120);
-        const coughText = eff < 0.65 ? 'UGH... AGAIN?!' : 'COUGH! EWW!';
-        addPopup(Math.max(70, state.dog.x + 15), state.dog.y - 76, coughText, '#b8ff70', 22);
+        let pick = Math.floor(Math.random() * RACCOON_FART_LINES.length);
+        if (pick === lastRaccoonFartIdx) pick = (pick + 1) % RACCOON_FART_LINES.length;
+        lastRaccoonFartIdx = pick;
+        addPopup(Math.max(70, state.dog.x + 15), state.dog.y - 76, RACCOON_FART_LINES[pick], '#b8ff70', 22);
       }
     } else {
       // Buffer jump slightly before landing
