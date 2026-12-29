@@ -2952,45 +2952,61 @@ class Level2Controller {
     ctx.scale(1.55, 1.55);
     ctx.translate(-cx + 18, -(fy - 68));
 
+    const snap = window.__l1EndingSnapshot || null;
+    const bgScroll = snap ? snap.scroll : 0;
+
     this.renderer.drawSky(ctx, w, h, fy, this.time, pal);
-    this.renderer.drawClouds(ctx, w, h, this.time, 0, pal);
-    this.renderer.drawHills(ctx, w, fy, 0, pal);
-    this.renderer.drawNeighborhood(ctx, w, fy, 0, this.time, pal);
-    this.renderer.drawGardenBackyard(ctx, w, fy, 0, this.time, pal);
+    this.renderer.drawClouds(ctx, w, h, this.time, bgScroll, pal);
+    this.renderer.drawHills(ctx, w, fy, bgScroll, pal);
+    this.renderer.drawNeighborhood(ctx, w, fy, bgScroll, this.time, pal);
+    this.renderer.drawGardenBackyard(ctx, w, fy, bgScroll, this.time, pal);
 
-    // Varying fence heights just like Level 1 — spanning 100% edge-to-edge on any screen width, with a wide flat center under the couch!
-    const plankW = 54;
-    const midStart = Math.floor((cx - 216) / plankW) * plankW;
-    const midW = 8 * plankW; // 432px wide flat section under couch & raccoon
-    const leftPlanks = Math.max(16, Math.ceil((midStart + 600) / plankW));
-    const leftW = leftPlanks * plankW;
-    const leftStart = midStart - leftW;
-    const rightStart = midStart + midW;
-    const rightPlanks = Math.max(16, Math.ceil((w - rightStart + 600) / plankW));
-    const rightW = rightPlanks * plankW;
-    const segs = [
-      { x: leftStart, w: leftW, y: fy - 36, seed: 1 },
-      { x: midStart, w: midW, y: fy, seed: 2 },
-      { x: rightStart, w: rightW, y: fy + 34, seed: 3 }
-    ];
-    this.renderer.drawFence(ctx, w, h, segs, fy, 0);
+    if (snap && snap.segs && snap.segs.length > 0) {
+      // Exact 1:1 continuation of the live Level 1 ending scene (exact fences, plants, lizards & birds)!
+      const segs = snap.segs.map((s) => ({ x: cx + s.dx, w: s.w, y: fy + s.dy, seed: s.seed }));
+      this.renderer.drawFence(ctx, w, h, segs, fy, bgScroll);
 
-    // Level 1 cameos: 2 plants & 2 animals well-separated across the ENTIRE visible left side of the screen!
-    const leftY = fy - 36;
-    const visLeftX = cx - 18 - (w * 0.5) / 1.55;
-    const leftSpan = Math.max(180, midStart - visLeftX);
+      for (const p of snap.plants) {
+        this.renderer.drawPlant(ctx, { x: cx + p.dx, w: p.w, h: p.h, kind: p.kind, phase: p.phase }, fy + p.dy, this.time);
+      }
+      for (const l of snap.lizards) {
+        this.renderer.drawLizard(ctx, { x: cx + l.dx, facing: l.facing, phase: l.phase, climbing: false, climbDir: 0 }, fy + l.dy, this.time);
+      }
+      for (const b of snap.birds) {
+        this.renderer.drawBird(ctx, { x: cx + b.dx, y: fy + b.dy + Math.sin(this.time * 3.0 + b.phase) * 6, flapSpeed: b.flapSpeed, phase: b.phase, species: b.species, isGolden: b.isGolden }, this.time);
+      }
+    } else {
+      // Default backyard scene when launching Level 2 directly from the Main Menu
+      const plankW = 54;
+      const midStart = Math.floor((cx - 216) / plankW) * plankW;
+      const midW = 8 * plankW; // 432px wide flat section under couch & raccoon
+      const leftPlanks = Math.max(16, Math.ceil((midStart + 600) / plankW));
+      const leftW = leftPlanks * plankW;
+      const leftStart = midStart - leftW;
+      const rightStart = midStart + midW;
+      const rightPlanks = Math.max(16, Math.ceil((w - rightStart + 600) / plankW));
+      const rightW = rightPlanks * plankW;
+      const segs = [
+        { x: leftStart, w: leftW, y: fy - 36, seed: 1 },
+        { x: midStart, w: midW, y: fy, seed: 2 },
+        { x: rightStart, w: rightW, y: fy + 34, seed: 3 }
+      ];
+      this.renderer.drawFence(ctx, w, h, segs, fy, 0);
 
-    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.12, w: 56, h: 58, kind: 'rose',   phase: 1.8 }, leftY, this.time);
-    this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.68, w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
+      const leftY = fy - 36;
+      const visLeftX = cx - 18 - (w * 0.5) / 1.55;
+      const leftSpan = Math.max(180, midStart - visLeftX);
 
-    // Animal 1 (lizard) scurrying on the left-center fence, well away from the bird on the upper right!
-    const lizX = visLeftX + leftSpan * 0.36 + Math.sin(this.time * 1.3) * Math.min(24, leftSpan * 0.06);
-    this.renderer.drawLizard(ctx, { x: lizX, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }, leftY, this.time);
+      this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.12, w: 56, h: 58, kind: 'rose',   phase: 1.8 }, leftY, this.time);
+      this.renderer.drawPlant(ctx, { x: visLeftX + leftSpan * 0.68, w: 46, h: 66, kind: 'cactus', phase: 0.4 }, leftY, this.time);
 
-    // Animal 2 (bluebird) gliding across the upper-right portion of the left sky so the two animals stay spread out!
-    const bx = visLeftX + leftSpan * 0.90 - ((this.time * 26) % (leftSpan * 0.45));
-    const by = leftY - 142 + Math.sin(this.time * 3.0) * 12;
-    this.renderer.drawBird(ctx, { x: bx, y: by, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false }, this.time);
+      const lizX = visLeftX + leftSpan * 0.36 + Math.sin(this.time * 1.3) * Math.min(24, leftSpan * 0.06);
+      this.renderer.drawLizard(ctx, { x: lizX, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }, leftY, this.time);
+
+      const bx = visLeftX + leftSpan * 0.90 - ((this.time * 26) % (leftSpan * 0.45));
+      const by = leftY - 142 + Math.sin(this.time * 3.0) * 12;
+      this.renderer.drawBird(ctx, { x: bx, y: by, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false }, this.time);
+    }
 
     // Draw couch sitting completely flat on the middle fence section
     this.renderer.drawIntroCouchAndBucket(ctx, { mode: 'title', cat: { x: cx }, fenceY: fy, catFenceY: fy, intro: { couchX: cx, couchAlpha: 1 } }, this.time);
