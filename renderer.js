@@ -399,7 +399,7 @@ class GameRenderer {
 
     // Draw cozy couch & water bucket on title screen, shop (from title), wake-up intro, distant goal couch, and 50k outro!
     const isSleepingOnTitle = state.mode === 'title' || (state.mode === 'shop' && state.intro && state.intro.onTitleCouch);
-    const isOutro = state.mode === 'outro' && state.outro;
+    const isOutro = (state.mode === 'outro' || state.mode === 'victory' || (state.mode === 'shop' && state.outro)) && state.outro;
     if (isSleepingOnTitle || isOutro || state.goalCouch || (state.intro && state.intro.couchAlpha > 0.01)) {
       this.drawIntroCouchAndBucket(ctx, state, time);
     }
@@ -1652,7 +1652,7 @@ class GameRenderer {
   }
 
   drawIntroCouchAndBucket(ctx, state, time) {
-    const isOutro = state.mode === 'outro' && state.outro;
+    const isOutro = (state.mode === 'outro' || state.mode === 'victory' || (state.mode === 'shop' && state.outro)) && state.outro;
     const isGoal = !isOutro && Boolean(state.goalCouch);
     const intro = isOutro
       ? { t: 99, couchX: state.outro.couchX, couchAlpha: 1 }
@@ -1986,7 +1986,7 @@ class GameRenderer {
 
   drawSleepingCatOnCouch(ctx, state, time) {
     const skin = getSkinById(state.skinId || 'mabel');
-    const isOutro = state.mode === 'outro' && state.outro;
+    const isOutro = (state.mode === 'outro' || state.mode === 'victory' || (state.mode === 'shop' && state.outro)) && state.outro;
     const refX = isOutro ? state.outro.couchX : (state.intro && state.intro.couchX != null ? state.intro.couchX : state.cat.x);
     const cx = refX + 4;
     const cy = (state.catFenceY != null ? state.catFenceY : state.fenceY) - 42;
