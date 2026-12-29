@@ -1011,34 +1011,55 @@
     state.hawkCarry = null;
     state.hazards = [];
     state.hawks = [];
-    const fy = state.fenceY;
-    const plankW = 54;
-    const midStart = Math.round(couchX - 4 * plankW);
-    const midW = 8 * plankW;
-    const leftW = 20 * plankW;
-    const rightW = 20 * plankW;
-    // Match Level 2's intro scene 1:1 (exact same 3 fence heights, 2 plants, 1 lizard, 1 bluebird & 1.55x zoom!)
-    state.fenceSegments = [
-      { x: midStart - leftW, w: leftW, tier: 2, seed: 1, y: fy - 36 },
-      { x: midStart, w: midW, tier: 1, seed: 2, y: fy },
-      { x: midStart + midW, w: rightW, tier: 0, seed: 3, y: fy + 34 }
-    ];
-    const leftY = fy - 36;
-    const visLeftX = couchX - 18 - (state.width * 0.5) / 1.55;
-    const leftSpan = Math.max(180, midStart - visLeftX);
-    state.plants = [
-      { x: visLeftX + leftSpan * 0.12, w: 56, h: 58, kind: 'rose', phase: 1.8, baseY: leftY, hit: true },
-      { x: visLeftX + leftSpan * 0.68, w: 46, h: 66, kind: 'cactus', phase: 0.4, baseY: leftY, hit: true }
-    ];
-    state.lizards = [
-      { x: visLeftX + leftSpan * 0.36, baseX: visLeftX + leftSpan * 0.36, span: leftSpan, y: leftY, facing: 1, phase: 0.9, climbing: false, climbDir: 0 }
-    ];
-    state.birds = [
-      { x: visLeftX + leftSpan * 0.90, y: leftY - 142, visLeftX, leftSpan, leftY, flapSpeed: 16, phase: 0.5, species: 'bluebird', isGolden: false }
-    ];
+    const fy = getFenceYAt(couchX);
     state.catFenceY = fy;
     state.dog.active = false;
     sound.victory();
+
+    // Keep the EXACT live fences, plants, lizards, birds & scroll position from the moment Mabel reached the couch,
+    // and snapshot them so Level 2's intro animation renders the EXACT same scene!
+    const snapSegs = state.fenceSegments.map((s) => ({
+      dx: s.x - couchX,
+      w: s.w,
+      dy: s.y - fy,
+      seed: s.seed
+    }));
+    const snapPlants = state.plants
+      .filter((p) => p.x > couchX - 900 && p.x < couchX + 900)
+      .map((p) => ({
+        dx: p.x - couchX,
+        w: p.w,
+        h: p.h,
+        kind: p.kind,
+        phase: p.phase,
+        dy: (p.baseY != null ? p.baseY : getFenceYAt(p.x)) - fy
+      }));
+    const snapLizards = state.lizards
+      .filter((l) => l.x > couchX - 900 && l.x < couchX + 900)
+      .map((l) => ({
+        dx: l.x - couchX,
+        dy: (l.y != null ? l.y : getFenceYAt(l.x)) - fy,
+        facing: l.facing || 1,
+        phase: l.phase || 0
+      }));
+    const snapBirds = state.birds
+      .filter((b) => b.x > couchX - 900 && b.x < couchX + 900)
+      .map((b) => ({
+        dx: b.x - couchX,
+        dy: b.y - fy,
+        flapSpeed: b.flapSpeed || 16,
+        phase: b.phase || 0,
+        species: b.species || 'bluebird',
+        isGolden: Boolean(b.isGolden)
+      }));
+
+    window.__l1EndingSnapshot = {
+      scroll: state.scroll,
+      segs: snapSegs,
+      plants: snapPlants,
+      lizards: snapLizards,
+      birds: snapBirds
+    };
 
     state.outro = {
       t: 0,
@@ -1582,17 +1603,6 @@
 
       // Smoothly zoom in to the exact 1.55x framing used by Level 2's intro!
       lerpCamera(1.55, outro.couchX - 18, state.catFenceY - 68, 2.8, dt, state.width * 0.5);
-
-      // Animate the left-side lizard & bluebird identically to Level 2's intro!
-      if (state.lizards.length > 0 && state.lizards[0].baseX != null) {
-        const l = state.lizards[0];
-        l.x = l.baseX + Math.sin(state.time * 1.3) * Math.min(24, l.span * 0.06);
-      }
-      if (state.birds.length > 0 && state.birds[0].leftSpan != null) {
-        const b = state.birds[0];
-        b.x = b.visLeftX + b.leftSpan * 0.90 - ((state.time * 26) % (b.leftSpan * 0.45));
-        b.y = b.leftY - 142 + Math.sin(state.time * 3.0) * 12;
-      }
 
       if (outro.t < 1.15) {
         // Cat arcs gracefully through the air onto the couch cushions!
