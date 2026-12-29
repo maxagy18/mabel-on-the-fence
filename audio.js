@@ -444,8 +444,25 @@ class SoundEngine {
   }
 
   jump() {
-    this._tone({ type: 'triangle', freqStart: 240, freqEnd: 560, duration: 0.14, gain: 0.42 });
-    this._tone({ type: 'sine', freqStart: 340, freqEnd: 700, duration: 0.1, gain: 0.22, delay: 0.02 });
+    // Zero-latency crisp spring-off right as Mabel leaves the ground!
+    if (!this._ensureReady()) return;
+    const now = this.ctx.currentTime;
+    const playFast = (type, f0, f1, dur, peak) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.0025);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(g);
+      g.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + dur + 0.01);
+    };
+    playFast('triangle', 260, 580, 0.12, 0.42);
+    playFast('sine', 370, 740, 0.09, 0.22);
   }
 
   carpetJump() {
